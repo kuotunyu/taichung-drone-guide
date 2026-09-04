@@ -1,0 +1,49 @@
+{
+  "meta": {
+    "serviceRoot": "https://dronegis.caa.gov.tw/server/rest/services/Hosted",
+    "layer": "UAV_fs_ryg",
+    "layerId": 0,
+    "bbox": {
+      "xmin": 120.4,
+      "ymin": 23.9,
+      "xmax": 121.5,
+      "ymax": 24.5
+    },
+    "declaredCount": 816,
+    "fetchedCount": 816,
+    "fetchedAt": "2026-09-04T17:13:35.186542+00:00",
+    "tool": "pipeline/fetch_caa.py",
+    "license": "民航局公開圖資(dronegis.caa.gov.tw);使用前請確認官方授權條款",
+    "layerNotes": {
+      "UAV_fs_ryg": "採用。官方紅黃綠分區,屬性完整,含機場四周禁止/200呎以上範圍。",
+      "NFZ": "不採用。與 UAV_fs_ryg 大量重疊,欄位為英文代碼且無顏色分級,重複上圖只會加噪。",
+      "EMG_Area": "不採用。實測臺中範圍 40 筆但屬性僅系統欄位,且含 2021 年即已到期的殘留資料,無可靠的有效期間可據以過濾。",
+      "National_Park_fs": "不採用。臺中範圍僅 2 筆且屬性不足以形成有意義的圖層說明。",
+      "Temporary_Area / Commercial_Port_fs": "不採用。實測查詢未回傳合法 JSON。"
+    }
+  },
+  "queries": [
+    "https://dronegis.caa.gov.tw/server/rest/services/Hosted/UAV_fs_ryg/FeatureServer/0/query?geometry=%7B%22xmin%22%3A+120.4%2C+%22ymin%22%3A+23.9%2C+%22xmax%22%3A+121.5%2C+%22ymax%22%3A+24.5%2C+%22spatialReference%22%3A+%7B%22wkid%22%3A+4326%7D%7D&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&where=1%3D1&outFields=%2A&outSR=4326&f=geojson&resultOffset=0&resultRecordCount=1000"
+  ],
+  "files": {
+    "uav-fs-ryg.geojson.gz": {
+      "gzipBytes": 3070800,
+      "rawBytes": 10880390,
+      "sha256": "aa99247026d5ccaffe88ecd0740c24a9e3d7e6e9bfc76747c4b7037eab2480eb"
+    }
+  },
+  "breakdown": {
+    "byCategory": {
+      "縣市政府限制使用範圍": 808,
+      "飛航情報限航區範圍": 1,
+      "機場四周禁止施放範圍": 4,
+      "機場四周距地面或水面200呎以上禁止施放範圍": 2,
+      "(無類別)": 1
+    },
+    "byColor": {
+      "紅區": 808,
+      "黃區": 7,
+      "綠區": 1
+    }
+  }
+}

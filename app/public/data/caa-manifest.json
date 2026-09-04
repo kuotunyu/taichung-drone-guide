@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1",
+  "layerTitle": "交通部民航局空域範圍",
+  "source": "交通部民用航空局 dronegis ArcGIS FeatureServer(UAV_fs_ryg)",
+  "sourceUrl": "https://dronegis.caa.gov.tw/",
+  "serviceUrl": "https://dronegis.caa.gov.tw/server/rest/services/Hosted/UAV_fs_ryg/FeatureServer/0",
+  "fetchedAt": "2026-09-04T17:13:35.186542+00:00",
+  "generatedAt": "2026-09-04T17:14:47.288297+00:00",
+  "featureCount": 4,
+  "colorCounts": {
+    "紅區": 3,
+    "黃區": 1
+  },
+  "coverageNote": "交通部民航局 dronegis 官方圖資中,與臺中市相交且非由縣市政府公告的空域範圍。涵蓋機場四周禁止施放範圍、機場四周 200 呎以上禁止施放範圍與飛航情報限航區。已排除:(a) 縣市政府限制使用範圍——臺中部分由本專案自市府公告 PDF 另行解析;(b) 綠區試辦開放區——本工具只標示限制、不表示任何地點可以飛行。本圖層不等於完整空域資訊,臨時管制、演習公告與各項飛行規定仍須另行查詢官方系統。",
+  "files": {
+    "caa-airspace.geojson": {
+      "bytes": 8757,
+      "gzipBytes": 3130,
+      "sha256": "0acd434af856b5d16e0f98c388d2d3f402aa305ef0addfe61dbde0c487a7929e"
+    }
+  }
+}
