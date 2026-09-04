@@ -1,0 +1,27 @@
+# 依賴(可重裝,不進版控)
+node_modules/
+pipeline/.venv/
+
+# 建置與測試產出物
+app/dist/
+app/coverage/
+app/test-results/
+app/playwright-report/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# 編輯器 / 系統
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# 本機環境
+*.local
+.env
+.env.*
+!.env.example

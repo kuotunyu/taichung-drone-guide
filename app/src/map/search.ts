@@ -1,0 +1,111 @@
+// 地點搜尋(Phase A10)。legacy 完全沒有這個功能。策略:本地 29 區 + 10 個手動策劃地標
+// 優先比對(零延遲、零額外請求),找不到才 fallback Nominatim geocoding API——多數台中在地
+// 查詢(如「逢甲夜市」「東海大學」)不需要打外部 API,只有本地清單沒有的地名才會用到網路。
+import type { DistrictFeature } from "../data/schema.ts";
+import { computeDistrictBounds, type LngLatBounds } from "./views.ts";
+
+export interface SearchResult {
+  name: string;
+  source: "landmark" | "district" | "nominatim";
+  lon: number;
+  lat: number;
+  /** 僅行政區有:比起單點 flyTo,fitBounds 更能呈現行政區範圍。 */
+  bounds?: LngLatBounds;
+}
+
+/**
+ * 10 個手動策劃地標(非 risk-points.geojson 的 20 個區域級風險標記——那些是「一點涵蓋一整片
+ * 描述」的複合標題,如「逢甲商圈、東海大學與大肚山西側」,不適合精確地名搜尋比對)。
+ * 座標為公開已知地標概略位置,教學用途精度已足夠,非測量級。
+ */
+export const LANDMARKS: { name: string; lon: number; lat: number }[] = [
+  { name: "逢甲夜市", lon: 120.6469, lat: 24.1804 },
+  { name: "東海大學", lon: 120.6013, lat: 24.1817 },
+  { name: "清泉崗機場", lon: 120.6197, lat: 24.2648 },
+  { name: "臺中車站", lon: 120.6849, lat: 24.1367 },
+  { name: "高美濕地", lon: 120.5286, lat: 24.3139 },
+  { name: "大甲鎮瀾宮", lon: 120.6229, lat: 24.3452 },
+  { name: "彩虹眷村", lon: 120.6469, lat: 24.1147 },
+  { name: "審計新村", lon: 120.6739, lat: 24.1443 },
+  { name: "麗寶樂園", lon: 120.7203, lat: 24.3242 },
+  { name: "臺中國家歌劇院", lon: 120.6402, lat: 24.1631 },
+];
+
+function districtCenter(bounds: LngLatBounds): [number, number] {
+  return [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2];
+}
+
+/** 本地比對:地標名稱或行政區名稱包含查詢字串即算命中(不分大小寫)。找不到回傳空陣列。 */
+export function searchLocal(query: string, districts: DistrictFeature[]): SearchResult[] {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  const needle = trimmed.toLowerCase();
+
+  const landmarkHits: SearchResult[] = LANDMARKS.filter((landmark) =>
+    landmark.name.toLowerCase().includes(needle),
+  ).map((landmark) => ({ name: landmark.name, source: "landmark", lon: landmark.lon, lat: landmark.lat }));
+
+  const districtHits: SearchResult[] = districts
+    .filter((feature) => feature.properties.name.toLowerCase().includes(needle))
+    .map((feature) => {
+      const bounds = computeDistrictBounds(districts, feature.properties.name);
+      const [lon, lat] = bounds ? districtCenter(bounds) : [120.9, 24.15];
+      return { name: feature.properties.name, source: "district", lon, lat, bounds: bounds ?? undefined };
+    });
+
+  return [...landmarkHits, ...districtHits];
+}
+
+const NOMINATIM_ENDPOINT = "https://nominatim.openstreetmap.org/search";
+// 臺中市概略 bbox(見 schema.ts TAICHUNG_BBOX),用 viewbox+bounded 讓查無關鍵字時
+// 優先回傳臺中在地結果,而不是同名的外縣市/外國地點。
+const TAICHUNG_VIEWBOX = "120.4,24.5,121.5,23.9"; // left,top,right,bottom(lon,lat)
+
+let lastRequestAt = 0;
+/**
+ * Nominatim usage policy 要求最多每秒 1 次請求,且瀏覽器端 fetch 無法自訂 User-Agent
+ * (瀏覽器會強制覆蓋這個 header,這是 Fetch 規範的安全限制,不是我們沒做);改以瀏覽器
+ * 自動附上的 Referer 讓 Nominatim 端可辨識來源,並嚴格遵守請求頻率上限作為補償。
+ */
+async function throttle(): Promise<void> {
+  const elapsed = Date.now() - lastRequestAt;
+  const minInterval = 1100;
+  if (elapsed < minInterval) {
+    await new Promise((resolve) => setTimeout(resolve, minInterval - elapsed));
+  }
+  lastRequestAt = Date.now();
+}
+
+export async function searchNominatim(query: string): Promise<SearchResult[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  await throttle();
+  const url = new URL(NOMINATIM_ENDPOINT);
+  url.searchParams.set("q", trimmed);
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("limit", "5");
+  url.searchParams.set("countrycodes", "tw");
+  url.searchParams.set("viewbox", TAICHUNG_VIEWBOX);
+  url.searchParams.set("bounded", "0"); // 只是排序偏好,不強制限制在台中(使用者可能搜其他縣市地名)
+
+  const response = await fetch(url.toString());
+  if (!response.ok) throw new Error(`Nominatim 查詢失敗(HTTP ${response.status})`);
+  const data = (await response.json()) as { display_name: string; lon: string; lat: string }[];
+  return data.map((item) => ({
+    name: item.display_name,
+    source: "nominatim" as const,
+    lon: Number(item.lon),
+    lat: Number(item.lat),
+  }));
+}
+
+/** 本地優先、找不到才打 API 的統一入口。Nominatim 失敗時不拋錯,回傳空陣列(呼叫端據此顯示查無結果)。 */
+export async function searchPlace(query: string, districts: DistrictFeature[]): Promise<SearchResult[]> {
+  const local = searchLocal(query, districts);
+  if (local.length > 0) return local;
+  try {
+    return await searchNominatim(query);
+  } catch {
+    return [];
+  }
+}

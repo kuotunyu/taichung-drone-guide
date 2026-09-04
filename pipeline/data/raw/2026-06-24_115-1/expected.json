@@ -1,0 +1,66 @@
+{
+  "_note": "本快照(115年度第1次修正)的解析期望值,由 parse_main.py 首次成功解析後人工抽驗確認寫入。換期時需人工重新確認並更新。抽驗紀錄:中159 亞拓飛行場 300 呎+陸軍航空第602旅條款、中300/中301 <有條件開放> 200 英呎條款、中1 標準禁止文字,均與 PDF 原文逐字一致。",
+  "totalZones": 515,
+  "externalZones": 11,
+  "externalSeqs": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    131,
+    267
+  ],
+  "inlineCoordPairs": 9015,
+  "prohibitedCount": 503,
+  "prohibitedText": "本區禁止遙控無人機飛航活動。",
+  "nonStandardMgmtZoneIds": [
+    "中8",
+    "中78",
+    "中122",
+    "中167",
+    "中168",
+    "中159",
+    "中212",
+    "中214",
+    "中300",
+    "中301",
+    "中385",
+    "中480"
+  ],
+  "knownUnclosedRingSeqs": [
+    174
+  ],
+  "knownCorruptedLineRepairs": 3,
+  "overflowPairTotal": 34782,
+  "overflowDmsPairs": 4821,
+  "overflowDecimalPairs": 29961,
+  "overflowCol6Rings": 48,
+  "_noteOverflow": "欄6(高速公路兩側範圍(中區))為十進位度、48個不相連環,官方未提供環與項次6-9的個別歸屬,輸出為聯合幾何(seqs=[6,7,8,9]);其餘7欄各1環為DMS格式。規劃期文件誤記十進位度在欄8(捷運綠線),實測為欄6。",
+  "announcedAt": "2026-06-15",
+  "restrictionDistribution": {
+    "prohibited": 506,
+    "conditional": 5,
+    "altitude": 1
+  },
+  "conditionalIds": [
+    "中122",
+    "中300",
+    "中301",
+    "中385",
+    "中480"
+  ],
+  "degenerateIds": [
+    "中209",
+    "中550",
+    "中560",
+    "高速公路兩側範圍(中區)1-4",
+    "高速公路兩側範圍(中區)6"
+  ],
+  "dmsCarryTokens": 6,
+  "featureCount": 512
+}

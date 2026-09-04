@@ -1,0 +1,16 @@
+{
+  "announcementVersion": "115年度第1次修正",
+  "announcedAt": "2026-06-15",
+  "effectiveAt": "2026-06-24",
+  "generatedAt": "2026-07-02T19:45:44.611138+00:00",
+  "zoneCount": 515,
+  "featureCount": 512,
+  "sample": false,
+  "sourceUrl": "https://www.traffic.taichung.gov.tw/form/index-1.asp?Parser=2,7,523,52,,,6769",
+  "files": {
+    "no-fly-zones.geojson": {
+      "bytes": 687129,
+      "sha256": "0a305f1c28e575a34b56fcf44a9fc417cb95f640bd7822df9125e305337f592d"
+    }
+  }
+}

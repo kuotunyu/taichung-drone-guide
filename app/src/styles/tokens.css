@@ -1,0 +1,79 @@
+/* 由 scripts/consolidate-legacy-css.mjs 自 legacy css/style.css 的 3 組 :root 區塊
+ * (line 1 / line 1255 / line 2554,以及對應的 dark 變體)程式化合併產生。
+ * line 1 與 line 1255 定義同名變數,原始檔案靠 CSS cascade(後蓋前)生效——
+ * 本檔已將「生效值」攤平合併,視覺輸出零回歸,但消除了重複宣告與死碼。
+ * 重生方式(於 app/ 目錄):node scripts/consolidate-legacy-css.mjs
+ */
+
+:root {
+  color-scheme: light;
+  --bg: #f2f5ee;
+  --bg-2: #e1eae3;
+  --surface: #fffffb;
+  --surface-2: #eef4ef;
+  --surface-3: #dce8e1;
+  --text: #17211f;
+  --muted: #566865;
+  --line: #c4d4ca;
+  --line-strong: #95aa9e;
+  --accent: #007f73;
+  --accent-2: #1757b8;
+  --accent-3: #c77912;
+  --good: #147d3c;
+  --warning: #bd770f;
+  --danger: #ba3d35;
+  --ink: #101918;
+  --shadow: 0 18px 50px rgba(17, 34, 30, 0.12);
+  --shadow-soft: 0 10px 24px rgba(17, 34, 30, 0.09);
+  --chart-track: rgba(20, 32, 30, 0.11);
+  --radius: 8px;
+  --font: "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Heiti TC", sans-serif;
+  --mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
+  --runway: #202a27;
+  --map-land-a: #edf4e7;
+  --map-land-b: #fbfbf5;
+  --map-land-c: #e3edd9;
+  --map-sea: #d8eef7;
+  --map-coast: #dceff3;
+  --map-urban: #f8f0df;
+  --map-hills: #edf4df;
+  --map-mountain: #dcebd0;
+  --map-danger: #d94b2b;
+  --map-high: #c98205;
+  --map-medium: #1c8b7c;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b1110;
+  --bg-2: #121c1b;
+  --surface: #17201f;
+  --surface-2: #202d2b;
+  --surface-3: #293936;
+  --text: #edf7f3;
+  --muted: #a8bab4;
+  --line: #334743;
+  --line-strong: #526b64;
+  --accent: #45d4ba;
+  --accent-2: #77aaff;
+  --accent-3: #f6b44c;
+  --good: #55d47d;
+  --warning: #ffc15d;
+  --danger: #ff746c;
+  --ink: #f8fffc;
+  --shadow: 0 22px 70px rgba(0, 0, 0, 0.38);
+  --shadow-soft: 0 12px 32px rgba(0, 0, 0, 0.26);
+  --chart-track: rgba(238, 247, 244, 0.13);
+  --runway: #0e1514;
+  --map-land-a: #142322;
+  --map-land-b: #1b2d2b;
+  --map-land-c: #0d1717;
+  --map-sea: #0d2730;
+  --map-coast: #183943;
+  --map-urban: #332e22;
+  --map-hills: #253421;
+  --map-mountain: #20331f;
+  --map-danger: #ff765f;
+  --map-high: #ffc15d;
+  --map-medium: #42d9bd;
+}

@@ -1,0 +1,32 @@
+// GPS 查詢點標記(Phase A8):單一可變動的 Point,顯示使用者定位或點擊查詢的座標。
+// 與 markers.ts(20 個固定風險標記)分開成獨立圖層,語意不同——這個點每次查詢都會換位置。
+import type maplibregl from "maplibre-gl";
+
+export const GPS_MARKER_SOURCE_ID = "gps-query-point";
+export const GPS_MARKER_LAYER_ID = "gps-query-point-circle";
+
+const EMPTY_COLLECTION: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
+
+export function addGpsMarkerLayer(map: maplibregl.Map): void {
+  map.addSource(GPS_MARKER_SOURCE_ID, { type: "geojson", data: EMPTY_COLLECTION });
+  map.addLayer({
+    id: GPS_MARKER_LAYER_ID,
+    type: "circle",
+    source: GPS_MARKER_SOURCE_ID,
+    paint: {
+      "circle-radius": 9,
+      "circle-color": "#2f6fed",
+      "circle-stroke-width": 3,
+      "circle-stroke-color": "#ffffff",
+    },
+  });
+}
+
+/** 更新查詢點位置;傳 null 清除標記(尚未查詢或查詢失敗時)。 */
+export function setGpsMarkerPoint(map: maplibregl.Map, point: [number, number] | null): void {
+  const source = map.getSource(GPS_MARKER_SOURCE_ID) as maplibregl.GeoJSONSource;
+  const collection: GeoJSON.FeatureCollection = point
+    ? { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Point", coordinates: point }, properties: {} }] }
+    : EMPTY_COLLECTION;
+  source.setData(collection);
+}

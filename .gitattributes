@@ -1,0 +1,12 @@
+# 文字檔在 repo 內一律正規化為 LF,取出時用平台原生換行
+* text=auto
+
+# Windows 批次檔必須是 CRLF 才能正確執行
+*.bat text eol=crlf
+
+# 二進位:官方原始快照與圖檔,絕不可做換行轉換
+*.pdf  -text
+*.zip  -text
+*.odt  -text
+*.png  -text
+*.ico  -text

@@ -1,0 +1,46 @@
+{
+  "meta": {
+    "versionLabel": "115年度第1次修正",
+    "versionTag": "115-1",
+    "effectiveDate": "2026-06-24",
+    "zoneCount": 515,
+    "listUrl": "https://www.traffic.taichung.gov.tw/form/index.asp?Parser=2,7,523,52",
+    "detailUrl": "https://www.traffic.taichung.gov.tw/form/index-1.asp?Parser=2,7,523,52,,,6769",
+    "fetchedAt": "2026-07-02T17:29:58.801471+00:00",
+    "tool": "pipeline/fetch.py"
+  },
+  "files": [
+    {
+      "filename": "115年度第1次修正_公告.pdf",
+      "url": "https://www.traffic.taichung.gov.tw/df_ufiles/e/115年度第1次修正_公告.pdf",
+      "sha256": "4ba44b39165626d1e25fe505a920aa9df09d5d884f96ea1fe05992ca1b872e2c",
+      "bytes": 913581,
+      "headContentLength": 913581,
+      "downloadedAt": "2026-07-02T17:29:43.970685+00:00"
+    },
+    {
+      "filename": "115年度第1次修正_禁止或限制遙控無人機飛航活動區域.pdf",
+      "url": "https://www.traffic.taichung.gov.tw/df_ufiles/e/115年度第1次修正_禁止或限制遙控無人機飛航活動區域.pdf",
+      "sha256": "0aead274e15085e1961a2f35a0d773447b907d53fd273a6da44fb7b573341f78",
+      "bytes": 1033239,
+      "headContentLength": 1033239,
+      "downloadedAt": "2026-07-02T17:29:48.300214+00:00"
+    },
+    {
+      "filename": "115年度第1次修正_臺中市限制使用範圍_禁止或限制遙控無人機飛航活動區域(座標點過多區域).pdf",
+      "url": "https://www.traffic.taichung.gov.tw/df_ufiles/e/115年度第1次修正_臺中市限制使用範圍_禁止或限制遙控無人機飛航活動區域(座標點過多區域).pdf",
+      "sha256": "ac9ba1ed695bc67016fdb182869ac7ec20b39dfd423a94bd728bacc79a353dbf",
+      "bytes": 11030771,
+      "headContentLength": 11030771,
+      "downloadedAt": "2026-07-02T17:29:54.731320+00:00"
+    },
+    {
+      "filename": "臺中市政府遙控無人機申請書(緊急狀況)(6).odt",
+      "url": "https://www.traffic.taichung.gov.tw/df_ufiles/e/臺中市政府遙控無人機申請書(緊急狀況)(6).odt",
+      "sha256": "ddc486a8c71e5aee02d572ea49a2c41ae87130e4fc824d3b19463282d6192a74",
+      "bytes": 14449,
+      "headContentLength": 14449,
+      "downloadedAt": "2026-07-02T17:29:58.801471+00:00"
+    }
+  ]
+}

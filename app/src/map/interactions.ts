@@ -1,0 +1,201 @@
+// 地圖互動:點行政區/風險標記/官方場域 → feature-state 高亮 + 呼叫外部回呼(同步側欄/風險檢查器/持久化)。
+// 取代 legacy selectMapDistrict()/selectMapPoint() 與各自的事件委派(closest("[data-map-*]"))。
+import type maplibregl from "maplibre-gl";
+import type { DistrictFeature, OfficialZoneFeature, RiskPointFeature } from "../data/schema.ts";
+import { DISTRICTS_FILL_LAYER_ID } from "./layers/districts.ts";
+import { MARKERS_LAYER_ID } from "./layers/markers.ts";
+import { OFFICIAL_ZONES_FILL_LAYER_ID } from "./layers/officialZones.ts";
+import { computeDistrictBounds, computeGeometryBounds } from "./views.ts";
+
+export type DistrictSelectHandler = (name: string) => void;
+export type MarkerSelectHandler = (id: string) => void;
+export type ZoneSelectHandler = (id: string) => void;
+
+interface DistrictSelectionController {
+  select(name: string, options?: { fly?: boolean }): void;
+  clear(): void;
+}
+
+/** 行政區/標記共用的 hover feature-state 綁定(mousemove 設 hover:true,mouseleave 清除)。 */
+function bindHoverHighlight(map: maplibregl.Map, sourceId: string, layerId: string): void {
+  let hoveredId: string | number | null = null;
+
+  map.on("mousemove", layerId, (event) => {
+    const feature = event.features?.[0];
+    if (!feature) return;
+    const id = feature.id;
+    if (id === hoveredId) return;
+    if (hoveredId !== null) map.setFeatureState({ source: sourceId, id: hoveredId }, { hover: false });
+    hoveredId = id ?? null;
+    if (hoveredId !== null) map.setFeatureState({ source: sourceId, id: hoveredId }, { hover: true });
+    map.getCanvas().style.cursor = "pointer";
+  });
+
+  map.on("mouseleave", layerId, () => {
+    if (hoveredId !== null) {
+      map.setFeatureState({ source: sourceId, id: hoveredId }, { hover: false });
+      hoveredId = null;
+    }
+    map.getCanvas().style.cursor = "";
+  });
+}
+
+/** 建立可程式化呼叫的選取控制器(map click 與外部觸發——如 URL 還原、下拉選單——共用同一份邏輯)。 */
+export function createDistrictSelection(
+  map: maplibregl.Map,
+  districts: DistrictFeature[],
+): DistrictSelectionController {
+  let selectedCode: string | null = null;
+
+  function setFeatureState(code: string, state: Partial<{ hover: boolean; selected: boolean }>): void {
+    map.setFeatureState({ source: "districts", id: code }, state);
+  }
+
+  return {
+    select(name, options = { fly: true }) {
+      const feature = districts.find((f) => f.properties.name === name);
+      if (!feature) return;
+      if (selectedCode) setFeatureState(selectedCode, { selected: false });
+      selectedCode = feature.properties.code;
+      setFeatureState(selectedCode, { selected: true });
+      if (options.fly !== false) {
+        const bounds = computeDistrictBounds(districts, name);
+        if (bounds) map.fitBounds(bounds, { padding: 32, duration: 600 });
+      }
+    },
+    clear() {
+      if (selectedCode) setFeatureState(selectedCode, { selected: false });
+      selectedCode = null;
+    },
+  };
+}
+
+export function bindDistrictClickAndHover(
+  map: maplibregl.Map,
+  selection: DistrictSelectionController,
+  onSelect: DistrictSelectHandler,
+): void {
+  bindHoverHighlight(map, "districts", DISTRICTS_FILL_LAYER_ID);
+
+  map.on("click", DISTRICTS_FILL_LAYER_ID, (event) => {
+    const feature = event.features?.[0];
+    const name = feature?.properties?.["name"] as string | undefined;
+    if (!name) return;
+    selection.select(name);
+    onSelect(name);
+  });
+}
+
+// ---- 風險標記(A6)----
+
+interface MarkerSelectionController {
+  select(id: string, options?: { fly?: boolean }): void;
+  clear(): void;
+}
+
+/** 建立風險標記選取控制器:與行政區選取邏輯類似,但用 flyTo(單點)取代 fitBounds(多邊形範圍)。 */
+export function createMarkerSelection(
+  map: maplibregl.Map,
+  points: RiskPointFeature[],
+): MarkerSelectionController {
+  let selectedId: string | null = null;
+
+  function setFeatureState(id: string, state: Partial<{ hover: boolean; selected: boolean }>): void {
+    map.setFeatureState({ source: "risk-points", id }, state);
+  }
+
+  return {
+    select(id, options = { fly: true }) {
+      const feature = points.find((f) => f.properties.id === id);
+      if (!feature) return;
+      if (selectedId) setFeatureState(selectedId, { selected: false });
+      selectedId = id;
+      setFeatureState(selectedId, { selected: true });
+      if (options.fly !== false) {
+        const [lon, lat] = feature.geometry.coordinates;
+        map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 11), duration: 600 });
+      }
+    },
+    clear() {
+      if (selectedId) setFeatureState(selectedId, { selected: false });
+      selectedId = null;
+    },
+  };
+}
+
+export function bindMarkerClickAndHover(
+  map: maplibregl.Map,
+  selection: MarkerSelectionController,
+  onSelect: MarkerSelectHandler,
+): void {
+  bindHoverHighlight(map, "risk-points", MARKERS_LAYER_ID);
+
+  map.on("click", MARKERS_LAYER_ID, (event) => {
+    const feature = event.features?.[0];
+    const id = feature?.properties?.["id"] as string | undefined;
+    if (!id) return;
+    selection.select(id, { fly: false }); // 點擊時不強制飛行,避免打斷使用者當下視角
+    onSelect(id);
+  });
+}
+
+// ---- 官方場域(A7)----
+
+interface ZoneSelectionController {
+  select(id: string, options?: { fly?: boolean }): void;
+  clear(): void;
+}
+
+/** 官方場域選取控制器:幾何是面(小至公園、大至跨區高速公路走廊),故用 fitBounds(同行政區),
+ * 不用 flyTo 單點(會讓大範圍場域看起來只飛到左上角頂點)。 */
+export function createOfficialZoneSelection(
+  map: maplibregl.Map,
+  zones: OfficialZoneFeature[],
+): ZoneSelectionController {
+  let selectedId: string | null = null;
+
+  function setFeatureState(id: string, state: Partial<{ hover: boolean; selected: boolean }>): void {
+    map.setFeatureState({ source: "official-zones", id }, state);
+  }
+
+  return {
+    select(id, options = { fly: true }) {
+      const feature = zones.find((f) => f.properties.id === id);
+      if (!feature) return;
+      if (selectedId) setFeatureState(selectedId, { selected: false });
+      selectedId = id;
+      setFeatureState(selectedId, { selected: true });
+      if (options.fly !== false) {
+        const bounds = computeGeometryBounds(feature.geometry);
+        if (bounds) map.fitBounds(bounds, { padding: 32, duration: 600 });
+      }
+    },
+    clear() {
+      if (selectedId) setFeatureState(selectedId, { selected: false });
+      selectedId = null;
+    },
+  };
+}
+
+/**
+ * 行政區/官方場域/風險標記三個面積互相重疊的圖層(整個台中都被行政區覆蓋,場域與標記
+ * 疊在行政區之上,標記又常落在場域內——如清泉崗機場)。MapLibre 對每個 `on('click', layerId, …)`
+ * 各自獨立判斷命中,同一次點擊可能三個都觸發。刻意依「標記(最具體)> 官方場域 > 行政區(最籠統)」
+ * 優先序註冊——見 main.ts 的呼叫順序註解——讓最後註冊、最具體的 selection 覆寫面板內容,
+ * 不做 queryRenderedFeatures 手動排序(對三層都各自獨立 clear() 對方已經足夠正確且更簡單)。
+ */
+export function bindOfficialZoneClickAndHover(
+  map: maplibregl.Map,
+  selection: ZoneSelectionController,
+  onSelect: ZoneSelectHandler,
+): void {
+  bindHoverHighlight(map, "official-zones", OFFICIAL_ZONES_FILL_LAYER_ID);
+
+  map.on("click", OFFICIAL_ZONES_FILL_LAYER_ID, (event) => {
+    const feature = event.features?.[0];
+    const id = feature?.properties?.["id"] as string | undefined;
+    if (!id) return;
+    selection.select(id, { fly: false }); // 點擊時不強制飛行,理由同風險標記
+    onSelect(id);
+  });
+}

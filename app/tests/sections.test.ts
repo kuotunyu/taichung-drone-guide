@@ -1,0 +1,288 @@
+// A4 保真測試:對照 legacy-sections.fixture.json(由 jsdom 實際跑 legacy app.js 產生)。
+// 每個 section 模組的輸出,對相同輸入必須與舊站瀏覽器渲染結果逐位元一致。
+import { describe, expect, it } from "vitest";
+import { calculateRisk } from "../src/core/rules.ts";
+import {
+  checklistItems,
+  droneRules,
+  droneTypes,
+  flightScenarios,
+  metadata,
+  quizQuestions,
+} from "../src/data/content.ts";
+import { demoZones } from "../src/data/demoZones.ts";
+import { buildKpiCards, computeKpiCards, heroOfficialState, heroRiskScore } from "../src/sections/kpis.ts";
+import { buildRiskResult } from "../src/sections/riskChecker.ts";
+import { buildRuleCards } from "../src/sections/ruleCards.ts";
+import {
+  buildTopZonesList,
+  buildZoneTableRows,
+  filterZones,
+  topRiskZones,
+} from "../src/sections/zoneAnalysis.ts";
+import {
+  buildChecklistGroups,
+  computeChecklistSummary,
+} from "../src/sections/checklist.ts";
+import {
+  buildScenarioCards,
+  getScenarioRows,
+  sortScenarioRows,
+} from "../src/sections/scenarios.ts";
+import { buildQuizForm, buildQuizResult, gradeQuiz } from "../src/sections/quiz.ts";
+import {
+  buildPageInfoText,
+  buildTableBody,
+  buildTableConfigs,
+  buildTableHead,
+  computeTablePage,
+} from "../src/sections/dataTables.ts";
+import { buildInsightCards, computeInsights } from "../src/sections/insights.ts";
+import { computeStaticContent } from "../src/sections/staticContent.ts";
+import type { TableState } from "../src/core/store.ts";
+import fixtureJson from "./fixtures/legacy-sections.fixture.json";
+
+// fixture 內容是異質的互動情境快照(每個 key 結構不同),用 unknown 取代 any 較嚴謹,
+// 但逐一定型的效益低於維護成本——測試檔本身不對外輸出,允許在此邊界放寬。
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const fixture = fixtureJson as any;
+
+const scenarioRows = getScenarioRows(flightScenarios, demoZones);
+
+describe("static content(sourceCount/checklistCount/zoneCount/sourceList)", () => {
+  it("與 legacy 一致", () => {
+    const result = computeStaticContent(metadata, checklistItems, demoZones.length);
+    expect(String(result.sourceCount)).toBe(fixture.initial.sourceCount);
+    expect(String(result.checklistCount)).toBe(fixture.initial.checklistCount);
+    expect(String(result.zoneCount)).toBe(fixture.initial.zoneCount);
+    expect(result.sourceListHtml).toBe(fixture.initial.sourceList);
+  });
+});
+
+describe("kpis(初始 + 風險送出後)", () => {
+  it("初始狀態:無 lastRisk", () => {
+    const cards = computeKpiCards({
+      rulesCount: droneRules.length,
+      officialZoneCount: metadata.officialSnapshot.officialZoneCount,
+      checklistCount: checklistItems.length,
+      scenarios: scenarioRows,
+      lastRisk: null,
+    });
+    expect(buildKpiCards(cards)).toBe(fixture.initial.kpiGrid);
+    expect(String(heroRiskScore(null))).toBe(fixture.initial.heroRiskScore);
+    expect(heroOfficialState(null)).toBe(fixture.initial.heroOfficialState);
+  });
+
+  it("風險送出後(case-02 驗收案例)", () => {
+    const risk = calculateRisk(
+      {
+        district: "西屯區",
+        purpose: "商業攝影",
+        droneWeight: 1500,
+        altitude: 80,
+        isNight: true,
+        nearCrowd: true,
+        nearBuilding: false,
+        nearRoad: false,
+        nearAirport: false,
+        isOrganizationUse: false,
+      },
+      demoZones,
+    );
+    const cards = computeKpiCards({
+      rulesCount: droneRules.length,
+      officialZoneCount: metadata.officialSnapshot.officialZoneCount,
+      checklistCount: checklistItems.length,
+      scenarios: scenarioRows,
+      lastRisk: risk,
+    });
+    expect(buildKpiCards(cards)).toBe(fixture.afterRiskSubmit.kpiGrid);
+    expect(String(heroRiskScore(risk))).toBe(fixture.afterRiskSubmit.heroRiskScore);
+    expect(heroOfficialState(risk)).toBe(fixture.afterRiskSubmit.heroOfficialState);
+    expect(buildRiskResult(risk)).toBe(fixture.afterRiskSubmit.riskResult);
+
+    const insights = computeInsights({
+      zones: demoZones,
+      scenarios: scenarioRows,
+      checklistItems,
+      checkedIds: new Set(),
+      droneRules,
+      officialSnapshot: metadata.officialSnapshot,
+      lastRisk: risk,
+    });
+    expect(buildInsightCards(insights)).toBe(fixture.afterRiskSubmit.insightList);
+  });
+});
+
+describe("riskChecker(空狀態)", () => {
+  it("尚未產生結果", () => {
+    expect(buildRiskResult(null)).toBe(fixture.initial.riskResult);
+  });
+});
+
+describe("ruleCards", () => {
+  it("14 條法規卡片與 legacy 一致", () => {
+    expect(buildRuleCards(droneRules)).toBe(fixture.initial.ruleCards);
+  });
+});
+
+describe("zoneAnalysis(篩選 + Top10 + 表格)", () => {
+  it("初始(無篩選)", () => {
+    const zones = filterZones(demoZones, { district: "", zoneType: "", riskLevel: "" });
+    expect(buildTopZonesList(topRiskZones(zones))).toBe(fixture.initial.topZones);
+    expect(buildZoneTableRows(zones)).toBe(fixture.initial.zoneTableBody);
+  });
+
+  it("篩選行政區=沙鹿區", () => {
+    const zones = filterZones(demoZones, { district: "沙鹿區", zoneType: "", riskLevel: "" });
+    expect(buildTopZonesList(topRiskZones(zones))).toBe(fixture.afterZoneFilterDistrict.topZones);
+    expect(buildZoneTableRows(zones)).toBe(fixture.afterZoneFilterDistrict.zoneTableBody);
+  });
+
+  it("篩選風險等級=極高", () => {
+    const zones = filterZones(demoZones, { district: "", zoneType: "", riskLevel: "極高" });
+    expect(buildTopZonesList(topRiskZones(zones))).toBe(fixture.afterZoneFilterRisk.topZones);
+    expect(buildZoneTableRows(zones)).toBe(fixture.afterZoneFilterRisk.zoneTableBody);
+  });
+});
+
+describe("checklist(分組 + 摘要 + 勾選)", () => {
+  it("初始(全未勾選)", () => {
+    expect(buildChecklistGroups(checklistItems, new Set())).toBe(fixture.initial.checklistGroups);
+    const summary = computeChecklistSummary(checklistItems, new Set());
+    expect(summary.percentText).toBe(fixture.initial.checklistPercentText);
+    expect(summary.warningText).toBe(fixture.initial.checklistWarning);
+  });
+
+  it("即時勾選 3 項:legacy 只重繪摘要,checklistGroups 本身不重繪(checkbox checked 是即時 DOM property,不反映在 innerHTML)——新版必須保留這個行為,摘要正確更新即可", () => {
+    const checkedIds = new Set<string>(fixture.afterChecklistCheck.checkedIds);
+    const summary = computeChecklistSummary(checklistItems, checkedIds);
+    expect(summary.percentText).toBe(fixture.afterChecklistCheck.checklistPercentText);
+    expect(summary.warningText).toBe(fixture.afterChecklistCheck.checklistWarning);
+  });
+
+  it("頁面載入時從 localStorage 還原勾選狀態:buildChecklistGroups 的 checked 屬性正確", () => {
+    const checkedIds = new Set<string>(fixture.checklistRestoredFromStorage.checkedIds);
+    // jsdom(與所有瀏覽器)讀取 .innerHTML 時會把裸 boolean attribute `checked` 正規化為
+    // `checked=""`——legacy 原始字串樣板(app.js:1805-1808)與本模組產生的都是裸 `checked`,
+    // 兩者一致;fixture 因經過一次 DOM 讀回而多了 `=""`,比對前正規化掉這個序列化差異。
+    const normalize = (html: string) => html.replaceAll('checked=""', "checked");
+    expect(buildChecklistGroups(checklistItems, checkedIds)).toBe(
+      normalize(fixture.checklistRestoredFromStorage.checklistGroups),
+    );
+    const summary = computeChecklistSummary(checklistItems, checkedIds);
+    expect(summary.percentText).toBe(fixture.checklistRestoredFromStorage.checklistPercentText);
+    expect(summary.warningText).toBe(fixture.checklistRestoredFromStorage.checklistWarning);
+  });
+});
+
+describe("scenarios(25 筆情境,3 種排序)", () => {
+  it("預設 score-desc", () => {
+    expect(buildScenarioCards(sortScenarioRows(scenarioRows, "score-desc"))).toBe(
+      fixture.initial.scenarioCards,
+    );
+  });
+  it("score-asc", () => {
+    expect(buildScenarioCards(sortScenarioRows(scenarioRows, "score-asc"))).toBe(
+      fixture.afterScenarioSortScoreAsc.scenarioCards,
+    );
+  });
+  it("district-asc", () => {
+    expect(buildScenarioCards(sortScenarioRows(scenarioRows, "district-asc"))).toBe(
+      fixture.afterScenarioSortDistrictAsc.scenarioCards,
+    );
+  });
+});
+
+describe("quiz(表單 + 評分)", () => {
+  it("表單初始輸出與 legacy 一致", () => {
+    expect(buildQuizForm(quizQuestions)).toBe(fixture.initial.quizForm);
+  });
+
+  it("全對", () => {
+    const answers: Record<string, number> = {};
+    quizQuestions.forEach((q) => (answers[q.id] = q.answerIndex));
+    const result = gradeQuiz(quizQuestions, answers);
+    expect(buildQuizResult(result)).toBe(fixture.afterQuizAllCorrect.quizResult);
+  });
+
+  it("部分錯(對照 fixture 紀錄的錯誤答案組合)", () => {
+    const result = gradeQuiz(quizQuestions, fixture.afterQuizPartialWrong.wrongAnswers);
+    expect(buildQuizResult(result)).toBe(fixture.afterQuizPartialWrong.quizResult);
+  });
+});
+
+describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () => {
+  const configs = buildTableConfigs(droneRules, demoZones, scenarioRows);
+
+  it("rules 頁籤預設狀態", () => {
+    const tableState: TableState = { search: "", sortKey: "category", sortDir: "asc", page: 1 };
+    const page = computeTablePage(configs.rules, tableState);
+    expect(buildTableHead(configs.rules.columns, tableState)).toBe(fixture.initial.dataTableHead);
+    expect(buildTableBody(page.rows, configs.rules.columns)).toBe(fixture.initial.dataTableBody);
+    expect(buildPageInfoText(page)).toBe(fixture.initial.pageInfo);
+  });
+
+  it("zones 頁籤預設狀態(sortKey=riskLevel desc)", () => {
+    const tableState: TableState = { search: "", sortKey: "riskLevel", sortDir: "desc", page: 1 };
+    const page = computeTablePage(configs.zones, tableState);
+    expect(buildTableHead(configs.zones.columns, tableState)).toBe(fixture.afterTableTabZones.dataTableHead);
+    expect(buildTableBody(page.rows, configs.zones.columns)).toBe(fixture.afterTableTabZones.dataTableBody);
+    expect(buildPageInfoText(page)).toBe(fixture.afterTableTabZones.pageInfo);
+  });
+
+  it("zones 搜尋「機場」", () => {
+    const tableState: TableState = { search: "機場", sortKey: "riskLevel", sortDir: "desc", page: 1 };
+    const page = computeTablePage(configs.zones, tableState);
+    expect(buildTableBody(page.rows, configs.zones.columns)).toBe(fixture.afterTableSearch.dataTableBody);
+    expect(buildPageInfoText(page)).toBe(fixture.afterTableSearch.pageInfo);
+  });
+
+  it("zones 依名稱排序(切換 sortKey → 預設 asc)", () => {
+    const tableState: TableState = { search: "", sortKey: "name", sortDir: "asc", page: 1 };
+    const page = computeTablePage(configs.zones, tableState);
+    expect(buildTableHead(configs.zones.columns, tableState)).toBe(fixture.afterTableSortByName.dataTableHead);
+    expect(buildTableBody(page.rows, configs.zones.columns)).toBe(fixture.afterTableSortByName.dataTableBody);
+  });
+
+  it("scenarios 頁籤預設狀態(sortKey=computedScore desc)", () => {
+    const tableState: TableState = { search: "", sortKey: "computedScore", sortDir: "desc", page: 1 };
+    const page = computeTablePage(configs.scenarios, tableState);
+    expect(buildTableHead(configs.scenarios.columns, tableState)).toBe(
+      fixture.afterTableTabScenarios.dataTableHead,
+    );
+    expect(buildTableBody(page.rows, configs.scenarios.columns)).toBe(
+      fixture.afterTableTabScenarios.dataTableBody,
+    );
+    expect(buildPageInfoText(page)).toBe(fixture.afterTableTabScenarios.pageInfo);
+  });
+
+  it("scenarios 下一頁", () => {
+    const tableState: TableState = { search: "", sortKey: "computedScore", sortDir: "desc", page: 2 };
+    const page = computeTablePage(configs.scenarios, tableState);
+    expect(buildTableBody(page.rows, configs.scenarios.columns)).toBe(fixture.afterTableNextPage.dataTableBody);
+    expect(buildPageInfoText(page)).toBe(fixture.afterTableNextPage.pageInfo);
+  });
+});
+
+describe("insights(初始狀態,8 則洞察)", () => {
+  it("與 legacy 一致", () => {
+    const insights = computeInsights({
+      zones: demoZones,
+      scenarios: scenarioRows,
+      checklistItems,
+      checkedIds: new Set(),
+      droneRules,
+      officialSnapshot: metadata.officialSnapshot,
+      lastRisk: null,
+    });
+    expect(insights).toHaveLength(8);
+    expect(buildInsightCards(insights)).toBe(fixture.initial.insightList);
+  });
+});
+
+describe("chartsSection / zoneAnalysis 圖表資料(僅資料準備,渲染字串已由 charts.test.ts 覆蓋)", () => {
+  it("droneTypes 存在且供 renderWeightChart 使用", () => {
+    expect(droneTypes.length).toBeGreaterThan(0);
+  });
+});

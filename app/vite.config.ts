@@ -1,0 +1,83 @@
+/// <reference types="vitest/config" />
+import { defineConfig } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
+
+export default defineConfig({
+  // 相對路徑 base:讓 dist/ 可直接拖拉上傳 Netlify/Cloudflare Pages 或任意子路徑託管
+  base: "./",
+  plugins: [
+    VitePWA({
+      registerType: "autoUpdate",
+      includeAssets: ["favicon.svg", "icons.svg"],
+      manifest: {
+        name: "臺中無人機飛行指南與風險檢查工具",
+        short_name: "台中無人機指南",
+        description: "臺中無人機飛行前風險檢查、官方禁限飛區地圖與 GPS 查詢工具。",
+        lang: "zh-Hant",
+        theme_color: "#007f73",
+        background_color: "#fffffb",
+        display: "standalone",
+        start_url: ".",
+        icons: [
+          { src: "icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+          { src: "icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
+      },
+      workbox: {
+        // app shell + 自有的 GeoJSON/JSON 資料檔全部預快取(build 時就下載好,保證離線可用,
+        // 對應 PROJECT_RECOVERY_PLAN A12「斷網情況下地圖與資料仍可載入」)。
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,geojson,json}"],
+        runtimeCaching: [
+          {
+            // OpenFreeMap 底圖(style/sprite/glyph/向量圖磚)不是我們的資料,不能整包預先
+            // 下載(範圍未知、更新頻率不受我們控制),改用「瀏覽過的範圍離線可用」的
+            // runtime cache——這是 A12 相對原計畫 PMTiles 離線包的技術決策調整,
+            // 詳見 docs/ACCEPTANCE.md A12 節的理由說明。
+            urlPattern: /^https:\/\/tiles\.openfreemap\.org\//,
+            handler: "StaleWhileRevalidate",
+            options: {
+              cacheName: "openfreemap-tiles",
+              expiration: { maxEntries: 600, maxAgeSeconds: 30 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            // 地形高程圖磚(A11)同理:機會性快取,不整包預載。CacheFirst 而非
+            // StaleWhileRevalidate——同一座標的地形高程資料不會變動,不需要每次重新驗證。
+            urlPattern: /^https:\/\/s3\.amazonaws\.com\/elevation-tiles-prod\//,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "terrain-dem-tiles",
+              expiration: { maxEntries: 300, maxAgeSeconds: 30 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          // Nominatim 地點搜尋(A10)刻意不快取:是即時查詢 API,快取舊結果比查不到更誤導。
+          // 離線時 fallback 查詢會直接失敗,這是預期行為(本地 29 區+10 地標仍可離線搜尋)。
+        ],
+      },
+    }),
+  ],
+  test: {
+    // jsdom 提供 localStorage/document 等瀏覽器全域;預設 node 環境下
+    // getStorage/setStorage 會因 localStorage 未定義而永遠靜默落回 fallback,
+    // 測不出真正的持久化行為(mapState.ts 的還原/升級邏輯需要真的 localStorage)。
+    environment: "jsdom",
+    // 圍欄:vitest 4 的預設 include 是 **/*.{test,spec}.* 且幾乎不排除任何目錄,
+    // 會把 e2e/ 下的 Playwright spec 誤抓進來(兩套 runner 互不相容)。
+    // 單元測試一律住在 tests/,Playwright 一律 e2e/*.spec.ts。
+    include: ["tests/**/*.test.ts"],
+    coverage: {
+      provider: "v8",
+      // vitest 4 語意:不設 include 只會報「有被測試載入過」的檔案,完全沒測到的
+      // 模組會直接隱形;明列 src/** 讓缺口以 0% 現形。排除:main.ts(無 export 的
+      // DOMContentLoaded bootstrap,由 e2e/ Playwright 流程覆蓋)、純型別檔、純資料檔
+      // (對字面資料算覆蓋率沒有意義,只會灌水總分)。
+      include: ["src/**/*.ts"],
+      exclude: ["src/main.ts", "src/types.ts", "src/data/content.ts", "src/data/demoZones.ts"],
+      reporter: ["text", "html"],
+    },
+  },
+});

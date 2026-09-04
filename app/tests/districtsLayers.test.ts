@@ -1,0 +1,101 @@
+// map/layers/districts.ts 測試:假 Map 物件驗證 addDistrictsLayers 註冊的 source/layer
+// 契約(理由同其他 map/* 測試:不依賴真實 WebGL 渲染)。promoteId 與圖層疊放順序是
+// feature-state 選取/hover 和「標籤蓋在色塊上」的命脈,值得整組釘死。
+import { describe, expect, it, vi } from "vitest";
+import {
+  addDistrictsLayers,
+  DISTRICTS_FILL_LAYER_ID,
+  DISTRICTS_LABEL_LAYER_ID,
+  DISTRICTS_LINE_LAYER_ID,
+  DISTRICTS_SOURCE_ID,
+} from "../src/map/layers/districts.ts";
+
+interface LayerSpec {
+  id: string;
+  type: string;
+  source: string;
+  paint: Record<string, unknown>;
+  layout?: Record<string, unknown>;
+}
+
+function createFakeMap() {
+  return { addSource: vi.fn(), addLayer: vi.fn() };
+}
+
+const fakeData = { type: "FeatureCollection", features: [] } as never;
+
+function addAndGetLayers(map: ReturnType<typeof createFakeMap>): LayerSpec[] {
+  addDistrictsLayers(map as never, fakeData);
+  return map.addLayer.mock.calls.map((call) => call[0] as LayerSpec);
+}
+
+describe("addDistrictsLayers", () => {
+  it("以 code 作為 feature-state 識別鍵註冊 geojson source", () => {
+    const map = createFakeMap();
+    addDistrictsLayers(map as never, fakeData);
+    expect(map.addSource).toHaveBeenCalledTimes(1);
+    expect(map.addSource).toHaveBeenCalledWith(DISTRICTS_SOURCE_ID, {
+      type: "geojson",
+      data: fakeData,
+      promoteId: "code",
+    });
+  });
+
+  it("依 fill → line → label 順序疊三層(標籤最後加、蓋在最上)", () => {
+    const layers = addAndGetLayers(createFakeMap());
+    expect(layers.map((layer) => layer.id)).toEqual([
+      DISTRICTS_FILL_LAYER_ID,
+      DISTRICTS_LINE_LAYER_ID,
+      DISTRICTS_LABEL_LAYER_ID,
+    ]);
+  });
+
+  it("三層型別 fill/line/symbol,且都掛在 districts source 上", () => {
+    const layers = addAndGetLayers(createFakeMap());
+    expect(layers.map((layer) => layer.type)).toEqual(["fill", "line", "symbol"]);
+    expect(layers.every((layer) => layer.source === DISTRICTS_SOURCE_ID)).toBe(true);
+  });
+
+  it("fill 顏色:selected 用品牌深綠 #008b7a、hover/平常用淺綠", () => {
+    const [fill] = addAndGetLayers(createFakeMap());
+    expect(fill!.paint["fill-color"]).toEqual([
+      "case",
+      ["boolean", ["feature-state", "selected"], false],
+      "#008b7a",
+      ["boolean", ["feature-state", "hover"], false],
+      "#42d9bd",
+      "#42d9bd",
+    ]);
+  });
+
+  it("fill 透明度三態:selected 0.45 / hover 0.28 / 平常 0.08", () => {
+    const [fill] = addAndGetLayers(createFakeMap());
+    expect(fill!.paint["fill-opacity"]).toEqual([
+      "case",
+      ["boolean", ["feature-state", "selected"], false],
+      0.45,
+      ["boolean", ["feature-state", "hover"], false],
+      0.28,
+      0.08,
+    ]);
+  });
+
+  it("界線線寬:選取 2.5、平常 1", () => {
+    const layers = addAndGetLayers(createFakeMap());
+    const line = layers[1]!;
+    expect(line.paint["line-width"]).toEqual([
+      "case",
+      ["boolean", ["feature-state", "selected"], false],
+      2.5,
+      1,
+    ]);
+  });
+
+  it("標籤讀 name 欄位、用 Noto Sans Regular(glyph 端點必須提供的字型名)", () => {
+    const layers = addAndGetLayers(createFakeMap());
+    const label = layers[2]!;
+    expect(label.layout?.["text-field"]).toEqual(["get", "name"]);
+    expect(label.layout?.["text-font"]).toEqual(["Noto Sans Regular"]);
+    expect(label.layout?.["text-size"]).toBe(12);
+  });
+});

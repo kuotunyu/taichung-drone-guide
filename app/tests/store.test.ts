@@ -1,0 +1,67 @@
+// core/store.ts 測試:jsdom 提供真實 localStorage(vite.config 選 jsdom 環境的主因),
+// 驗證狀態初始化與持久化契約。STORAGE_KEYS 的字面值被使用者既存資料依賴——
+// key 一旦漂移,使用者已存的勾選/主題會靜默遺失,故整組釘死。
+import { beforeEach, describe, expect, it } from "vitest";
+import { createInitialState, loadTheme, saveChecklist, saveTheme, STORAGE_KEYS } from "../src/core/store.ts";
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+describe("STORAGE_KEYS 契約", () => {
+  it("三把 key 的字面值釘死", () => {
+    expect(STORAGE_KEYS).toEqual({
+      theme: "taichung-drone-theme",
+      checklist: "taichung-drone-checklist",
+      map: "taichung-drone-map",
+    });
+  });
+});
+
+describe("createInitialState", () => {
+  it("全新環境:空勾選、無風險結果、預設 rules 分頁", () => {
+    const state = createInitialState();
+    expect(state.checkedItems.size).toBe(0);
+    expect(state.lastRisk).toBeNull();
+    expect(state.filteredZones).toEqual([]);
+    expect(state.activeTable).toBe("rules");
+  });
+
+  it("三個資料表各自的預設排序契約", () => {
+    const state = createInitialState();
+    expect(state.table.rules).toEqual({ search: "", sortKey: "category", sortDir: "asc", page: 1 });
+    expect(state.table.zones).toEqual({ search: "", sortKey: "riskLevel", sortDir: "desc", page: 1 });
+    expect(state.table.scenarios).toEqual({ search: "", sortKey: "computedScore", sortDir: "desc", page: 1 });
+  });
+
+  it("從 localStorage 還原既有勾選", () => {
+    localStorage.setItem(STORAGE_KEYS.checklist, JSON.stringify(["check-001", "check-002"]));
+    expect(createInitialState().checkedItems).toEqual(new Set(["check-001", "check-002"]));
+  });
+
+  it("勾選資料損毀(非合法 JSON)時落回空集合,不拋錯", () => {
+    localStorage.setItem(STORAGE_KEYS.checklist, "{oops");
+    expect(() => createInitialState()).not.toThrow();
+    expect(createInitialState().checkedItems.size).toBe(0);
+  });
+});
+
+describe("saveChecklist / 主題持久化", () => {
+  it("勾選集合以 JSON 陣列存放並可完整往返", () => {
+    const state = createInitialState();
+    state.checkedItems.add("check-003");
+    saveChecklist(state);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.checklist)!)).toEqual(["check-003"]);
+    expect(createInitialState().checkedItems).toEqual(new Set(["check-003"]));
+  });
+
+  it("主題預設 light", () => {
+    expect(loadTheme()).toBe("light");
+  });
+
+  it("saveTheme 後 loadTheme 讀回;raw 值是 JSON 編碼字串(getStorage/setStorage 慣例)", () => {
+    saveTheme("dark");
+    expect(loadTheme()).toBe("dark");
+    expect(localStorage.getItem(STORAGE_KEYS.theme)).toBe('"dark"');
+  });
+});
