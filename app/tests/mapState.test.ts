@@ -11,6 +11,7 @@ const DEFAULTS = {
   selectedPointId: null,
   queryLevel: "all",
   selectedZoneId: null,
+  visibleLayers: {},
 };
 
 describe("mapState 持久化", () => {
@@ -32,6 +33,7 @@ describe("mapState 持久化", () => {
       selectedPointId: "map-001",
       queryLevel: "極高",
       selectedZoneId: "中1",
+      visibleLayers: { caa: false },
     });
     const state = loadMapState();
     expect(state).toEqual({
@@ -43,6 +45,7 @@ describe("mapState 持久化", () => {
       selectedPointId: "map-001",
       queryLevel: "極高",
       selectedZoneId: "中1",
+      visibleLayers: { caa: false },
     });
   });
 
@@ -72,6 +75,7 @@ describe("mapState 持久化", () => {
       selectedPointId: null,
       queryLevel: "all",
       selectedZoneId: null,
+      visibleLayers: {},
     });
   });
 
@@ -97,6 +101,7 @@ describe("mapState 持久化", () => {
       selectedPointId: "map-001",
       queryLevel: "高",
       selectedZoneId: null,
+      visibleLayers: {},
     });
   });
 

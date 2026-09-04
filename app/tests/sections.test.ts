@@ -49,13 +49,58 @@ const fixture = fixtureJson as any;
 
 const scenarioRows = getScenarioRows(flightScenarios, demoZones);
 
+/**
+ * KPI 六張卡中,第 2 張(官方禁限區)的標籤與數值已改為 manifest 驅動,
+ * 不可能再與 legacy fixture 逐字相同;其餘 5 張仍是保真移植,必須完全一致。
+ */
+function expectKpiMatchesLegacyExceptOfficialCard(
+  cards: Parameters<typeof buildKpiCards>[0],
+  legacyHtml: string,
+): void {
+  const rendered = buildKpiCards(cards).split("</article>").filter(Boolean);
+  const legacy = legacyHtml.split("</article>").filter(Boolean);
+  expect(rendered).toHaveLength(legacy.length);
+  rendered.forEach((card, index) => {
+    if (index === 1) {
+      expect(card).toContain("2026.07 官方禁限區");
+      expect(card).toContain("517");
+      expect(card).not.toContain("515");
+    } else {
+      expect(card).toBe(legacy[index]);
+    }
+  });
+}
+
+/** 洞察第 1 則引用官方版次,已改為 manifest 驅動;其餘 7 則仍與 legacy 逐字相同。 */
+function expectInsightsMatchLegacyExceptFirst(insights: string[], legacyHtml: string): void {
+  const rendered = buildInsightCards(insights).split("</article>").filter(Boolean);
+  const legacy = legacyHtml.split("</article>").filter(Boolean);
+  expect(rendered).toHaveLength(legacy.length);
+  rendered.forEach((card, index) => {
+    if (index === 0) {
+      expect(card).toContain("517");
+      expect(card).not.toContain("515");
+    } else {
+      expect(card).toBe(legacy[index]);
+    }
+  });
+}
+
 describe("static content(sourceCount/checklistCount/zoneCount/sourceList)", () => {
-  it("與 legacy 一致", () => {
-    const result = computeStaticContent(metadata, checklistItems, demoZones.length);
-    expect(String(result.sourceCount)).toBe(fixture.initial.sourceCount);
+  // 官方處數與來源清單已改為由 zones-manifest.json 於執行期注入(見 data/manifest.ts),
+  // 不再與 legacy fixture 逐字相同——legacy 的值是寫死的 515,而官方早已改為 517。
+  // checklist 筆數與 sourceList 的 HTML 結構仍維持 legacy 契約。
+  it("依注入值計算,不再讀 content.ts 的寫死處數", () => {
+    const result = computeStaticContent(metadata.sources, checklistItems, 517);
+    expect(result.sourceCount).toBe(metadata.sources.length);
     expect(String(result.checklistCount)).toBe(fixture.initial.checklistCount);
-    expect(String(result.zoneCount)).toBe(fixture.initial.zoneCount);
-    expect(result.sourceListHtml).toBe(fixture.initial.sourceList);
+    expect(result.zoneCount).toBe(517);
+  });
+
+  it("sourceList 的 HTML 結構與 legacy 相同(逐筆 li + a)", () => {
+    const result = computeStaticContent(metadata.sources, checklistItems, 517);
+    expect((result.sourceListHtml.match(/<li><a href=/g) ?? []).length).toBe(metadata.sources.length);
+    expect(result.sourceListHtml).toContain("遙控無人機管理資訊系統");
   });
 });
 
@@ -63,12 +108,15 @@ describe("kpis(初始 + 風險送出後)", () => {
   it("初始狀態:無 lastRisk", () => {
     const cards = computeKpiCards({
       rulesCount: droneRules.length,
-      officialZoneCount: metadata.officialSnapshot.officialZoneCount,
+      officialZoneCount: 517,
+      officialZoneLabel: "2026.07 官方禁限區",
       checklistCount: checklistItems.length,
       scenarios: scenarioRows,
       lastRisk: null,
     });
-    expect(buildKpiCards(cards)).toBe(fixture.initial.kpiGrid);
+    // 官方禁限區那張卡的標籤與數值改由 manifest 驅動(legacy 寫死「2026.06 / 515」),
+    // 其餘 5 張仍必須與 legacy 逐字相同。
+    expectKpiMatchesLegacyExceptOfficialCard(cards, fixture.initial.kpiGrid);
     expect(String(heroRiskScore(null))).toBe(fixture.initial.heroRiskScore);
     expect(heroOfficialState(null)).toBe(fixture.initial.heroOfficialState);
   });
@@ -91,12 +139,13 @@ describe("kpis(初始 + 風險送出後)", () => {
     );
     const cards = computeKpiCards({
       rulesCount: droneRules.length,
-      officialZoneCount: metadata.officialSnapshot.officialZoneCount,
+      officialZoneCount: 517,
+      officialZoneLabel: "2026.07 官方禁限區",
       checklistCount: checklistItems.length,
       scenarios: scenarioRows,
       lastRisk: risk,
     });
-    expect(buildKpiCards(cards)).toBe(fixture.afterRiskSubmit.kpiGrid);
+    expectKpiMatchesLegacyExceptOfficialCard(cards, fixture.afterRiskSubmit.kpiGrid);
     expect(String(heroRiskScore(risk))).toBe(fixture.afterRiskSubmit.heroRiskScore);
     expect(heroOfficialState(risk)).toBe(fixture.afterRiskSubmit.heroOfficialState);
     expect(buildRiskResult(risk)).toBe(fixture.afterRiskSubmit.riskResult);
@@ -107,10 +156,10 @@ describe("kpis(初始 + 風險送出後)", () => {
       checklistItems,
       checkedIds: new Set(),
       droneRules,
-      officialSnapshot: metadata.officialSnapshot,
+      officialData: { monthLabel: "2026 年 7 月", zoneCount: 517 },
       lastRisk: risk,
     });
-    expect(buildInsightCards(insights)).toBe(fixture.afterRiskSubmit.insightList);
+    expectInsightsMatchLegacyExceptFirst(insights, fixture.afterRiskSubmit.insightList);
   });
 });
 
@@ -273,11 +322,11 @@ describe("insights(初始狀態,8 則洞察)", () => {
       checklistItems,
       checkedIds: new Set(),
       droneRules,
-      officialSnapshot: metadata.officialSnapshot,
+      officialData: { monthLabel: "2026 年 7 月", zoneCount: 517 },
       lastRisk: null,
     });
     expect(insights).toHaveLength(8);
-    expect(buildInsightCards(insights)).toBe(fixture.initial.insightList);
+    expectInsightsMatchLegacyExceptFirst(insights, fixture.initial.insightList);
   });
 });
 

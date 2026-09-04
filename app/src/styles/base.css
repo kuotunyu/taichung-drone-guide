@@ -2543,10 +2543,16 @@ td {
   min-height: 0;
 }
 
+/* 圖例與圖層開關也要一起收起。上面的 grid-template-rows: 1fr 是「只剩 .map-frame 一列」
+   的前提;2026-09-05 新增這兩塊之後,它們仍佔 grid row,會讓 .map-canvas-panel 溢出並
+   蓋住右上角的關閉鈕(E2E mapEnlarge 實測 pointer events 被攔截)。收起的理由與控制面板
+   相同:放大檢視是為了看清楚地圖本體,判讀圖例與切換圖層在平常版面一樣做得到。 */
 #mapBoard.is-enlarged .map-topbar,
 #mapBoard.is-enlarged #mapSearchForm,
 #mapBoard.is-enlarged #mapSearchResults,
-#mapBoard.is-enlarged .map-control-panel {
+#mapBoard.is-enlarged .map-control-panel,
+#mapBoard.is-enlarged .map-legend,
+#mapBoard.is-enlarged .map-layer-toggles {
   display: none;
 }
 
@@ -2592,3 +2598,120 @@ td {
   }
 }
 
+
+/* 圖例、圖層開關與雙來源 GPS 結果(2026-09-05 接手改版)。
+ * 接手前地圖沒有圖例:官方層 506/512 是同一個紅色,「限高」與「有條件」共用同一個
+ * hex,而風險標記的紅又與官方禁飛區完全相同。現在有市府 5 類 + 民航局 2 色 + 教學
+ * 標記 3 級共三套語彙,圖例是必要的而不是裝飾。 */
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin: 8px 0 10px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--line) 76%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+}
+
+.map-legend-group h4 {
+  margin: 0 0 5px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.map-legend-group ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-legend-group li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+}
+
+.legend-count {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.swatch-official-prohibited { background: var(--swatch-official-prohibited); }
+.swatch-official-altitude { background: var(--swatch-official-altitude); }
+.swatch-official-conditional { background: var(--swatch-official-conditional); }
+.swatch-official-event { background: var(--swatch-official-event); }
+.swatch-official-other { background: var(--swatch-official-other); }
+/* 民航局圖層在地圖上用虛線外框,圖例色塊也用虛線邊呼應 */
+.swatch-caa-prohibited {
+  background: var(--swatch-caa-prohibited);
+  border-style: dashed;
+}
+.swatch-caa-altitude {
+  background: var(--swatch-caa-altitude);
+  border-style: dashed;
+}
+/* 教學標記在地圖上是圓點,圖例也用圓形,與法律圖層的方塊區隔 */
+.swatch-marker-extreme,
+.swatch-marker-high,
+.swatch-marker-medium,
+.swatch-marker-low {
+  border-radius: 50%;
+}
+.swatch-marker-extreme { background: var(--swatch-marker-extreme); }
+.swatch-marker-high { background: var(--swatch-marker-high); }
+.swatch-marker-medium { background: var(--swatch-marker-medium); }
+.swatch-marker-low { background: var(--swatch-marker-low); }
+
+/* 資料狀態橫幅:版次 / 民航局圖層狀態 / 資料鮮度,各佔一行 */
+.data-status-line {
+  display: block;
+}
+
+.data-status-line + .data-status-line {
+  margin-top: 4px;
+}
+
+/* GPS 查詢結果分成兩段,各自標明來源與罰則級距 */
+.gps-source-block {
+  margin: 10px 0;
+  padding: 9px 11px;
+  border-left: 3px solid color-mix(in srgb, var(--accent) 62%, transparent);
+  border-radius: 0 7px 7px 0;
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+
+.gps-source-block h4 {
+  margin: 0 0 5px;
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: var(--muted);
+}
+
+.gps-source-block p {
+  margin: 0 0 4px;
+}
+
+@media (max-width: 820px) {
+  .map-legend {
+    gap: 8px 12px;
+  }
+}

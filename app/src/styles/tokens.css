@@ -2,7 +2,10 @@
  * (line 1 / line 1255 / line 2554,以及對應的 dark 變體)程式化合併產生。
  * line 1 與 line 1255 定義同名變數,原始檔案靠 CSS cascade(後蓋前)生效——
  * 本檔已將「生效值」攤平合併,視覺輸出零回歸,但消除了重複宣告與死碼。
- * 重生方式(於 app/ 目錄):node scripts/consolidate-legacy-css.mjs
+ *
+ * ⚠️ 不要重跑 scripts/consolidate-legacy-css.mjs:該腳本自稱已封存且會「整檔覆寫」
+ * src/styles/base.css,重跑會抹掉後續所有設計調整(見該檔開頭警語)。
+ * 本檔自 2026-09-05 起亦含手工維護的圖例色塊,不再是純機械產出。
  */
 
 :root {
@@ -30,17 +33,22 @@
   --font: "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Heiti TC", sans-serif;
   --mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
   --runway: #202a27;
-  --map-land-a: #edf4e7;
-  --map-land-b: #fbfbf5;
-  --map-land-c: #e3edd9;
-  --map-sea: #d8eef7;
-  --map-coast: #dceff3;
-  --map-urban: #f8f0df;
-  --map-hills: #edf4df;
-  --map-mountain: #dcebd0;
-  --map-danger: #d94b2b;
-  --map-high: #c98205;
-  --map-medium: #1c8b7c;
+  /* 圖例色塊。必須與 src/map/palette.ts 的 MAP_PALETTE.light 完全一致——
+   * MapLibre 的 paint 屬性不吃 CSS 變數,兩邊只能各存一份,
+   * 由 tests/palette.test.ts 斷言同步。
+   * 舊的 --map-land-* / --map-sea 等 11 個變數是 legacy 手繪 SVG 地圖的遺留,
+   * 換成 MapLibre 後零引用,已移除。 */
+  --swatch-official-prohibited: #c0392b;
+  --swatch-official-altitude: #b26a00;
+  --swatch-official-conditional: #0f7d6d;
+  --swatch-official-event: #7a4fb5;
+  --swatch-official-other: #6b7a77;
+  --swatch-caa-prohibited: #a3125a;
+  --swatch-caa-altitude: #d1631a;
+  --swatch-marker-extreme: #33566e;
+  --swatch-marker-high: #4d7a94;
+  --swatch-marker-medium: #7aa3b8;
+  --swatch-marker-low: #a7c0cc;
 }
 
 :root[data-theme="dark"] {
@@ -65,15 +73,15 @@
   --shadow-soft: 0 12px 32px rgba(0, 0, 0, 0.26);
   --chart-track: rgba(238, 247, 244, 0.13);
   --runway: #0e1514;
-  --map-land-a: #142322;
-  --map-land-b: #1b2d2b;
-  --map-land-c: #0d1717;
-  --map-sea: #0d2730;
-  --map-coast: #183943;
-  --map-urban: #332e22;
-  --map-hills: #253421;
-  --map-mountain: #20331f;
-  --map-danger: #ff765f;
-  --map-high: #ffc15d;
-  --map-medium: #42d9bd;
+  --swatch-official-prohibited: #ff7a6e;
+  --swatch-official-altitude: #ffbe55;
+  --swatch-official-conditional: #3fd2b8;
+  --swatch-official-event: #c39bf0;
+  --swatch-official-other: #9fb2ad;
+  --swatch-caa-prohibited: #ff6fae;
+  --swatch-caa-altitude: #ffa05c;
+  --swatch-marker-extreme: #9fc8dd;
+  --swatch-marker-high: #7fb0c9;
+  --swatch-marker-medium: #5f8ea6;
+  --swatch-marker-low: #4a6b78;
 }

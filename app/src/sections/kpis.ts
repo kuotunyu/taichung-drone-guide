@@ -11,6 +11,8 @@ export interface KpiCard {
 export interface KpiInputs {
   rulesCount: number;
   officialZoneCount: number;
+  /** 例如「2026.07 官方禁限區」。由 zones-manifest 的生效日推導,不寫死在標籤裡。 */
+  officialZoneLabel: string;
   checklistCount: number;
   scenarios: ScenarioRow[];
   lastRisk: RiskResult | null;
@@ -22,7 +24,7 @@ export function computeKpiCards(inputs: KpiInputs): KpiCard[] {
   const riskScore = inputs.lastRisk ? inputs.lastRisk.score : 0;
   return [
     { label: "法規提醒數", value: inputs.rulesCount },
-    { label: "2026.06 官方禁限區", value: inputs.officialZoneCount },
+    { label: inputs.officialZoneLabel, value: inputs.officialZoneCount },
     { label: "飛行前檢查項目數", value: inputs.checklistCount },
     { label: "高風險情境數", value: highScenarios.length },
     { label: "需要官方查詢的情境數", value: officialScenarios.length },

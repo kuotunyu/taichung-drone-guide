@@ -37,12 +37,12 @@
       <section class="section-shell city-map-section" id="taichung-map">
         <div class="map-command-header">
           <div>
-            <p class="eyebrow">Taichung GIS Console / 重建中</p>
+            <p class="eyebrow">Taichung GIS Console</p>
             <h1>臺中無人機地圖查詢台</h1>
             <p>
-              目前為 MapLibre GL 真實地圖:內政部行政區界線、20 個區域級風險標記、以及臺中市政府
-              公告的 515 處禁限飛區官方圖層(紅=禁止、琥珀=限高或有條件)。GPS 即時查詢判定將於
-              Phase A8 接入。本頁不代表正式核准,也不宣稱任何場域可以飛行。
+              真實地圖疊加三份資料:內政部行政區界線、臺中市政府公告的禁限飛區官方圖層,
+              以及交通部民航局的機場周邊與限航空域。可用 GPS 或點擊地圖查詢任一座標。
+              版次與處數以下方資料狀態列為準。本頁不代表正式核准,也不宣稱任何場域可以飛行。
             </p>
           </div>
           <div class="map-command-stats" aria-label="專題狀態摘要">
@@ -83,6 +83,8 @@
               <button type="button" class="ghost-action" id="mapResetView">重設</button>
               <button type="button" class="ghost-action" id="mapTerrainToggle">3D 地形</button>
             </div>
+            <div class="map-layer-toggles" id="mapLayerToggles" role="group" aria-label="圖層顯示"></div>
+            <div class="map-legend" id="mapLegend" aria-label="圖例"></div>
             <div class="map-frame" id="mapFrame">
               <div id="map" class="maplibre-container"></div>
               <button type="button" class="ghost-action map-enlarge-overlay" id="mapEnlargeToggle" aria-pressed="false">
@@ -90,7 +92,7 @@
               </button>
             </div>
           </div>
-          <aside class="map-detail-panel" id="mapDetailPanel" aria-label="行政區查詢結果"></aside>
+          <aside class="map-detail-panel" id="mapDetailPanel" aria-label="地圖選取結果" aria-live="polite"></aside>
         </div>
         <div class="official-map-board card gps-check-card">
           <div class="map-canvas-panel">
@@ -99,8 +101,9 @@
                 <span class="eyebrow">GPS Check</span>
                 <h2>我能在這裡飛嗎?(僅供參考)</h2>
                 <p>
-                  使用目前定位或點擊地圖任一位置,即時比對是否落在臺中市政府公告的 515
-                  處禁限飛區內。結果不代表可否飛行的最終結論,亦不含機場周邊與限航空域。
+                  使用目前定位或點擊地圖任一位置,同時比對臺中市政府公告的禁限飛區與
+                  交通部民航局公告的機場周邊、限航空域,結果分兩段標明來源與罰則。
+                  這不代表可否飛行的最終結論,臨時管制與演習公告仍須另行查詢官方系統。
                 </p>
               </div>
             </div>

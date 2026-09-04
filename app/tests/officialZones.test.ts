@@ -17,17 +17,22 @@ const manifest = JSON.parse(
   announcementVersion: string;
   zoneCount: number;
   featureCount: number;
+  restrictionCounts: Record<string, number>;
   sample: boolean;
   files: Record<string, { bytes: number; sha256: string }>;
 };
 
-describe("官方 515 處交付檔(pipeline 真實產出)", () => {
+describe("官方禁限區交付檔(pipeline 真實產出)", () => {
   const collection = officialZoneCollectionSchema.parse(JSON.parse(geojsonRaw));
 
-  it("通過 zod 合約(bbox/環閉合/seqs 覆蓋 1..515 不重不漏)", () => {
-    expect(collection.metadata.zoneCount).toBe(515);
-    expect(collection.metadata.featureCount).toBe(512);
-    expect(collection.features).toHaveLength(512);
+  // 一律以 manifest 為準,不寫死任何期別的數字——換期(515 → 517)時不需要改測試,
+  // 但只要交付檔與 manifest 對不起來就會失敗。
+  it("通過 zod 合約,且筆數與 manifest 完全一致", () => {
+    expect(collection.metadata.zoneCount).toBe(manifest.zoneCount);
+    expect(collection.metadata.featureCount).toBe(manifest.featureCount);
+    expect(collection.features).toHaveLength(manifest.featureCount);
+    const covered = collection.features.flatMap((f) => f.properties.seqs).sort((a, b) => a - b);
+    expect(covered).toEqual(Array.from({ length: manifest.zoneCount }, (_, i) => i + 1));
   });
 
   it("正式資料(非樣本),含來源與涵蓋範圍聲明", () => {
@@ -52,17 +57,41 @@ describe("官方 515 處交付檔(pipeline 真實產出)", () => {
     const sha = createHash("sha256").update(geojsonRaw, "utf-8").digest("hex");
     expect(bytes).toBe(entry.bytes);
     expect(sha).toBe(entry.sha256);
-    expect(manifest.zoneCount).toBe(515);
     expect(manifest.sample).toBe(false);
   });
 
-  it("管理事項原文全數非空;標準禁止文字:feature 層級 500 筆、項次層級 503 個", () => {
+  it("管理事項原文全數非空,且標準禁止文字仍是最大宗", () => {
     const standard = collection.features.filter(
       (f) => f.properties.restrictionText === "本區禁止遙控無人機飛航活動。",
     );
-    // 503 個標準禁止「項次」中,項次 6-9(共 4 個)合併為 1 個聯合 feature → 500 features
-    expect(standard).toHaveLength(500);
-    expect(standard.reduce((sum, f) => sum + f.properties.seqs.length, 0)).toBe(503);
     expect(collection.features.every((f) => f.properties.restrictionText.length > 0)).toBe(true);
+    expect(standard.length).toBeGreaterThan(collection.features.length * 0.9);
+    // 聯合 feature 讓「項次數」大於「feature 數」,兩者關係必須自洽
+    const standardSeqs = standard.reduce((sum, f) => sum + f.properties.seqs.length, 0);
+    expect(standardSeqs).toBeGreaterThanOrEqual(standard.length);
+  });
+
+  it("restriction 分布與 manifest 的統計一致", () => {
+    const counts: Record<string, number> = {};
+    for (const feature of collection.features) {
+      const key = feature.properties.restriction;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    expect(counts).toEqual(manifest.restrictionCounts);
+  });
+
+  it("圓形場域帶 radiusM 與 geometrySource,供 UI 說明界線是依半徑推導", () => {
+    const circles = collection.features.filter((f) => f.properties.geometrySource === "circle");
+    for (const circle of circles) {
+      expect(circle.properties.radiusM).toBeGreaterThan(0);
+    }
+    // 1150724 公告把中249/中509 的 5 公里緩衝圈改列為「演習/重大事件期間限制」。
+    // 這兩筆絕不可被歸為 prohibited——那正是 115-1 的錯誤。
+    const eventRestricted = collection.features.filter(
+      (f) => f.properties.restriction === "event-restricted",
+    );
+    for (const feature of eventRestricted) {
+      expect(feature.properties.restrictionText).toMatch(/演習期間|重大事件/);
+    }
   });
 });

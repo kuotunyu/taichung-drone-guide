@@ -1,22 +1,40 @@
-// 官方 515 處禁限飛區圖層(Phase A7)。取代 legacy 完全沒有的功能——舊站只有 20 個手繪風險標記,
-// 從未呈現官方公告的完整禁限區範圍。資料來自 pipeline B0–B4(真實 PDF 解析,非樣本),
-// 依 schema.ts 的 officialZoneCollectionSchema 契約直接消費,零轉換。
+// 臺中市政府公告禁限飛區圖層(Phase A7)。取代 legacy 完全沒有的功能——舊站只有 20 個手繪
+// 風險標記,從未呈現官方公告的完整禁限區範圍。資料來自 pipeline(真實 PDF 解析,非樣本),
+// 依 schema.ts 的 officialZoneCollectionSchema 契約直接消費,零轉換。處數不寫死在這裡:
+// 一律由 zones-manifest.json 決定。
 import type maplibregl from "maplibre-gl";
 import type { OfficialZoneCollection } from "../../data/schema.ts";
+import type { MapPalette } from "../palette.ts";
 
 export const OFFICIAL_ZONES_SOURCE_ID = "official-zones";
 export const OFFICIAL_ZONES_FILL_LAYER_ID = "official-zones-fill";
 export const OFFICIAL_ZONES_LINE_LAYER_ID = "official-zones-line";
 export const OFFICIAL_ZONES_PROMOTE_ID = "id";
 
-// 禁止=紅、限高/有條件=琥珀、其他=灰——與 A6 風險標記的 危險/警示 語意呼應,但這裡是
-// 官方法律效力分類(restriction),不是教學推估的風險等級,顏色故意選用不同飽和度以區隔。
-const COLOR_PROHIBITED = "#c63e35";
-const COLOR_ALTITUDE = "#bd770f";
-const COLOR_CONDITIONAL = "#bd770f";
-const COLOR_OTHER = "#7a8785";
+// 五種官方法律分類各有自己的顏色,取自 map/palette.ts(含深色變體)。
+// 舊版把 altitude 與 conditional 設成同一個 hex,卻在註解裡宣稱兩者有區隔——
+// 現在 conditional 是藍綠、event-restricted 是紫,實際上分得開。
+export function zoneColorExpression(palette: MapPalette): unknown {
+  return [
+    "match",
+    ["get", "restriction"],
+    "prohibited",
+    palette.official.prohibited,
+    "altitude",
+    palette.official.altitude,
+    "conditional",
+    palette.official.conditional,
+    "event-restricted",
+    palette.official.eventRestricted,
+    palette.official.other,
+  ];
+}
 
-export function addOfficialZonesLayers(map: maplibregl.Map, data: OfficialZoneCollection): void {
+export function addOfficialZonesLayers(
+  map: maplibregl.Map,
+  data: OfficialZoneCollection,
+  palette: MapPalette,
+): void {
   map.addSource(OFFICIAL_ZONES_SOURCE_ID, {
     type: "geojson",
     data: data as unknown as GeoJSON.FeatureCollection,
@@ -28,17 +46,7 @@ export function addOfficialZonesLayers(map: maplibregl.Map, data: OfficialZoneCo
     type: "fill",
     source: OFFICIAL_ZONES_SOURCE_ID,
     paint: {
-      "fill-color": [
-        "match",
-        ["get", "restriction"],
-        "prohibited",
-        COLOR_PROHIBITED,
-        "altitude",
-        COLOR_ALTITUDE,
-        "conditional",
-        COLOR_CONDITIONAL,
-        COLOR_OTHER,
-      ],
+      "fill-color": zoneColorExpression(palette) as never,
       "fill-opacity": [
         "case",
         ["boolean", ["feature-state", "selected"], false],
@@ -55,17 +63,7 @@ export function addOfficialZonesLayers(map: maplibregl.Map, data: OfficialZoneCo
     type: "line",
     source: OFFICIAL_ZONES_SOURCE_ID,
     paint: {
-      "line-color": [
-        "match",
-        ["get", "restriction"],
-        "prohibited",
-        COLOR_PROHIBITED,
-        "altitude",
-        COLOR_ALTITUDE,
-        "conditional",
-        COLOR_CONDITIONAL,
-        COLOR_OTHER,
-      ],
+      "line-color": zoneColorExpression(palette) as never,
       "line-width": ["case", ["boolean", ["feature-state", "selected"], false], 2.5, 1],
     },
   });

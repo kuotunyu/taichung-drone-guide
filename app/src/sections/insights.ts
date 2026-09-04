@@ -1,7 +1,7 @@
 // 原樣移植自 legacy app.js renderInsights()/topEntry()。
 import { countBy, escapeHtml, toEntries, type ChartEntry } from "../core/utils.ts";
 import { riskRank, valueDesc } from "../core/sortHelpers.ts";
-import type { ChecklistItem, DemoZone, DroneRule, OfficialSnapshot, RiskResult } from "../types.ts";
+import type { ChecklistItem, DemoZone, DroneRule, RiskResult } from "../types.ts";
 import type { ScenarioRow } from "./scenarios.ts";
 
 function topEntry(entries: ChartEntry[]): ChartEntry {
@@ -14,7 +14,8 @@ export interface InsightInputs {
   checklistItems: ChecklistItem[];
   checkedIds: Set<string>;
   droneRules: DroneRule[];
-  officialSnapshot: OfficialSnapshot;
+  /** 來自 zones-manifest.json 的官方版次事實,不再從寫死的 content.ts 讀 */
+  officialData: { monthLabel: string; zoneCount: number };
   lastRisk: RiskResult | null;
 }
 
@@ -40,7 +41,7 @@ export function computeInsights(inputs: InsightInputs): string[] {
     : "尚未輸入自訂任務，KPI 使用 demo 情境作為基準。";
 
   return [
-    `${inputs.officialSnapshot.mapMonth || "2026 年 6 月"}臺中市公告版本列示禁限區共 ${inputs.officialSnapshot.officialZoneCount || 0} 處，本專題地圖只呈現區域級查詢提醒。`,
+    `${inputs.officialData.monthLabel}生效的臺中市公告版本列示禁限區共 ${inputs.officialData.zoneCount} 處，本工具已將其全數上圖。`,
     `高風險 demo 場域最多的類型是「${topZoneType.label || "無"}」，共 ${topZoneType.value || 0} 筆。`,
     `demo 場域數量最多的行政區是「${topDistrict.label || "無"}」，共 ${topDistrict.value || 0} 筆。`,
     `高風險情境最常出現在「${highPurpose.label || "無"}」用途。`,

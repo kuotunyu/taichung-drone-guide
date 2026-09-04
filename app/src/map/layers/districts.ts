@@ -1,6 +1,7 @@
 // 29 區行政區界圖層:fill(hover/selected 用 feature-state 變色)+ line(界線)+ label(區名)。
 // 取代 legacy 手繪 mapDistrictLayer/mapDistrictLabelLayer 的 SVG path。
 import type maplibregl from "maplibre-gl";
+import type { MapPalette } from "../palette.ts";
 import type { DistrictCollection } from "../../data/schema.ts";
 
 export const DISTRICTS_SOURCE_ID = "districts";
@@ -11,7 +12,11 @@ export const DISTRICTS_LABEL_LAYER_ID = "districts-label";
 /** feature-state 依 code(properties.code)識別,而非 GeoJSON 頂層 id(pipeline 輸出未附加 id)。 */
 export const DISTRICTS_PROMOTE_ID = "code";
 
-export function addDistrictsLayers(map: maplibregl.Map, data: DistrictCollection): void {
+export function addDistrictsLayers(
+  map: maplibregl.Map,
+  data: DistrictCollection,
+  palette: MapPalette,
+): void {
   map.addSource(DISTRICTS_SOURCE_ID, {
     type: "geojson",
     data: data as unknown as GeoJSON.FeatureCollection,
@@ -26,10 +31,10 @@ export function addDistrictsLayers(map: maplibregl.Map, data: DistrictCollection
       "fill-color": [
         "case",
         ["boolean", ["feature-state", "selected"], false],
-        "#008b7a",
+        palette.district.selected,
         ["boolean", ["feature-state", "hover"], false],
-        "#42d9bd",
-        "#42d9bd",
+        palette.district.hover,
+        palette.district.hover,
       ],
       "fill-opacity": [
         "case",
@@ -50,8 +55,8 @@ export function addDistrictsLayers(map: maplibregl.Map, data: DistrictCollection
       "line-color": [
         "case",
         ["boolean", ["feature-state", "selected"], false],
-        "#008b7a",
-        "#496164",
+        palette.district.selected,
+        palette.district.line,
       ],
       "line-width": ["case", ["boolean", ["feature-state", "selected"], false], 2.5, 1],
     },
@@ -67,8 +72,9 @@ export function addDistrictsLayers(map: maplibregl.Map, data: DistrictCollection
       "text-font": ["Noto Sans Regular"],
     },
     paint: {
-      "text-color": "#101918",
-      "text-halo-color": "#ffffff",
+      // 舊版寫死近黑色,深色模式下 29 個區名幾乎看不見
+      "text-color": palette.district.label,
+      "text-halo-color": palette.district.labelHalo,
       "text-halo-width": 1.2,
     },
   });

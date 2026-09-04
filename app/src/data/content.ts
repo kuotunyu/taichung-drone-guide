@@ -1,5 +1,8 @@
-// ⚠️ 本檔由 scripts/extract-legacy-content.mjs 自 legacy js/data.js 機械抽取產生,請勿手改。
-// 重生方式(於 app/ 目錄):node scripts/extract-legacy-content.mjs
+// ⚠️ 本檔原由 scripts/extract-legacy-content.mjs 自 legacy js/data.js 機械抽取產生。
+// 2026-09-05 起不再是純機械產出:與公告期別有關的欄位(版次/發布日/生效日/處數/
+// 公告連結)已全部移除,改由 public/data/zones-manifest.json 於執行期提供
+// (見 data/manifest.ts)。重跑抽取腳本會把那些寫死的值倒灌回來,請勿直接重跑;
+// 若要重生,需同步調整 scripts/extract-legacy-content.mjs。
 // 內容修正:flightScenarios 不含 legacy 過時欄位 riskScore(舊站 UI 未使用;
 // 風險分數一律由 core/rules.ts 即時計算)。
 import type {
@@ -8,8 +11,6 @@ import type {
   DroneRule,
   DroneType,
   FlightScenario,
-  MapRiskLegendEntry,
-  OfficialTimelineEntry,
   QuizQuestion,
 } from "../types.ts";
 
@@ -21,17 +22,8 @@ export const metadata: AppMetadata = {
   "demoDataNotice": "臺中風險場域為可替換 demo data，並非真實完整禁航區、限制區或即時公告。",
   "officialSnapshot": {
     "jurisdiction": "臺中市",
-    "versionLabel": "115 年度第 1 次修正公告",
-    "mapMonth": "2026 年 6 月",
-    "announcedAt": "2026-06-15",
-    "effectiveAt": "2026-06-24",
-    "lastModifiedAt": "2026-06-24 08:40:00",
-    "officialZoneCount": 515,
-    "updateCycle": "配合民航局圖資更新週期，每 6 個月更新 1 次",
-    "sourceTitle": "臺中市政府交通局：遙控無人機公告(1150624生效)",
-    "sourceUrl": "https://www.traffic.taichung.gov.tw/form/index-1.asp?Parser=2%2C7%2C523%2C52%2C%2C%2C6769",
     "officialMapUrl": "https://drone.caa.gov.tw/",
-    "note": "本地圖為課堂專題的區域級風險提示，不是完整禁限區座標與不代表准駁結論。正式飛行前仍應查詢民航局系統與臺中市最新公告。"
+    "note": "本工具的地圖與查詢結果僅供飛行前自我檢查，不是完整禁限區座標，也不代表准駁結論。正式飛行前仍應查詢民航局系統與臺中市最新公告。"
   },
   "sources": [
     {
@@ -53,11 +45,6 @@ export const metadata: AppMetadata = {
       "name": "臺中市政府交通局：遙控無人機禁飛場域查詢",
       "url": "https://www.traffic.taichung.gov.tw/form/index.asp?Parser=2%2C7%2C523%2C52",
       "note": "臺中市禁飛或限制場域請以市府查詢頁與公告為準。"
-    },
-    {
-      "name": "臺中市政府交通局：遙控無人機公告(1150624生效)",
-      "url": "https://www.traffic.taichung.gov.tw/form/index-1.asp?Parser=2%2C7%2C523%2C52%2C%2C%2C6769",
-      "note": "115 年第一次修正公告於 2026-06-15 發布、2026-06-24 生效；市府頁面列示修正後本市禁限區共 515 處。"
     },
     {
       "name": "內政部國土測繪中心：鄉鎮市區界線(TWD97經緯度)",
@@ -110,51 +97,7 @@ export const districts: string[] = [
   "和平區"
 ];
 
-export const officialTimeline: OfficialTimelineEntry[] = [
-  {
-    "date": "2025-12-16",
-    "title": "114 年第二次修正發布",
-    "detail": "上一輪臺中市遙控無人機公告發布。"
-  },
-  {
-    "date": "2025-12-23",
-    "title": "114 年第二次修正生效",
-    "detail": "官方頁面作為本次 115 年修正的前一版時間基準。"
-  },
-  {
-    "date": "2026-06-15",
-    "title": "115 年第一次修正發布",
-    "detail": "臺中市政府發布 115 年度第 1 次修正公告。"
-  },
-  {
-    "date": "2026-06-24",
-    "title": "115 年第一次修正生效",
-    "detail": "2026 年 6 月版本生效；市府頁面載明禁限區共 515 處。"
-  },
-  {
-    "date": "2026-06-24 08:40",
-    "title": "市府頁面最後異動",
-    "detail": "本專題地圖與時間軸依此公告頁面摘要整理。"
-  }
-];
 
-export const mapRiskLegend: MapRiskLegendEntry[] = [
-  {
-    "level": "極高",
-    "label": "務必查詢 / 不建議自行判斷",
-    "color": "#d94b2b"
-  },
-  {
-    "level": "高",
-    "label": "需查官方圖資與場域管理",
-    "color": "#c98205"
-  },
-  {
-    "level": "中",
-    "label": "需做現地風險檢查",
-    "color": "#347f70"
-  }
-];
 
 export const purposes: string[] = [
   "休閒空拍",

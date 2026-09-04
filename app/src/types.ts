@@ -96,17 +96,13 @@ export interface SourceRef {
   note: string;
 }
 
+/**
+ * 與特定公告期別無關的靜態說明。版次、發布/生效日、處數、公告連結一律改由
+ * public/data/zones-manifest.json 於執行期提供(見 data/manifest.ts),
+ * 不再寫死在內容資料裡——那正是換期(515 → 517)會讓畫面數字互相打架的原因。
+ */
 export interface OfficialSnapshot {
   jurisdiction: string;
-  versionLabel: string;
-  mapMonth: string;
-  announcedAt: string;
-  effectiveAt: string;
-  lastModifiedAt: string;
-  officialZoneCount: number;
-  updateCycle: string;
-  sourceTitle: string;
-  sourceUrl: string;
   officialMapUrl: string;
   note: string;
 }
@@ -120,18 +116,6 @@ export interface AppMetadata {
   officialSnapshot: OfficialSnapshot;
   sources: SourceRef[];
   riskLevels: string[];
-}
-
-export interface OfficialTimelineEntry {
-  date: string;
-  title: string;
-  detail: string;
-}
-
-export interface MapRiskLegendEntry {
-  level: string;
-  label: string;
-  color: string;
 }
 
 export interface DroneRule {

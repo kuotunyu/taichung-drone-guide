@@ -22,6 +22,11 @@ export interface MapStateV2 {
   queryLevel: string;
   /** A7:目前選取的官方場域 id(中1 等);未選取為 null。 */
   selectedZoneId: string | null;
+  /**
+   * 圖層顯示偏好(districts / official / caa / markers)。
+   * 缺席的鍵一律視為開啟——新增圖層時舊使用者不會莫名少一層。
+   */
+  visibleLayers: Record<string, boolean>;
 }
 
 function defaultState(): MapStateV2 {
@@ -34,6 +39,7 @@ function defaultState(): MapStateV2 {
     selectedPointId: null,
     queryLevel: "all",
     selectedZoneId: null,
+    visibleLayers: {},
   };
 }
 

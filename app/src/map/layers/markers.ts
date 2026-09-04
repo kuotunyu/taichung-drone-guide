@@ -2,18 +2,34 @@
 // 取代 legacy mapMarkerLayer 的 SVG circle + text 手繪標記。
 import type maplibregl from "maplibre-gl";
 import type { RiskPointCollection } from "../../data/schema.ts";
+import type { MapPalette } from "../palette.ts";
 
 export const MARKERS_SOURCE_ID = "risk-points";
 export const MARKERS_LAYER_ID = "risk-points-circle";
 export const MARKERS_PROMOTE_ID = "id";
 
-// 與 badgeClass()(core/utils.ts)的 danger/high/medium/low 語意配色一致
-const COLOR_EXTREME = "#c63e35";
-const COLOR_HIGH = "#bd770f";
-const COLOR_MEDIUM = "#008b7a";
-const COLOR_LOW = "#546461";
+// 這 20 個標記是**教學示意**,不是官方法律範圍。舊版用的紅色與官方禁飛區完全相同
+// (兩邊都是 #c63e35),使用者無從分辨哪個有法律效力。現在改用石板藍單一色系、
+// 以深淺表示等級,把紅色留給真正有罰則的官方圖層。
+export function markerColorExpression(palette: MapPalette): unknown {
+  return [
+    "match",
+    ["get", "level"],
+    "極高",
+    palette.marker.extreme,
+    "高",
+    palette.marker.high,
+    "中",
+    palette.marker.medium,
+    palette.marker.low,
+  ];
+}
 
-export function addMarkersLayer(map: maplibregl.Map, data: RiskPointCollection): void {
+export function addMarkersLayer(
+  map: maplibregl.Map,
+  data: RiskPointCollection,
+  palette: MapPalette,
+): void {
   map.addSource(MARKERS_SOURCE_ID, {
     type: "geojson",
     data: data as unknown as GeoJSON.FeatureCollection,
@@ -26,19 +42,9 @@ export function addMarkersLayer(map: maplibregl.Map, data: RiskPointCollection):
     source: MARKERS_SOURCE_ID,
     paint: {
       "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], 10, 7],
-      "circle-color": [
-        "match",
-        ["get", "level"],
-        "極高",
-        COLOR_EXTREME,
-        "高",
-        COLOR_HIGH,
-        "中",
-        COLOR_MEDIUM,
-        COLOR_LOW,
-      ],
+      "circle-color": markerColorExpression(palette) as never,
       "circle-stroke-width": ["case", ["boolean", ["feature-state", "selected"], false], 3, 1.5],
-      "circle-stroke-color": "#ffffff",
+      "circle-stroke-color": palette.marker.stroke,
     },
   });
 }

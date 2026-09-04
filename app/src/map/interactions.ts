@@ -199,3 +199,24 @@ export function bindOfficialZoneClickAndHover(
     onSelect(id);
   });
 }
+
+// ---- 民航局空域圖層 ----
+// 只有 4 個圖徵,不需要完整的 selection controller;點擊直接開面板即可。
+// 註冊順序刻意最後:它與市府圖層在清泉崗一帶重疊,罰則高一個量級,應由它覆寫面板內容。
+
+export function bindCaaAirspaceClick(
+  map: maplibregl.Map,
+  layerId: string,
+  onSelect: (name: string) => void,
+): void {
+  map.on("click", layerId, (event) => {
+    const name = event.features?.[0]?.properties?.["name"] as string | undefined;
+    if (name) onSelect(name);
+  });
+  map.on("mouseenter", layerId, () => {
+    map.getCanvas().style.cursor = "pointer";
+  });
+  map.on("mouseleave", layerId, () => {
+    map.getCanvas().style.cursor = "";
+  });
+}

@@ -13,13 +13,32 @@ test("外部底圖全 mock 下,shell 完整渲染且零 console error", async ({
   await expect(page).toHaveTitle("臺中無人機飛行指南與風險檢查工具");
 
   // Hero 統計:三個數字都由 JS 從真資料計算後填入(初始 HTML 是 0)
-  await expect(page.locator("#zoneCount")).toHaveText("515");
+  // 官方處數改由 public/data/zones-manifest.json 驅動:斷言「畫面數字 === manifest 數字」,
+  // 換期(515 → 517)時不需要改測試,但兩者不一致就會失敗。
+  const manifest = await page.evaluate(async () => {
+    const response = await fetch("data/zones-manifest.json");
+    return (await response.json()) as { zoneCount: number; featureCount: number; announcementVersion: string };
+  });
+  await expect(page.locator("#zoneCount")).toHaveText(String(manifest.zoneCount));
   await expect(page.locator("#checklistCount")).toHaveText("34");
   await expect(page.locator("#sourceCount")).not.toHaveText("0");
 
-  // 官方資料鮮度橫幅:來自 no-fly-zones.geojson 內嵌 metadata(515 處公告/512 個圖徵)
+  // 官方資料鮮度橫幅:數字必須與 manifest 一致,且明說民航局圖層的狀態
   await expect(page.locator("#mapDataStatus")).toContainText("正式官方資料");
-  await expect(page.locator("#mapDataStatus")).toContainText("共 515 處 / 512 個圖徵");
+  await expect(page.locator("#mapDataStatus")).toContainText(manifest.announcementVersion);
+  await expect(page.locator("#mapDataStatus")).toContainText(
+    `共 ${manifest.zoneCount} 處 / ${manifest.featureCount} 個圖徵`,
+  );
+  // 民航局空域圖層:載入成功要標明,載入失敗也必須明說,不能靜默
+  await expect(page.locator("#mapDataStatus")).toContainText(/民航局/);
+
+  // 圖例:三組語彙(市府 / 民航局 / 教學標記)都要出現,否則使用者無從判讀顏色
+  await expect(page.locator("#mapLegend")).toContainText("臺中市政府公告");
+  await expect(page.locator("#mapLegend")).toContainText("交通部民航局空域");
+  await expect(page.locator("#mapLegend")).toContainText("風險標記");
+
+  // 圖層開關:四層都要有 checkbox
+  await expect(page.locator("#mapLayerToggles input[data-map-layer]")).toHaveCount(4);
 
   // 各 section 有實際內容
   expect(await page.locator("#checklistGroups .checklist-group").count()).toBeGreaterThan(0);

@@ -6,9 +6,7 @@ import {
   droneRules,
   droneTypes,
   flightScenarios,
-  mapRiskLegend,
   metadata,
-  officialTimeline,
   purposes,
   quizQuestions,
 } from "../src/data/content.ts";
@@ -34,10 +32,8 @@ const fixture = fixtureJson as unknown as {
 };
 
 describe("內容資料筆數(runtime 為準)", () => {
-  it("districts 29 / timeline 5 / legend 3 / purposes 8", () => {
+  it("districts 29 / purposes 8", () => {
     expect(districts).toHaveLength(29);
-    expect(officialTimeline).toHaveLength(5);
-    expect(mapRiskLegend).toHaveLength(3);
     expect(purposes).toHaveLength(8);
   });
 
@@ -55,10 +51,18 @@ describe("內容資料筆數(runtime 為準)", () => {
 });
 
 describe("zod schema 全量驗證", () => {
-  it("metadata 通過(officialSnapshot 515 處、日期格式、來源 URL)", () => {
+  it("metadata 通過;officialSnapshot 不得再帶任何版次資訊", () => {
     const parsed = appMetadataSchema.parse(metadata);
-    expect(parsed.officialSnapshot.officialZoneCount).toBe(515);
-    expect(parsed.sources.length).toBeGreaterThanOrEqual(7);
+    expect(parsed.officialSnapshot.jurisdiction).toBe("臺中市");
+    expect(parsed.officialSnapshot.officialMapUrl).toContain("drone.caa.gov.tw");
+    expect(parsed.sources.length).toBeGreaterThanOrEqual(6);
+    // 版次、處數、公告日期一律來自 zones-manifest.json;留在 content.ts 就會在換期時
+    // 與畫面上其他來源打架(接手前 515 被寫死在十餘處,官方早已改成 517)。
+    const snapshotKeys = Object.keys(parsed.officialSnapshot).sort();
+    expect(snapshotKeys).toEqual(["jurisdiction", "note", "officialMapUrl"]);
+    const serialized = JSON.stringify(metadata);
+    expect(serialized).not.toMatch(/年度第\s*\d+\s*次修正/);
+    expect(serialized).not.toMatch(/officialZoneCount/);
   });
 
   it("droneRules / checklistItems / droneTypes / scenarios / quiz / demoZones 全部通過", () => {

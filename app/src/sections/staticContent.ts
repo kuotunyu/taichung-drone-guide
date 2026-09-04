@@ -1,6 +1,8 @@
 // 原樣移植自 legacy app.js renderStaticContent()。
+// 2026-09-05:官方處數與來源清單改由呼叫端注入(來自 zones-manifest.json),
+// 不再讀 metadata.officialSnapshot.officialZoneCount 那個寫死的 515。
 import { escapeHtml } from "../core/utils.ts";
-import type { AppMetadata, ChecklistItem } from "../types.ts";
+import type { ChecklistItem, SourceRef } from "../types.ts";
 
 export interface StaticContentValues {
   sourceCount: number;
@@ -10,15 +12,15 @@ export interface StaticContentValues {
 }
 
 export function computeStaticContent(
-  metadata: AppMetadata,
+  sources: SourceRef[],
   checklistItems: ChecklistItem[],
-  demoZoneCount: number,
+  officialZoneCount: number,
 ): StaticContentValues {
   return {
-    sourceCount: metadata.sources.length,
+    sourceCount: sources.length,
     checklistCount: checklistItems.length,
-    zoneCount: metadata.officialSnapshot.officialZoneCount || demoZoneCount,
-    sourceListHtml: metadata.sources
+    zoneCount: officialZoneCount,
+    sourceListHtml: sources
       .map((source) => `<li><a href="${escapeHtml(source.url)}">${escapeHtml(source.name)}</a></li>`)
       .join(""),
   };

@@ -8,7 +8,7 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 
 import { byId, downloadCsv, fillSelect, setHtml, setText } from "./core/dom.ts";
-import { findMatchingZones } from "./core/geo.ts";
+import { findMatchingAirspace, findMatchingZones } from "./core/geo.ts";
 import { calculateRisk } from "./core/rules.ts";
 import { unique } from "./core/utils.ts";
 import { createInitialState, saveChecklist, saveTheme, loadTheme, type AppState } from "./core/store.ts";
@@ -24,17 +24,42 @@ import {
 } from "./data/content.ts";
 import { demoZones } from "./data/demoZones.ts";
 import { loadValidatedGeoJson } from "./data/loader.ts";
-import { districtCollectionSchema, officialZoneCollectionSchema, riskPointCollectionSchema } from "./data/schema.ts";
+import {
+  assessStaleness,
+  buildCaaSourceRef,
+  buildOfficialSourceRef,
+  formatCompactMonth,
+  formatMonthLabel,
+  loadDataVersions,
+  officialZonePhrase,
+} from "./data/manifest.ts";
+import {
+  caaAirspaceCollectionSchema,
+  districtCollectionSchema,
+  officialZoneCollectionSchema,
+  riskPointCollectionSchema,
+  type CaaAirspaceCollection,
+  type CaaManifest,
+  type ZonesManifest,
+} from "./data/schema.ts";
 // createMapEngine 動態載入(見 initMap):它是唯一實際引入 maplibre-gl 執行期程式碼的模組
 // (其餘 map/* 檔案只以 `import type` 引用 maplibregl 型別,建置時會被消除),
 // 動態載入讓 maplibre-gl(~1MB)獨立成一個 chunk,不拖慢首屏其餘 10 個 section 的載入。
 import { addDistrictsLayers } from "./map/layers/districts.ts";
 import { addGpsMarkerLayer, setGpsMarkerPoint } from "./map/layers/gpsMarker.ts";
-import { addMarkersLayer, applyLevelFilter } from "./map/layers/markers.ts";
-import { addOfficialZonesLayers } from "./map/layers/officialZones.ts";
+import { addMarkersLayer, applyLevelFilter, markerColorExpression } from "./map/layers/markers.ts";
+import { addOfficialZonesLayers, zoneColorExpression } from "./map/layers/officialZones.ts";
+import {
+  CAA_AIRSPACE_FILL_LAYER_ID,
+  CAA_AIRSPACE_LINE_LAYER_ID,
+  addCaaAirspaceLayers,
+  repaintCaaAirspaceLayers,
+} from "./map/layers/caaAirspace.ts";
+import { currentMapTheme, paletteFor, type MapTheme } from "./map/palette.ts";
 import { addTerrainSource, disableTerrain, enableTerrain, TERRAIN_SOURCE_ID } from "./map/layers/terrain.ts";
 import { createMapEnlargeController } from "./map/enlarge.ts";
 import {
+  bindCaaAirspaceClick,
   bindDistrictClickAndHover,
   bindMarkerClickAndHover,
   bindOfficialZoneClickAndHover,
@@ -52,6 +77,9 @@ import {
   buildGpsPromptHtml,
   buildGpsResultHtml,
   buildLevelFilterButtonsHtml,
+  buildCaaAirspacePanel,
+  buildLayerTogglesHtml,
+  buildLegendHtml,
   buildNoSelectionPanel,
   buildOfficialZonePanel,
   buildRiskPointPanel,
@@ -110,6 +138,30 @@ import {
 } from "./charts/renderers.ts";
 
 const state: AppState = createInitialState();
+
+// 版次資料一律來自 public/data/*-manifest.json,不從 content.ts 讀寫死的數字。
+// 尚未載入時所有依賴它的區塊顯示「載入中」,載入失敗則顯示明確錯誤——絕不退回舊數字,
+// 那正是「畫面上兩個相距 40px 的數字互相打架」的來源。
+let zonesManifest: ZonesManifest | null = null;
+let caaManifest: CaaManifest | null = null;
+let manifestError = false;
+/** 由 initMap 設定,讓主題切換時能重繪地圖圖層顏色(深色模式)。 */
+let repaintMapLayers: ((theme: MapTheme) => void) | null = null;
+
+function officialZoneCountValue(): number {
+  return zonesManifest ? zonesManifest.zoneCount : 0;
+}
+
+function officialZoneCountLabel(): string {
+  if (zonesManifest) return `${formatCompactMonth(zonesManifest.effectiveAt)} 官方禁限區`;
+  return manifestError ? "官方禁限區(版次載入失敗)" : "官方禁限區(載入中)";
+}
+
+function allSources() {
+  const official = zonesManifest ? [buildOfficialSourceRef(zonesManifest)] : [];
+  const caa = buildCaaSourceRef(caaManifest);
+  return [...metadata.sources, ...official, ...(caa ? [caa] : [])];
+}
 const scenarioRows = getScenarioRows(flightScenarios, demoZones);
 const tableConfigs = buildTableConfigs(droneRules, demoZones, scenarioRows);
 
@@ -119,6 +171,22 @@ function init(): void {
   renderStaticContent();
   bindEvents();
   renderAll();
+  // manifest 是版次的唯一真相來源,但它是非同步的。先以「載入中」渲染一次,
+  // 資料一到就重繪受影響的區塊,避免首屏空白,也避免顯示過期的寫死數字。
+  loadDataVersions()
+    .then((versions) => {
+      zonesManifest = versions.zones;
+      caaManifest = versions.caa;
+      renderStaticContent();
+      renderKpisSection();
+      renderInsightsSection();
+    })
+    .catch((error: unknown) => {
+      manifestError = true;
+      console.error("資料版次載入失敗", error);
+      renderStaticContent();
+      renderKpisSection();
+    });
   // 地圖需要非同步載入 districts.geojson + 等待 MapLibre 'load' 事件,
   // 與其餘同步渲染的區塊分開,失敗也不應阻塞頁面其他部分。
   initMap().catch((error: unknown) => {
@@ -136,6 +204,9 @@ function applyTheme(theme: "light" | "dark"): void {
   // 不能只在 HTML 寫死一個不隨狀態變化的固定敘述。
   const button = document.getElementById("themeToggle");
   if (button) button.setAttribute("aria-label", `切換為${nextLabel}`);
+  // 地圖圖層顏色寫在 MapLibre paint 屬性裡,不吃 CSS 變數,必須主動重繪;
+  // 舊版沒有這一步,深色模式下 29 個區名維持近黑色幾乎看不見。
+  repaintMapLayers?.(theme);
 }
 
 function populateFormOptions(): void {
@@ -147,7 +218,7 @@ function populateFormOptions(): void {
 }
 
 function renderStaticContent(): void {
-  const values = computeStaticContent(metadata, checklistItems, demoZones.length);
+  const values = computeStaticContent(allSources(), checklistItems, officialZoneCountValue());
   setText("sourceCount", values.sourceCount);
   setText("checklistCount", values.checklistCount);
   setText("zoneCount", values.zoneCount);
@@ -172,7 +243,8 @@ function renderAll(): void {
 function renderKpisSection(): void {
   const cards = computeKpiCards({
     rulesCount: droneRules.length,
-    officialZoneCount: metadata.officialSnapshot.officialZoneCount || demoZones.length,
+    officialZoneCount: officialZoneCountValue(),
+    officialZoneLabel: officialZoneCountLabel(),
     checklistCount: checklistItems.length,
     scenarios: scenarioRows,
     lastRisk: state.lastRisk,
@@ -284,7 +356,10 @@ function renderInsightsSection(): void {
     checklistItems,
     checkedIds: state.checkedItems,
     droneRules,
-    officialSnapshot: metadata.officialSnapshot,
+    officialData: {
+      monthLabel: zonesManifest ? formatMonthLabel(zonesManifest.effectiveAt) : "最新",
+      zoneCount: officialZoneCountValue(),
+    },
     lastRisk: state.lastRisk,
   });
   setHtml("insightList", buildInsightCards(insights));
@@ -302,8 +377,39 @@ async function initMap(): Promise<void> {
     loadValidatedGeoJson("./data/risk-points.geojson", riskPointCollectionSchema),
     loadValidatedGeoJson("./data/no-fly-zones.geojson", officialZoneCollectionSchema),
   ]);
-  // 官方圖層的資料狀態橫幅獨立於地圖渲染,資料一到就能顯示,不用等 MapLibre 就緒。
-  setHtml("mapDataStatus", buildDataStatusHtml(zoneCollection.metadata));
+  // 民航局圖層是加值資訊:取不到時地圖與市府圖層照常運作,但 UI 必須明說沒比對到它,
+  // 不能讓「沒命中」被讀成「已確認安全」。
+  let caaCollection: CaaAirspaceCollection | null = null;
+  try {
+    caaCollection = await loadValidatedGeoJson("./data/caa-airspace.geojson", caaAirspaceCollectionSchema);
+  } catch (error) {
+    console.warn("民航局空域圖層載入失敗,本次僅比對市府公告範圍", error);
+  }
+
+  const zoneCountPhrase = zonesManifest
+    ? officialZonePhrase(zonesManifest)
+    : `臺中市政府公告的 ${zoneCollection.metadata.zoneCount} 處禁限飛區`;
+
+  function renderDataStatus(): void {
+    const manifestForStaleness = zonesManifest;
+    setHtml(
+      "mapDataStatus",
+      buildDataStatusHtml({
+        zones: zoneCollection.metadata,
+        staleness: manifestForStaleness
+          ? assessStaleness(manifestForStaleness, new Date())
+          : { overdue: false, message: "" },
+        caa: caaCollection
+          ? {
+              layerTitle: caaCollection.metadata.layerTitle,
+              featureCount: caaCollection.metadata.featureCount,
+              fetchedAt: caaCollection.metadata.fetchedAt,
+            }
+          : null,
+      }),
+    );
+  }
+  renderDataStatus();
 
   const map = createMapEngine("map");
   const savedMapState = loadMapState();
@@ -314,11 +420,35 @@ async function initMap(): Promise<void> {
     if (map.isStyleLoaded()) resolve();
     else map.once("style.load", () => resolve());
   });
-  addDistrictsLayers(map, districtCollection);
-  addOfficialZonesLayers(map, zoneCollection);
-  addMarkersLayer(map, pointCollection);
-  addGpsMarkerLayer(map);
+  let palette = paletteFor(currentMapTheme());
+  addDistrictsLayers(map, districtCollection, palette);
+  addOfficialZonesLayers(map, zoneCollection, palette);
+  if (caaCollection) addCaaAirspaceLayers(map, caaCollection, palette);
+  addMarkersLayer(map, pointCollection, palette);
+  addGpsMarkerLayer(map, palette);
   addTerrainSource(map);
+
+  // 主題切換時重繪:MapLibre 的 paint 屬性不吃 CSS 變數,必須主動更新。
+  repaintMapLayers = (theme) => {
+    palette = paletteFor(theme);
+    map.setPaintProperty("districts-fill", "fill-color", [
+      "case",
+      ["boolean", ["feature-state", "selected"], false],
+      palette.district.selected,
+      ["boolean", ["feature-state", "hover"], false],
+      palette.district.hover,
+      palette.district.hover,
+    ] as never);
+    map.setPaintProperty("districts-label", "text-color", palette.district.label);
+    map.setPaintProperty("districts-label", "text-halo-color", palette.district.labelHalo);
+    map.setPaintProperty("official-zones-fill", "fill-color", zoneColorExpression(palette) as never);
+    map.setPaintProperty("official-zones-line", "line-color", zoneColorExpression(palette) as never);
+    map.setPaintProperty("risk-points-circle", "circle-color", markerColorExpression(palette) as never);
+    map.setPaintProperty("risk-points-circle", "circle-stroke-color", palette.marker.stroke);
+    map.setPaintProperty("gps-query-point-circle", "circle-color", palette.gps.fill);
+    map.setPaintProperty("gps-query-point-circle", "circle-stroke-color", palette.gps.stroke);
+    repaintCaaAirspaceLayers(map, palette);
+  };
 
   const districtSelection = createDistrictSelection(map, districtCollection.features);
   const pointSelection = createMarkerSelection(map, pointCollection.features);
@@ -377,7 +507,12 @@ async function initMap(): Promise<void> {
     if (!zone) return;
     setHtml(
       "mapDetailPanel",
-      buildOfficialZonePanel(zone, zoneCollection.metadata.sourceUrl, metadata.officialSnapshot.officialMapUrl),
+      buildOfficialZonePanel(
+        zone,
+        zoneCollection.metadata.sourceUrl,
+        metadata.officialSnapshot.officialMapUrl,
+        zoneCountPhrase,
+      ),
     );
     if (persist) {
       saveMapState({ ...loadMapState(), selectedZoneId: id, selectedDistrict: "", selectedPointId: null });
@@ -390,6 +525,109 @@ async function initMap(): Promise<void> {
   bindDistrictClickAndHover(map, districtSelection, (name) => onDistrictSelected(name));
   bindOfficialZoneClickAndHover(map, zoneSelection, (id) => onZoneSelected(id));
   bindMarkerClickAndHover(map, pointSelection, (id) => onPointSelected(id));
+  if (caaCollection) {
+    const caaFeatures = caaCollection.features;
+    bindCaaAirspaceClick(map, CAA_AIRSPACE_FILL_LAYER_ID, (name) => {
+      const feature = caaFeatures.find((f) => f.properties.name === name);
+      if (!feature) return;
+      districtSelection.clear();
+      pointSelection.clear();
+      zoneSelection.clear();
+      setHtml(
+        "mapDetailPanel",
+        buildCaaAirspacePanel(feature.properties, metadata.officialSnapshot.officialMapUrl),
+      );
+    });
+  }
+
+  // ---- 圖例 ----
+  // 接手前完全沒有圖例:官方層 506/512 都是紅色,而「限高」與「有條件」用同一個 hex,
+  // 使用者無從判讀。現在有市府 5 類 + 民航局 2 色 + 教學標記 4 級,圖例是必要的。
+  const restrictionCounts = zoneCollection.features.reduce<Record<string, number>>((acc, feature) => {
+    const key = feature.properties.restriction;
+    acc[key] = (acc[key] ?? 0) + 1;
+    return acc;
+  }, {});
+  const caaColorCounts = (caaCollection?.features ?? []).reduce<Record<string, number>>((acc, feature) => {
+    const key = feature.properties.color;
+    acc[key] = (acc[key] ?? 0) + 1;
+    return acc;
+  }, {});
+  setHtml(
+    "mapLegend",
+    buildLegendHtml([
+      {
+        title: "臺中市政府公告(罰則 3 萬–15 萬)",
+        items: [
+          { swatchClass: "swatch-official-prohibited", label: "禁止飛航", count: restrictionCounts["prohibited"] ?? 0 },
+          { swatchClass: "swatch-official-altitude", label: "限高", count: restrictionCounts["altitude"] ?? 0 },
+          { swatchClass: "swatch-official-conditional", label: "有條件許可", count: restrictionCounts["conditional"] ?? 0 },
+          {
+            swatchClass: "swatch-official-event",
+            label: "演習/重大事件期間限制",
+            count: restrictionCounts["event-restricted"] ?? 0,
+          },
+        ].filter((item) => item.count > 0),
+      },
+      {
+        title: "交通部民航局空域(罰則 30 萬–150 萬,虛線)",
+        items: caaCollection
+          ? [
+              { swatchClass: "swatch-caa-prohibited", label: "紅區:禁止施放", count: caaColorCounts["紅區"] ?? 0 },
+              { swatchClass: "swatch-caa-altitude", label: "黃區:200 呎以上禁止", count: caaColorCounts["黃區"] ?? 0 },
+            ].filter((item) => item.count > 0)
+          : [{ swatchClass: "swatch-caa-prohibited", label: "圖層未載入", count: null }],
+      },
+      {
+        title: "風險標記(教學示意,非官方)",
+        items: [
+          { swatchClass: "swatch-marker-extreme", label: "極高", count: null },
+          { swatchClass: "swatch-marker-high", label: "高", count: null },
+          { swatchClass: "swatch-marker-medium", label: "中", count: null },
+        ],
+      },
+    ]),
+  );
+
+  // ---- 圖層開關 ----
+  // base.css 早就寫好 .map-layer-toggles 的樣式(2045–2156 行),卻從來沒有對應的 markup。
+  // 三層填色永遠全開,使用者無法關掉行政區填色去看底下的範圍。
+  const LAYER_GROUPS: Record<string, string[]> = {
+    districts: ["districts-fill", "districts-line", "districts-label"],
+    official: ["official-zones-fill", "official-zones-line"],
+    caa: [CAA_AIRSPACE_FILL_LAYER_ID, CAA_AIRSPACE_LINE_LAYER_ID],
+    markers: ["risk-points-circle"],
+  };
+  const savedLayers = loadMapState().visibleLayers ?? {};
+  function applyLayerVisibility(key: string, visible: boolean): void {
+    (LAYER_GROUPS[key] ?? []).forEach((layerId) => {
+      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", visible ? "visible" : "none");
+    });
+  }
+  const layerToggles = [
+    { key: "districts", label: "行政區界", checked: savedLayers["districts"] !== false },
+    { key: "official", label: "市府公告禁限區", checked: savedLayers["official"] !== false },
+    {
+      key: "caa",
+      label: "民航局空域",
+      checked: caaCollection ? savedLayers["caa"] !== false : false,
+      disabled: !caaCollection,
+      hint: caaCollection ? undefined : "未載入",
+    },
+    { key: "markers", label: "風險標記(教學)", checked: savedLayers["markers"] !== false },
+  ];
+  setHtml("mapLayerToggles", buildLayerTogglesHtml(layerToggles));
+  layerToggles.forEach((toggle) => applyLayerVisibility(toggle.key, toggle.checked));
+  byId("mapLayerToggles").addEventListener("change", (event) => {
+    const input = event.target as HTMLInputElement | null;
+    const key = input?.getAttribute("data-map-layer");
+    if (!input || !key) return;
+    applyLayerVisibility(key, input.checked);
+    saveMapState({
+      ...loadMapState(),
+      visibleLayers: { ...(loadMapState().visibleLayers ?? {}), [key]: input.checked },
+    });
+  });
 
   // ---- 視角按鈕 ----
   setHtml("mapViewFilter", '<span>視角</span>' + buildViewButtonsHtml());
@@ -598,15 +836,28 @@ async function initMap(): Promise<void> {
   });
 
   // ---- GPS「我能在這裡飛嗎」(A8)----
-  setHtml("gpsResult", buildGpsPromptHtml());
+  setHtml("gpsResult", buildGpsPromptHtml(zoneCountPhrase, caaCollection !== null));
 
   function runGpsCheck(point: [number, number]): void {
     setGpsMarkerPoint(map, point);
     map.flyTo({ center: point, zoom: Math.max(map.getZoom(), 13), duration: 600 });
-    const matches = findMatchingZones(point, zoneCollection.features).map((zone) => zone.properties);
+    // 兩份資料分開比對、分開呈現:市府範圍罰則 3 萬–15 萬,民航局範圍 30 萬–150 萬,
+    // 混在一起講會讓使用者低估機場周邊的風險。
+    const zoneMatches = findMatchingZones(point, zoneCollection.features).map((zone) => zone.properties);
+    const caaMatches = caaCollection
+      ? findMatchingAirspace(point, caaCollection.features).map((zone) => zone.properties)
+      : [];
     setHtml(
       "gpsResult",
-      buildGpsResultHtml(point, matches, zoneCollection.metadata.sourceUrl, metadata.officialSnapshot.officialMapUrl),
+      buildGpsResultHtml({
+        point,
+        zoneMatches,
+        caaMatches,
+        hasCaaLayer: caaCollection !== null,
+        zoneSourceUrl: zoneCollection.metadata.sourceUrl,
+        officialMapUrl: metadata.officialSnapshot.officialMapUrl,
+        zoneCountPhrase,
+      }),
     );
   }
 

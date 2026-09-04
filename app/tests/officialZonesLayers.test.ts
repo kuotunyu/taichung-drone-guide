@@ -2,6 +2,11 @@
 // fill/line 的 match 色票是「法規語意 → 顏色」的視覺契約(禁止=紅、限高/條件=琥珀、
 // 其他=灰),圖例與教學說明都建立在這組對應上,漂移了會誤導使用者,故逐值釘死。
 import { describe, expect, it, vi } from "vitest";
+import { paletteFor } from "../src/map/palette.ts";
+
+// 顏色現在集中在 map/palette.ts(含深色變體),圖層函式改為吃 palette 參數。
+// 測試固定用 light,避免斷言值隨主題浮動。
+const palette = paletteFor("light");
 import {
   addOfficialZonesLayers,
   OFFICIAL_ZONES_FILL_LAYER_ID,
@@ -16,16 +21,21 @@ interface LayerSpec {
   paint: Record<string, unknown>;
 }
 
+// 五類分別上色。接手前 altitude 與 conditional 是同一個 hex(卻在註解裡宣稱有區隔),
+// 而 prohibited 的紅與教學風險標記完全相同——現在四類法律分類彼此可辨,
+// 教學標記則整組移到石板藍色系。
 const RESTRICTION_COLOR_MATCH = [
   "match",
   ["get", "restriction"],
   "prohibited",
-  "#c63e35",
+  palette.official.prohibited,
   "altitude",
-  "#bd770f",
+  palette.official.altitude,
   "conditional",
-  "#bd770f",
-  "#7a8785",
+  palette.official.conditional,
+  "event-restricted",
+  palette.official.eventRestricted,
+  palette.official.other,
 ];
 
 function createFakeMap() {
@@ -35,14 +45,14 @@ function createFakeMap() {
 const fakeData = { type: "FeatureCollection", features: [] } as never;
 
 function addAndGetLayers(map: ReturnType<typeof createFakeMap>): LayerSpec[] {
-  addOfficialZonesLayers(map as never, fakeData);
+  addOfficialZonesLayers(map as never, fakeData, palette);
   return map.addLayer.mock.calls.map((call) => call[0] as LayerSpec);
 }
 
 describe("addOfficialZonesLayers", () => {
   it("以 id 作為 feature-state 識別鍵註冊 geojson source", () => {
     const map = createFakeMap();
-    addOfficialZonesLayers(map as never, fakeData);
+    addOfficialZonesLayers(map as never, fakeData, palette);
     expect(map.addSource).toHaveBeenCalledTimes(1);
     expect(map.addSource).toHaveBeenCalledWith(OFFICIAL_ZONES_SOURCE_ID, {
       type: "geojson",
@@ -61,7 +71,7 @@ describe("addOfficialZonesLayers", () => {
     expect(layers.every((layer) => layer.source === OFFICIAL_ZONES_SOURCE_ID)).toBe(true);
   });
 
-  it("fill 色票:禁止=紅 #c63e35、限高/條件=琥珀 #bd770f、其他=灰 #7a8785", () => {
+  it("fill 色票:五類法律分類各自上色,且彼此不重複", () => {
     const [fill] = addAndGetLayers(createFakeMap());
     expect(fill!.paint["fill-color"]).toEqual(RESTRICTION_COLOR_MATCH);
   });

@@ -20,7 +20,8 @@ test.describe("已授權定位", () => {
     await page.locator("#gpsLocateButton").click();
     const result = page.locator("#gpsResult");
     await expect(result).toContainText("查詢座標:24.16261, 120.64059");
-    await expect(result).toContainText("查詢座標落在 1 處臺中市政府公告禁限飛區範圍內");
+    await expect(result).toContainText("臺中市政府公告範圍");
+    await expect(result).toContainText("落在 1 處公告範圍內");
     await expect(result.locator(".badge").first()).toHaveText("禁止飛航");
     await expect(result).toContainText("臺中國家歌劇院");
     // 兩個官方查詢連結必須都在(教學工具的免責動線)
@@ -28,16 +29,46 @@ test.describe("已授權定位", () => {
     await expect(result).toContainText("前往民航局無人機資訊系統查詢即時狀態");
   });
 
-  test("外點:回報未落在 515 處公告範圍內", async ({ page, context }) => {
+  test("外點:兩段來源都回報未落在範圍內,處數取自 manifest", async ({ page, context }) => {
     await installMapMocks(page);
     await page.goto("/");
     await waitForAppReady(page);
 
+    const manifest = await page.evaluate(async () => {
+      const response = await fetch("data/zones-manifest.json");
+      return (await response.json()) as { zoneCount: number };
+    });
+
     await context.setGeolocation({ longitude: 120.42, latitude: 24.42 });
     await page.locator("#gpsLocateButton").click();
-    await expect(page.locator("#gpsResult")).toContainText(
-      "查詢座標未落在臺中市政府公告的 515 處禁限飛區範圍內",
+    const result = page.locator("#gpsResult");
+    await expect(result).toContainText(
+      `未落在臺中市政府公告的 ${manifest.zoneCount} 處禁限飛區範圍內`,
     );
+    // 民航局那一段也必須有明確結論,不能因為沒命中就整段消失
+    await expect(result).toContainText("交通部民航局空域");
+    await expect(result).toContainText("本工具不會輸出「可以飛」或「合法」等結論");
+  });
+
+  test("清泉崗跑道旁:市府圖層查無,但民航局紅區必須命中並顯示罰則", async ({ page, context }) => {
+    // 這是本輪最重要的驗收點。接手前只比對市府公告,站在跑道邊會得到
+    // 「未落在公告範圍內」——而該處罰則是 30 萬至 150 萬。
+    await installMapMocks(page);
+    await page.goto("/");
+    await waitForAppReady(page);
+
+    await context.setGeolocation({ longitude: 120.6217, latitude: 24.2647 });
+    await page.locator("#gpsLocateButton").click();
+    const result = page.locator("#gpsResult");
+    await expect(result).toContainText("交通部民航局空域");
+    await expect(result).toContainText("臺中清泉崗機場");
+    await expect(result).toContainText("紅區");
+    await expect(result).toContainText("罰款30萬-150萬");
+    // 全程不得出現准駁用語(免責聲明句除外)
+    const text = (await result.innerText())
+      .split("本工具不會輸出")[0] as string;
+    expect(text).not.toContain("可以飛");
+    expect(text).not.toContain("合法");
   });
 });
 

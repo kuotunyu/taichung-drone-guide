@@ -2,6 +2,11 @@
 // 契約(理由同其他 map/* 測試:不依賴真實 WebGL 渲染)。promoteId 與圖層疊放順序是
 // feature-state 選取/hover 和「標籤蓋在色塊上」的命脈,值得整組釘死。
 import { describe, expect, it, vi } from "vitest";
+import { paletteFor } from "../src/map/palette.ts";
+
+// 顏色現在集中在 map/palette.ts(含深色變體),圖層函式改為吃 palette 參數。
+// 測試固定用 light,避免斷言值隨主題浮動。
+const palette = paletteFor("light");
 import {
   addDistrictsLayers,
   DISTRICTS_FILL_LAYER_ID,
@@ -25,14 +30,14 @@ function createFakeMap() {
 const fakeData = { type: "FeatureCollection", features: [] } as never;
 
 function addAndGetLayers(map: ReturnType<typeof createFakeMap>): LayerSpec[] {
-  addDistrictsLayers(map as never, fakeData);
+  addDistrictsLayers(map as never, fakeData, palette);
   return map.addLayer.mock.calls.map((call) => call[0] as LayerSpec);
 }
 
 describe("addDistrictsLayers", () => {
   it("以 code 作為 feature-state 識別鍵註冊 geojson source", () => {
     const map = createFakeMap();
-    addDistrictsLayers(map as never, fakeData);
+    addDistrictsLayers(map as never, fakeData, palette);
     expect(map.addSource).toHaveBeenCalledTimes(1);
     expect(map.addSource).toHaveBeenCalledWith(DISTRICTS_SOURCE_ID, {
       type: "geojson",
