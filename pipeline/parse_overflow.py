@@ -30,6 +30,8 @@ from pathlib import Path
 
 import fitz  # PyMuPDF
 
+import pdf_kind
+
 PIPELINE_ROOT = Path(__file__).resolve().parent
 RAW_ROOT = PIPELINE_ROOT / "data" / "raw"
 INTERMEDIATE_ROOT = PIPELINE_ROOT / "data" / "intermediate"
@@ -59,10 +61,11 @@ class StructuralError(RuntimeError):
 
 
 def find_overflow_pdf(snapshot_dir: Path) -> Path:
-    candidates = [p for p in sorted(snapshot_dir.glob("*.pdf")) if "座標點過多" in p.name]
-    if len(candidates) != 1:
-        raise StructuralError(f"大場域 PDF 辨識失敗,候選:{[p.name for p in candidates]}")
-    return candidates[0]
+    """以 PDF 內容(而非檔名)辨識座標點過多表。"""
+    try:
+        return pdf_kind.find_by_kind(snapshot_dir, "overflow")
+    except RuntimeError as error:
+        raise StructuralError(str(error)) from error
 
 
 def classify(token: str) -> str | None:
@@ -246,8 +249,7 @@ def main() -> int:
     parser.add_argument("--snapshot", default=None)
     args = parser.parse_args()
 
-    snapshots = sorted(d.name for d in RAW_ROOT.iterdir() if d.is_dir())
-    snapshot = args.snapshot or snapshots[-1]
+    snapshot = args.snapshot or pdf_kind.latest_snapshot(RAW_ROOT)
     snapshot_dir = RAW_ROOT / snapshot
     print(f"[1/3] 解析快照 {snapshot} 大場域 PDF")
 

@@ -1,0 +1,123 @@
+{
+  "snapshot": "2026-07-24_115-2",
+  "sourcePdf": "台中市政府公告設定內容.pdf",
+  "sourceSha256": "538c5f42a3abb7e7d614937639ca6859d45529bec629bb3de2fe5018ad6890db",
+  "versionLabel": "115年度第2次修正",
+  "announcedAt": "2026-07-23",
+  "effectiveAt": "2026-07-24",
+  "declaredCount": 4,
+  "items": [
+    {
+      "action": "修正",
+      "rowSeq": 1,
+      "zoneId": "中249",
+      "name": "台灣中油公司天然氣事業部台中液化天然氣廠",
+      "rawName": "中249 台灣中油公司天然氣事業部台中液化天然氣廠",
+      "geometryType": "多邊形",
+      "coords": [
+        [
+          "1202953.09",
+          "241545.44"
+        ],
+        [
+          "1202941.31",
+          "241523.53"
+        ],
+        [
+          "1202928.56",
+          "241518.46"
+        ],
+        [
+          "1202923.13",
+          "241508.00"
+        ],
+        [
+          "1202955.11",
+          "241456.86"
+        ],
+        [
+          "1203013.13",
+          "241538.51"
+        ]
+      ],
+      "radiusM": null,
+      "jurisdiction": "臺中市政府",
+      "authority": "台灣中油公司天然氣事業部台中液化天然氣廠",
+      "contact": "承辦窗口：\n工安組 蔡銘哲\n電子郵件：860786@cpc.com.tw\n電話：\n04-26380739#836",
+      "condition": "禁止",
+      "restrictionText": "本區禁止遙控無人機飛航活動，因執行業務得經臺中市政府會商台灣中油公司天然氣事業部台中液化天然氣廠同意後為之。",
+      "validFrom": "2026-07-24",
+      "validTo": null,
+      "validToOpenEnded": true
+    },
+    {
+      "action": "新增",
+      "rowSeq": 2,
+      "zoneId": "中249-1",
+      "name": "台灣中油股份有限公司天然氣事業部台中液化天然氣廠",
+      "rawName": "中249-1 台灣中油股份有限公司天然氣事業部台中液化天然氣廠",
+      "geometryType": "圓形",
+      "coords": [
+        [
+          "1202938.70",
+          "241519.70"
+        ]
+      ],
+      "radiusM": 5000.0,
+      "jurisdiction": "臺中市政府",
+      "authority": "台灣中油股份有限公司天然氣事業部台中液化天然氣廠",
+      "contact": "承辦窗口：工安組 蔡銘哲\n電子郵件：860786@cpc.com.tw\n電話：04-26380739分機836",
+      "condition": "限制",
+      "restrictionText": "經主管機關公告之演習期間或重大事件後，禁止從事遙控無人機活動。",
+      "validFrom": "2026-07-24",
+      "validTo": null,
+      "validToOpenEnded": true
+    },
+    {
+      "action": "修正",
+      "rowSeq": 3,
+      "zoneId": "中509",
+      "name": "中科超高壓變電所",
+      "rawName": "中509 中科超高壓變電所",
+      "geometryType": "圓形",
+      "coords": [
+        [
+          "1203625.5",
+          "241205.9"
+        ]
+      ],
+      "radiusM": 250.0,
+      "jurisdiction": "臺中市政府",
+      "authority": "台電公司台中供電區營運處",
+      "contact": "承辦窗口：變電組工務課\n電子郵件：d48002@taipower.com.tw\n電話：04-23693024",
+      "condition": "禁止",
+      "restrictionText": "本區禁止遙控無人機飛航活動，因執行業務得經臺中市政府會商台電公司同意後為之。",
+      "validFrom": "2026-07-24",
+      "validTo": null,
+      "validToOpenEnded": true
+    },
+    {
+      "action": "新增",
+      "rowSeq": 4,
+      "zoneId": "中509-1",
+      "name": "中科超高壓變電所",
+      "rawName": "中509-1 中科超高壓變電所",
+      "geometryType": "圓形",
+      "coords": [
+        [
+          "1203625.5",
+          "241205.9"
+        ]
+      ],
+      "radiusM": 5000.0,
+      "jurisdiction": "臺中市政府",
+      "authority": "台電公司台中供電區營運處",
+      "contact": "承辦窗口：變電組工務課\n電子郵件：d48002@taipower.com.tw\n電話：04-23693025",
+      "condition": "限制",
+      "restrictionText": "經主管機關公告之演習期間或重大事件後，禁止從事遙控無人機活動。",
+      "validFrom": "2026-07-24",
+      "validTo": null,
+      "validToOpenEnded": true
+    }
+  ]
+}

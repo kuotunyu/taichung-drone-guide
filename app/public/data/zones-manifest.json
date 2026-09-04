@@ -1,16 +1,36 @@
 {
-  "announcementVersion": "115年度第1次修正",
-  "announcedAt": "2026-06-15",
-  "effectiveAt": "2026-06-24",
-  "generatedAt": "2026-07-02T19:45:44.611138+00:00",
-  "zoneCount": 515,
-  "featureCount": 512,
+  "schemaVersion": "2",
+  "jurisdiction": "臺中市",
+  "announcementVersion": "115年度第2次修正",
+  "announcedAt": "2026-07-23",
+  "effectiveAt": "2026-07-24",
+  "generatedAt": "2026-09-04T17:09:33.739011+00:00",
+  "zoneCount": 517,
+  "featureCount": 514,
+  "restrictionCounts": {
+    "prohibited": 506,
+    "conditional": 5,
+    "altitude": 1,
+    "event-restricted": 2
+  },
   "sample": false,
-  "sourceUrl": "https://www.traffic.taichung.gov.tw/form/index-1.asp?Parser=2,7,523,52,,,6769",
+  "sourceUrl": "https://www.traffic.taichung.gov.tw/form/index-1.asp?Parser=2,7,523,52,,,6794",
+  "coverageNote": "僅含臺中市政府公告之禁止或限制區域(517 處);不含民航局管轄之禁航區、限航區及機場/飛行場四周範圍(該部分另由 caa-airspace.geojson 提供,來源為民航局 dronegis ArcGIS 服務)。本資料自官方 PDF 解析產出,非官方核准圖資,實際飛行前請查詢官方系統。",
+  "updateCycleMonths": 6,
   "files": {
     "no-fly-zones.geojson": {
-      "bytes": 687129,
-      "sha256": "0a305f1c28e575a34b56fcf44a9fc417cb95f640bd7822df9125e305337f592d"
+      "bytes": 713950,
+      "gzipBytes": 133856,
+      "sha256": "14e305f8a6d89ec87a522d4a897ec5e5d065fb25db83e4826e32f8c65dd47075"
     }
+  },
+  "basedOn": {
+    "snapshot": "2026-06-24_115-1",
+    "announcementVersion": "115年度第1次修正"
+  },
+  "changeSummary": {
+    "added": 2,
+    "modified": 2,
+    "removed": 0
   }
 }

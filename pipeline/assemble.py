@@ -31,69 +31,24 @@ from pathlib import Path
 from shapely.geometry import MultiPolygon, Polygon, mapping, shape
 from shapely.validation import make_valid
 
+from geo_utils import (
+    DMS_CARRY_STATS,
+    build_coverage_note,
+    altitude_limit_ft,
+    classify_restriction,
+    pair_to_lonlat,
+)
+
 PIPELINE_ROOT = Path(__file__).resolve().parent
 RAW_ROOT = PIPELINE_ROOT / "data" / "raw"
 INTERMEDIATE_ROOT = PIPELINE_ROOT / "data" / "intermediate"
 PROCESSED_ROOT = PIPELINE_ROOT / "data" / "processed"
 
-DMS_LON_RE = re.compile(r"^(1[12]\d)(\d{2})(\d{2}(?:\.\d+)?)$")
-DMS_LAT_RE = re.compile(r"^(2[34])(\d{2})(\d{2}(?:\.\d+)?)$")
-FEET_RE = re.compile(r"(\d+)\s*(?:英)?呎")
-PROHIBITED_TEXT = "本區禁止遙控無人機飛航活動。"
-DEG2_TO_M2 = 1.23e10  # 粗略換算(緯度 24° 附近),僅用於退化幾何門檻
+DEG2_TO_M2 = 1.23e10  # 粗略換算(緯度 24 度附近),僅用於退化幾何門檻
 
 
 class AssembleError(RuntimeError):
     pass
-
-
-DMS_CARRY_STATS = {"count": 0, "tokens": []}
-
-
-def dms_to_decimal(token: str, is_lon: bool) -> float:
-    match = (DMS_LON_RE if is_lon else DMS_LAT_RE).match(token)
-    if not match:
-        raise AssembleError(f"DMS token 格式不符:{token!r}(is_lon={is_lon})")
-    degrees, minutes, seconds = match.groups()
-    degrees_value = int(degrees)
-    minutes_value = int(minutes)
-    seconds_value = float(seconds)
-    # 官方資料含秒數恰為 60 的進位殘留(實測全集 6 個 token,無 60.x 小數)→ 正規化進位
-    if seconds_value == 60:
-        seconds_value = 0
-        minutes_value += 1
-        DMS_CARRY_STATS["count"] += 1
-        DMS_CARRY_STATS["tokens"].append(token)
-    if minutes_value == 60:
-        minutes_value = 0
-        degrees_value += 1
-    if minutes_value >= 60 or seconds_value >= 60:
-        raise AssembleError(f"DMS 分/秒超界:{token!r}")
-    return round(degrees_value + minutes_value / 60 + seconds_value / 3600, 7)
-
-
-def pair_to_lonlat(pair: list[str]) -> tuple[float, float]:
-    lon_raw, lat_raw = pair
-    if "." in lon_raw and float(lon_raw) < 180:  # 十進位度
-        return round(float(lon_raw), 7), round(float(lat_raw), 7)
-    return dms_to_decimal(lon_raw, True), dms_to_decimal(lat_raw, False)
-
-
-def classify_restriction(text: str) -> str:
-    if text == PROHIBITED_TEXT:
-        return "prohibited"
-    if text.startswith("<有條件開放>"):
-        return "conditional"
-    if "呎以上禁止" in text:
-        return "altitude"
-    if "本區禁止遙控無人機飛航活動" in text:
-        return "prohibited"
-    return "other"
-
-
-def altitude_limit_ft(text: str) -> int | None:
-    match = FEET_RE.search(text)
-    return int(match.group(1)) if match else None
 
 
 def build_geometry(rings_lonlat: list[list[tuple[float, float]]], label: str, ledger_row: dict):
@@ -231,6 +186,10 @@ def main() -> int:
                     "restrictionText": mgmt,
                     "altitudeLimitFt": altitude_limit_ft(mgmt),
                     "coordSource": coord_source,
+                    "geometrySource": "polygon",
+                    "radiusM": None,
+                    "sourceVersion": source["meta"]["versionLabel"],
+                    "changeAction": None,
                     "degenerate": degenerate,
                     "vertexCount": ledger_row["outputVertices"],
                 },
@@ -267,6 +226,10 @@ def main() -> int:
 
     features.sort(key=lambda f: f["properties"]["seqs"][0])
 
+    grouped_seqs = [
+        list(f["properties"]["seqs"]) for f in features if len(f["properties"]["seqs"]) > 1
+    ]
+
     covered = sorted(s for f in features for s in f["properties"]["seqs"])
     if covered != list(range(1, expected["totalZones"] + 1)):
         raise AssembleError(f"seq 覆蓋不完整:{len(covered)} 個(預期 1..{expected['totalZones']})")
@@ -283,13 +246,9 @@ def main() -> int:
             "generatedAt": datetime.now(timezone.utc).isoformat(),
             "zoneCount": expected["totalZones"],
             "featureCount": len(features),
-            "groupedSeqs": [[6, 7, 8, 9]],
+            "groupedSeqs": grouped_seqs,
             "sample": False,
-            "coverageNote": (
-                "僅含臺中市政府公告之禁止或限制區域(515 處);"
-                "不含民航局管轄之禁航區、限航區及機場/飛行場四周範圍(無開放圖資)。"
-                "本資料為課堂專題自官方 PDF 解析產出,非官方核准圖資,實際飛行前請查詢官方系統。"
-            ),
+            "coverageNote": build_coverage_note(expected["totalZones"]),
         },
         "features": features,
     }

@@ -31,6 +31,8 @@ from pathlib import Path
 
 import fitz  # PyMuPDF
 
+import pdf_kind
+
 PIPELINE_ROOT = Path(__file__).resolve().parent
 RAW_ROOT = PIPELINE_ROOT / "data" / "raw"
 INTERMEDIATE_ROOT = PIPELINE_ROOT / "data" / "intermediate"
@@ -82,11 +84,11 @@ def repair_middle_line(line: str, stats: dict) -> str:
 
 
 def find_main_pdf(snapshot_dir: Path) -> Path:
-    pdfs = sorted(snapshot_dir.glob("*.pdf"))
-    candidates = [p for p in pdfs if "禁止或限制" in p.name and "座標點過多" not in p.name]
-    if len(candidates) != 1:
-        raise StructuralError(f"主 PDF 辨識失敗,候選:{[p.name for p in candidates]}")
-    return candidates[0]
+    """以 PDF 內容(而非檔名)辨識主表。檔名每期都會變,內容特徵不會。"""
+    try:
+        return pdf_kind.find_by_kind(snapshot_dir, "main")
+    except RuntimeError as error:
+        raise StructuralError(str(error)) from error
 
 
 def cell_lines(cell: str | None) -> list[str]:
@@ -295,11 +297,11 @@ def main() -> int:
     parser.add_argument("--snapshot", default=None, help="快照目錄名(預設取最新)")
     args = parser.parse_args()
 
-    snapshots = sorted(d.name for d in RAW_ROOT.iterdir() if d.is_dir())
-    if not snapshots:
-        print("[stop] data/raw 無任何快照,請先執行 fetch.py", file=sys.stderr)
+    try:
+        snapshot = args.snapshot or pdf_kind.latest_snapshot(RAW_ROOT)
+    except RuntimeError as error:
+        print(f"[stop] {error}(請先執行 fetch.py)", file=sys.stderr)
         return 2
-    snapshot = args.snapshot or snapshots[-1]
     snapshot_dir = RAW_ROOT / snapshot
     print(f"[1/3] 解析快照 {snapshot}(表格偵測模式)")
 

@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "versionLabel": "115年度第2次修正",
+    "versionTag": "115-2",
+    "versionTagSource": "derived-from-list-order",
+    "announcementTitle": "遙控無人機公告(1150724生效)",
+    "noticeCode": "6794",
+    "announcedAt": "2026-07-23",
+    "effectiveDate": "2026-07-24",
+    "zoneCount": null,
+    "deltaCount": 4,
+    "isDelta": true,
+    "pageLastModified": "2026-07-23 13:19:00",
+    "listUrl": "https://www.traffic.taichung.gov.tw/form/index.asp?Parser=2,7,523,52",
+    "detailUrl": "https://www.traffic.taichung.gov.tw/form/index-1.asp?Parser=2,7,523,52,,,6794",
+    "fetchedAt": "2026-09-04T17:01:17.536106+00:00",
+    "tool": "pipeline/fetch.py",
+    "allAnnouncements": [
+      {
+        "url": "https://www.traffic.taichung.gov.tw/form/index-1.asp?Parser=2,7,523,52,,,6769",
+        "title": "遙控無人機公告(1150624生效)",
+        "noticeCode": "6769",
+        "effectiveCode": "1150624",
+        "effectiveDate": "2026-06-24"
+      },
+      {
+        "url": "https://www.traffic.taichung.gov.tw/form/index-1.asp?Parser=2,7,523,52,,,6794",
+        "title": "遙控無人機公告(1150724生效)",
+        "noticeCode": "6794",
+        "effectiveCode": "1150724",
+        "effectiveDate": "2026-07-24"
+      }
+    ]
+  },
+  "files": [
+    {
+      "filename": "0723公告.pdf",
+      "url": "https://www.traffic.taichung.gov.tw/df_ufiles/e/0723公告.pdf",
+      "sha256": "18c1648984452d44e84c40075de0a13c801a2b6ae6e5de336da790addc2c0b02",
+      "bytes": 424638,
+      "headContentLength": 424638,
+      "downloadedAt": "2026-09-04T17:01:13.369067+00:00",
+      "kind": "notice",
+      "scanned": true,
+      "pageCount": 2,
+      "kindEvidence": "前 3 頁無可抽取文字,判定為掃描影像 PDF"
+    },
+    {
+      "filename": "台中市政府公告設定內容.pdf",
+      "url": "https://www.traffic.taichung.gov.tw/df_ufiles/e/台中市政府公告設定內容.pdf",
+      "sha256": "538c5f42a3abb7e7d614937639ca6859d45529bec629bb3de2fe5018ad6890db",
+      "bytes": 79354,
+      "headContentLength": 79354,
+      "downloadedAt": "2026-09-04T17:01:17.488284+00:00",
+      "kind": "delta",
+      "scanned": false,
+      "pageCount": 1,
+      "kindEvidence": "含「遙控無人機區域提報表」或提報表欄位特徵"
+    }
+  ]
+}

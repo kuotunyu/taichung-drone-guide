@@ -1,0 +1,5 @@
+﻿seqs,id,coordSource,rawPairs,rings,forcedClosedRings,degenerateRings,repairedInvalid,outputVertices,areaM2,district
+214,中249,delta,6,1,0,0,False,7,1129911.6,梧棲區
+516,中249-1,delta,1,1,0,0,False,65,85748604.2,梧棲區
+461,中509,delta,1,1,0,0,False,65,214282.2,西屯區
+517,中509-1,delta,1,1,0,0,False,65,85713200.8,西屯區
