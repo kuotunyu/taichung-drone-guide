@@ -1,7 +1,7 @@
 # 官方地圖人工比對紀錄(VERIFICATION)
 
 資料版本:115年度第2次修正(生效 2026-07-24);產製 2026-09-04T17:08:24.377835+00:00
-本檔由 validate.py 產生於 2026-09-04T17:08:24.728602+00:00
+本檔由 validate.py 產生於 2026-09-04T17:57:37.717068+00:00
 
 項次總數 517 / 圖徵 514 / restriction 分布 {'prohibited': 506, 'conditional': 5, 'altitude': 1, 'event-restricted': 2}
 

@@ -21,9 +21,11 @@
    [OpenFreeMap](https://openfreemap.org/)(免金鑰、無用量限制的免費底圖),砍掉全部手刻投影/
    縮放/拖曳邏輯,新增 GPS 即時定位判定、鍵盤可操作地圖、地點搜尋、3D 地形、PWA 離線支援。
 2. **換掉資料**:寫了一套 Python pipeline(見 `../pipeline/`),直接解析臺中市政府公告的官方
-   PDF(222 頁主文件 + 303 頁補充座標表),產出真正的 **515 處禁限飛區官方座標**(512 個
-   GeoJSON 圖徵,4 項因官方原始資料本身未提供環與項次的對應關係而合併為 1 組聯合圖徵),取代
-   舊站的示意資料。詳見〈資料溯源〉一節。
+   PDF,產出真正的禁限飛區官方座標,取代舊站的示意資料。**筆數與版次一律以
+   `public/data/zones-manifest.json` 為準**(目前為 115 年度第 2 次修正、517 處、
+   514 個圖徵),本文件不再重複寫死數字。詳見〈資料溯源〉一節。
+3. **補上民航局空域**(2026-09-05 接手後追加):市府公告明文不含機場周邊與限航空域,
+   而該部分實測可自民航局 dronegis 的公開 ArcGIS 服務取得,已納入圖層與 GPS 判定。
 
 技術棧從「零依賴純 HTML/CSS/JS」改為 Vite + TypeScript(strict)+ MapLibre GL,但**架構決策
 維持靜態站**——不上後端、不上資料庫、不做使用者帳號系統。产品本質是「查詢 + 檢查工具」,不需要
@@ -41,9 +43,9 @@ npm install
 npm run dev        # 開發伺服器,預設 http://localhost:5173
 npm run build       # 型別檢查 + production build,輸出到 dist/
 npm run preview     # 本機預覽 build 後的 dist/(PWA service worker 只在這裡啟用,dev 模式不啟用)
-npm run test        # Vitest,294 個單元測試
+npm run test        # Vitest,344 個單元測試
 npm run coverage    # 同上 + v8 覆蓋率報表(coverage/index.html)
-npm run test:e2e    # Playwright E2E,18 個瀏覽器流程測試(自動啟動 dev server :5190,外部網路全 mock)
+npm run test:e2e    # Playwright E2E,19 個瀏覽器流程測試(自動啟動 dev server :5190,外部網路全 mock)
 npm run test:e2e:pwa # PWA 離線驗證(需連網;先 build 再以 preview :4190 執行,手動選跑)
 npm run typecheck   # tsc --noEmit(strict 模式)
 npm run lint        # ESLint(typescript-eslint,涵蓋 src/tests/e2e)
@@ -67,14 +69,16 @@ app/
 │   │   ├── store.ts         # 應用程式狀態初始化與 localStorage 持久化
 │   │   └── sortHelpers.ts
 │   ├── data/                # 內容資料 + zod schema(runtime 驗證)
-│   │   ├── content.ts        # 法規/checklist/情境/測驗/metadata(自 legacy data.js 抽出)
+│   │   ├── manifest.ts       # 資料版次的唯一真相來源(載入 zones/caa manifest,推導鮮度與文案)
+│   │   ├── content.ts        # 法規/checklist/情境/測驗(自 legacy data.js 抽出,**不含版次資訊**)
 │   │   ├── demoZones.ts      # 42 筆教學示意場域(非官方資料,UI 上有明確標示)
 │   │   ├── schema.ts         # zod schema:內容資料 + 官方 GeoJSON 格式契約
 │   │   └── loader.ts         # fetch + zod 驗證的 GeoJSON 載入器
 │   ├── sections/            # 11 個非地圖功能區塊,每個都是「build*() 純函式 + 薄 DOM wrapper」
 │   ├── map/                 # MapLibre GL 相關
 │   │   ├── engine.ts          # 地圖初始化(底圖、控制項)
-│   │   ├── layers/            # districts(29區)/markers(20標記)/officialZones(515處)/gpsMarker/terrain
+│   │   ├── palette.ts         # 地圖色票單一來源(含深色變體;與 tokens.css 由測試釘住同步)
+│   │   ├── layers/            # districts(29區)/markers(教學標記)/officialZones(市府公告)/caaAirspace(民航局)/gpsMarker/terrain
 │   │   ├── interactions.ts    # 點擊/hover/選取邏輯(可用假 Map 物件單元測試)
 │   │   ├── enlarge.ts         # 地圖放大燈箱:狀態機/aria 對話框語意/Tab 焦點鎖定(jsdom 可測)
 │   │   ├── views.ts           # 預設視角與 bounds 計算(純函式,不碰 MapLibre)
@@ -92,7 +96,7 @@ app/
 ├── playwright.config.ts      # E2E 主設定(dev server :5190,外部網路全 mock)
 ├── playwright.pwa.config.ts  # PWA 離線驗證獨立設定(build + preview :4190,真網路,手動選跑)
 ├── e2e/                      # Playwright E2E:9 個 spec(smoke/風險表單/測驗/清單/資料表/主題/放大燈箱/搜尋/GPS/離線)
-└── tests/                    # Vitest,294 個單元測試
+└── tests/                    # Vitest,344 個單元測試
 ```
 
 **設計原則**:每個 UI 區塊都拆成「純函式產生 HTML 字串(可測)」+「薄包裝寫入 DOM」,取代舊站
@@ -103,22 +107,44 @@ app/
 
 | 圖層 | 檔案 | 來源 | 狀態 |
 |---|---|---|---|
-| 29 行政區界線 | `public/data/districts.geojson` | 內政部國土測繪中心鄉鎮市區界線 SHP,`pipeline/simplify_districts.py` 簡化 85% 頂點 | 官方資料 |
-| 515 處禁限飛區 | `public/data/no-fly-zones.geojson` | 臺中市政府交通局「遙控無人機公告」PDF(115 年度第 1 次修正,2026-06-24 生效),`pipeline/` 全套腳本解析 | **官方資料**(非樣本) |
+| 29 行政區界線 | `public/data/districts.geojson` | 內政部國土測繪中心鄉鎮市區界線 SHP(1140318,截至 2026-09-05 仍為最新),`pipeline/simplify_districts.py` 簡化 85% 頂點 | 官方資料 |
+| 市府公告禁限飛區 | `public/data/no-fly-zones.geojson` + `zones-manifest.json` | 臺中市政府交通局「遙控無人機公告」PDF,`pipeline/` 全套腳本解析。版次/筆數見 manifest,不寫死在程式碼裡 | **官方資料**(非樣本) |
+| 民航局空域 | `public/data/caa-airspace.geojson` + `caa-manifest.json` | 交通部民航局 dronegis 公開 ArcGIS FeatureServer(`Hosted/UAV_fs_ryg`),`pipeline/fetch_caa.py` + `assemble_caa.py` | **官方資料**(抓取當下快照) |
 | 20 個區域風險標記 | `public/data/risk-points.geojson` | 沿用 legacy 的分類與說明文字,座標改為真實經緯度(原本是 SVG 畫布像素座標) | 教學示意 |
 | 42 筆「臺中風險場域」demo 資料 | `src/data/demoZones.ts` | legacy 課堂專題資料,供風險檢查器與資料表示範 | 教學示意,非官方清單 |
 
-**515 處禁限飛區是本次重建最重要的資料工程**:交通部民航局本身沒有開放這份資料的下載管道,
-臺中市政府是用 PDF 公告。`pipeline/` 底下的腳本鏈(`fetch.py` → `parse_main.py` +
-`parse_overflow.py` → `assemble.py` → `validate.py` → `simplify.py`)直接解析這份 222 頁
-主文件 + 303 頁補充座標表的官方 PDF,把度分秒座標換算成十進位度、組裝成合法多邊形、跑過
-515 筆硬性斷言(項次 1–515 不重不漏、bbox 檢查、多邊形有效性)後才輸出給前端消費。過程中
-遇到的資料怪癖(部分秒數標記為 60 需進位、一組 48 個不相連環的高速公路範圍官方本身未提供
-與項次的對應而合併為單一聯合圖徵、少數頁面文字重複毀損)都記錄在 pipeline 的處理腳本與
-`pipeline/data/processed/*/VERIFICATION.md` 裡。
+**版次一律由 manifest 驅動**:接手前「515」與公告日期被寫死在 `content.ts`、`panel.ts`、
+`kpis.ts`、`insights.ts`、`index.html` 等十餘處,而 pipeline 早就產出了
+`zones-manifest.json` 卻從沒被 fetch 過。官方在 2026-07-24 把 515 改成 517 之後,
+舊做法要手改十幾個檔案才會一致。現在畫面上每一個處數、日期、版次都來自 manifest,
+`src/data/schema.ts` 也不再有 `seqs` 上限之類的寫死斷言。
 
-**GPS 查詢的比對邏輯只針對這 515 處市府公告範圍**,**不含機場周邊、限航空域及其他中央主管機關
-公告區域**——這點在查詢結果與地圖橫幅上都會明確標示,避免使用者誤以為「沒命中=可以飛」。
+**市府禁限飛區是本專案最核心的資料工程**:民航局沒有提供這份縣市公告的下載管道,臺中市政府
+是用 PDF 公告。`pipeline/` 有兩條路徑,視官方公告型態而定:
+
+- **完整重新公告**:`fetch.py` → `parse_main.py` + `parse_overflow.py` → `assemble.py`
+  → `validate.py` → `simplify.py`。解析 222 頁主文件 + 303 頁補充座標表,把度分秒換算成
+  十進位度、組裝成合法多邊形、跑過硬性斷言(項次不重不漏、bbox、多邊形有效性)後才輸出。
+- **增修公告**(如 1150724,只列本期新增/刪除/修正的 4 處):`fetch.py` →
+  `parse_delta.py` → `merge.py` → `validate.py` → `simplify.py`。以前一期產出為基礎套用
+  異動,重新編號項次,並輸出 `changes.csv` 逐筆記錄本期改了什麼。
+
+過程中遇到的資料怪癖(部分秒數標記為 60 需進位、一組 48 個不相連環的高速公路範圍官方本身
+未提供與項次的對應而合併為單一聯合圖徵、少數頁面文字重複毀損、公告以「圓心 + 半徑公尺」
+而非逐點座標表示)都記錄在 pipeline 的處理腳本與 `pipeline/data/processed/*/VERIFICATION.md` 裡。
+
+**官方也會出錯,而且我們照實記錄**:115 年度第 1 次修正把中249(臺中液化天然氣廠)與
+中509(中科超高壓變電所)兩處各公告成一個半徑 0.05 度(約 5.5 公里)的圓,並標為絕對禁飛;
+1150724 公告已由市府自行修正為小範圍禁止 + 5 公里「僅演習或重大事件期間限制」。這兩圈合計
+約 176 平方公里,是臺中市 7.5% 的面積。逐字核對過程與證據見
+`pipeline/data/processed/2026-06-24_115-1/VERIFICATION.md`。
+
+**GPS 查詢同時比對兩份官方資料,結果分兩段呈現**:臺中市政府公告範圍(罰則 3 萬–15 萬)
+與交通部民航局空域(罰則 30 萬–150 萬)。兩者分開標明來源與罰則,是因為把它們混在一起講
+會讓使用者低估機場周邊的風險——站在清泉崗跑道旁,只比對市府圖層會得到「未落在公告範圍內」。
+民航局圖層若載入失敗,結果會明說「未能比對」,不讓「沒命中」被讀成「已確認安全」。
+兩份資料都**不含**臨時管制區、演習期間公告、活動性管制與土地所有權人另訂之規定,
+這點在查詢結果與地圖橫幅上都會常駐標示。
 
 ## v1.1 效果升級
 
@@ -155,34 +181,73 @@ MVP(A0–A9)完成後追加的三項效果升級,設計上與核心功能解耦,
 
 ## 已知限制(誠實聲明)
 
-- 515 處官方資料**不含**民航局管轄之禁航區、限航區及機場/飛行場四周範圍——這塊民航局沒有提供
-  開放資料,全站文案與 GPS 查詢結果都會明確聲明這個缺口,不會讓「沒命中官方 515 處」被誤讀成
-  「這裡可以飛」。
+- 市府公告資料**不含**民航局管轄之禁航區、限航區及機場/飛行場四周範圍。這個缺口自 2026-09-05
+  起由 `caa-airspace.geojson` 補上(來源見〈資料溯源〉);但**補上之後仍不是完整禁飛全貌**:
+  臨時管制區、演習期間公告、活動性管制與土地所有權人另訂之規定都不在其中。全站文案與 GPS
+  查詢結果會常駐聲明這些缺口,不會讓「兩份資料都沒命中」被誤讀成「這裡可以飛」。
+- 民航局圖層是**抓取當下的快照**,不是即時查詢。dronegis 沒有版次概念,只能以鮮度把關
+  (`check_freshness.py` 會提醒快照過舊)。
+- 民航局圖層刻意**排除綠區(試辦開放區)**:本工具的立場是標示限制、不核發許可,把一塊區域
+  畫成綠色等同暗示「這裡可以飛」。此決定寫在 `caa-airspace.geojson` 的 `coverageNote` 裡,
+  不是靜默丟棄。
+- 兩個官方來源本身就可能不一致。`crosscheck.py` 會逐筆對帳並把差異列出來——目前已知
+  中73(國軍營區)在市府 PDF 與民航局圖資上相距約 20 公里,經回頭核對原始 PDF 確認本專案
+  解析無誤,差異記錄於 `pipeline/data/processed/*/CROSSCHECK.md`。
 - 20 個風險標記與 42 筆「臺中風險場域」demo 資料是教學示意,不是官方逐筆核准清單,UI 上有明確
   區隔(`sample`/`demo` 標記)。
 - GPS 與地圖點擊查詢的結果只是「是否落在市府公告範圍內」的事實比對,不構成飛行許可或合法性
   結論,系統不會、也不應該輸出「可以飛」「合法」這類准駁用語。
-- `pipeline/data/processed/*/VERIFICATION.md` 的官方地圖人工比對抽樣尚有部分待補(其餘已用
-  Twinkle Hub MCP 的 `dronegis_check_point`——鏡射 `dronegis.caa.gov.tw` 官方圖資——交叉驗證
-  過,結果吻合)。
+- 官方地圖比對已由 `pipeline/crosscheck.py` 自動化(取代原本待人工執行的抽樣):以官方編號
+  比對全部圖徵,產出 `CROSSCHECK.md` 命中率報表;未經查證的新位置差異會讓腳本 exit 1。
 
 ## 資料更新
 
-官方公告每 6 個月可能更新一次。要重新產出資料:
+官方公告每 6 個月更新一次,但市府也會在週期之間發布增修公告(1150724 就是)。
+
+**先問「需不需要更新」**:
 
 ```bash
 cd pipeline
-python -m venv .venv && .venv/Scripts/activate  # 或 source .venv/bin/activate
-pip install -r requirements.txt
-python fetch.py            # 下載最新公告 PDF,記錄 SHA256
-python parse_main.py       # 解析主文件座標
-python parse_overflow.py   # 解析補充座標表
-python assemble.py         # 組裝 GeoJSON + 座標帳本
-python validate.py         # 515 筆硬斷言 + 產生 VERIFICATION.md
-python simplify.py         # 簡化座標,輸出到 app/public/data/no-fly-zones.geojson
+python check_freshness.py   # 比對官網最新公告 vs 本地 manifest;exit 1 表示需要更新
 ```
 
-前端不需要改任何程式碼——`no-fly-zones.geojson` 的 schema 契約(`app/src/data/schema.ts`)
+**需要更新時**(先建好環境):
+
+```bash
+python -m venv .venv && .venv/Scripts/activate  # 或 source .venv/bin/activate
+pip install -r requirements.txt
+python fetch.py             # 自動選取官網最新一期,下載附件並以內容判別角色,記錄 SHA256
+```
+
+`fetch.py` 會印出這期是「完整公告」還是「增修公告」,依此走對應路徑:
+
+```bash
+# A. 增修公告(只列本期新增/刪除/修正)
+python parse_delta.py       # 解析「遙控無人機區域提報表」
+python merge.py             # 套用到前一期產出,輸出 changes.csv
+
+# B. 完整重新公告
+python parse_main.py        # 解析主文件座標
+python parse_overflow.py    # 解析補充座標表
+python assemble.py          # 組裝 GeoJSON + 座標帳本
+
+# 兩條路徑都要跑的收尾
+python validate.py          # 硬斷言 + 產生 VERIFICATION.md
+python simplify.py          # 簡化座標,輸出到 app/public/data/
+```
+
+**民航局空域圖層**(獨立於市府公告週期,建議每月重抓):
+
+```bash
+python fetch_caa.py         # 查 dronegis ArcGIS,快照存成 gzip 並記錄 SHA256
+python assemble_caa.py      # 篩選 + 正規化,輸出 caa-airspace.geojson
+python crosscheck.py        # 以民航局圖資對帳市府解析結果,產出 CROSSCHECK.md
+```
+
+前端不需要改任何程式碼,**而且是真的**——版次、日期、處數全部由 `zones-manifest.json` 於執行期
+注入(`src/data/manifest.ts`),測試也是斷言「畫面數字 === manifest 數字」而非字面值。
+(接手前這句話並不成立:`schema.ts` 有 `seqs` 上限 515 的硬斷言,加上十餘處寫死的數字,
+換期會讓官方圖層在瀏覽器裡靜默消失。)`no-fly-zones.geojson` 的 schema 契約(`app/src/data/schema.ts`)
 從一開始就是為了讓 pipeline 產出直接替換而設計的。
 
 ## 部署
@@ -192,25 +257,29 @@ python simplify.py         # 簡化座標,輸出到 app/public/data/no-fly-zones
 
 ## 測試
 
-**294 個 Vitest 單元測試**涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、11 個 UI
+**344 個 Vitest 單元測試**涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、11 個 UI
 區塊的渲染邏輯、官方 GeoJSON 的 zod schema 與硬斷言(seq 覆蓋、bbox、環閉合)、地圖互動邏輯
 (假 Map 物件)、GPS point-in-polygon 比對(用真實 512 筆官方資料驗證,含凹多邊形與
 MultiPolygon 邊界案例)、Geolocation 錯誤處理、地點搜尋(本地比對 + mock Nominatim)、
 3D 地形參數與條件邏輯、DOM/localStorage/資料載入 helper、圖層註冊契約(promoteId/色票/疊放順序)、
-地圖放大燈箱(aria 對話框語意 + Tab 焦點循環)。`npm run coverage` 可產出 v8 覆蓋率報表
+地圖放大燈箱(aria 對話框語意 + Tab 焦點循環)、manifest 推導的版次文案與資料鮮度、
+地圖色票與 tokens.css 圖例色塊的同步(並斷言法律圖層與教學標記絕不同色)、
+民航局空域交付檔與雙來源 GPS 判定。`npm run coverage` 可產出 v8 覆蓋率報表
 (src 語句覆蓋約 95%;`main.ts` bootstrap 由 E2E 覆蓋,不計入單元覆蓋率)。
 
-**18 個 Playwright E2E 測試**(`npm run test:e2e`,約 35 秒)在真 Chromium 中驗證整條使用者
+**19 個 Playwright E2E 測試**(`npm run test:e2e`,約 35 秒)在真 Chromium 中驗證整條使用者
 流程:smoke(外部底圖全 mock 下 shell 完整渲染且零 console error)、風險檢查表單、測驗評分、
 檢查清單跨 reload 持久化、資料表分頁/排序/搜尋、主題切換持久化、地圖放大燈箱(對話框語意 +
 焦點鎖定)、地點搜尋(本地優先,以請求計數證明不打 Nominatim;fallback 一律 mock)、GPS 判定
-(Playwright 假定位打真實幾何,含拒絕權限分支)。另有 `npm run test:e2e:pwa` 離線驗證:
+(Playwright 假定位打真實幾何,含拒絕權限分支,以及**定位在清泉崗跑道旁必須命中民航局紅區
+並顯示 30 萬–150 萬罰則**——這是雙來源判定最重要的驗收點)。另有 `npm run test:e2e:pwa` 離線驗證:
 連網首載 → 斷網 → reload,app shell 與官方資料橫幅必須照常渲染(需連網與完整 build,手動選跑)。
 
 ## 致謝與資料來源
 
 - 交通部民用航空局:遙控無人機管理資訊系統
-- 臺中市政府交通局:遙控無人機公告(115 年度第 1 次修正,1150624 生效)
+- 臺中市政府交通局:遙控無人機公告(當期版次見 `public/data/zones-manifest.json`)
+- 交通部民用航空局:無人機空域圖資(`dronegis.caa.gov.tw` 公開 ArcGIS 服務)
 - 內政部國土測繪中心:鄉鎮市區界線(TWD97 經緯度,政府資料開放授權第 1 版)
 - 底圖:[OpenFreeMap](https://openfreemap.org/) / [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 - 地圖引擎:[MapLibre GL JS](https://maplibre.org/)
