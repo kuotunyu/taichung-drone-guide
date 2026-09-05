@@ -23,6 +23,7 @@ import {
   quizQuestions,
 } from "./data/content.ts";
 import { demoZones } from "./data/demoZones.ts";
+import { createMapDataIndex } from "./map/dataIndex.ts";
 import { loadValidatedGeoJson } from "./data/loader.ts";
 import {
   assessStaleness,
@@ -447,15 +448,12 @@ async function initMap(): Promise<void> {
   const pointSelection = createMarkerSelection(map, pointCollection.features);
   const zoneSelection = createOfficialZoneSelection(map, zoneCollection.features);
 
-  function findGroup(name: string) {
-    return districtCollection.features.find((f) => f.properties.name === name)?.properties.group;
-  }
-  function findPoint(id: string) {
-    return pointCollection.features.find((f) => f.properties.id === id)?.properties;
-  }
-  function findZone(id: string) {
-    return zoneCollection.features.find((f) => f.properties.id === id)?.properties;
-  }
+  const index = createMapDataIndex(
+    districtCollection.features,
+    pointCollection.features,
+    zoneCollection.features,
+    caaCollection?.features ?? null,
+  );
 
   function setDistrictSelectValue(name: string): void {
     const districtSelect = document.getElementById("districtInput") as HTMLSelectElement | null;
@@ -465,7 +463,7 @@ async function initMap(): Promise<void> {
   function onDistrictSelected(name: string, persist = true): void {
     pointSelection.clear();
     zoneSelection.clear();
-    const group = findGroup(name);
+    const group = index.district(name)?.group;
     const relatedZones = filterZones(demoZones, { district: name, zoneType: "", riskLevel: "" });
     setHtml("mapDetailPanel", group ? buildDistrictPanel(name, group, relatedZones) : buildNoSelectionPanel());
     currentMapView = "custom";
@@ -485,7 +483,7 @@ async function initMap(): Promise<void> {
   function onPointSelected(id: string, persist = true): void {
     districtSelection.clear();
     zoneSelection.clear();
-    const point = findPoint(id);
+    const point = index.point(id);
     if (!point) return;
     setHtml("mapDetailPanel", buildRiskPointPanel(point));
     if (persist) {
@@ -496,7 +494,7 @@ async function initMap(): Promise<void> {
   function onZoneSelected(id: string, persist = true): void {
     districtSelection.clear();
     pointSelection.clear();
-    const zone = findZone(id);
+    const zone = index.zone(id);
     if (!zone) return;
     setHtml(
       "mapDetailPanel",
@@ -519,16 +517,15 @@ async function initMap(): Promise<void> {
   bindOfficialZoneClickAndHover(map, zoneSelection, (id) => onZoneSelected(id));
   bindMarkerClickAndHover(map, pointSelection, (id) => onPointSelected(id));
   if (caaCollection) {
-    const caaFeatures = caaCollection.features;
     bindCaaAirspaceClick(map, CAA_AIRSPACE_FILL_LAYER_ID, (name) => {
-      const feature = caaFeatures.find((f) => f.properties.name === name);
-      if (!feature) return;
+      const airspace = index.airspace(name);
+      if (!airspace) return;
       districtSelection.clear();
       pointSelection.clear();
       zoneSelection.clear();
       setHtml(
         "mapDetailPanel",
-        buildCaaAirspacePanel(feature.properties, metadata.officialSnapshot.officialMapUrl),
+        buildCaaAirspacePanel(airspace, metadata.officialSnapshot.officialMapUrl),
       );
     });
   }
@@ -809,7 +806,7 @@ async function initMap(): Promise<void> {
 
     if (pointButton) {
       const id = pointButton.getAttribute("data-apply-map-point");
-      const point = id ? findPoint(id) : undefined;
+      const point = id ? index.point(id) : undefined;
       if (!point) return;
       const primaryDistrict = getPrimaryDistrict(point.district);
       if (primaryDistrict) setDistrictSelectValue(primaryDistrict);
@@ -820,7 +817,7 @@ async function initMap(): Promise<void> {
 
     if (zoneButton) {
       const id = zoneButton.getAttribute("data-apply-map-zone");
-      const zone = id ? findZone(id) : undefined;
+      const zone = id ? index.zone(id) : undefined;
       if (!zone) return;
       if (zone.district) setDistrictSelectValue(zone.district);
       applyInferredFlags([zone.name, zone.district, zone.restrictionText].join(" "));
