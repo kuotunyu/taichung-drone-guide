@@ -411,11 +411,14 @@ export function buildSearchResultsHtml(query: string, results: SearchResult[]): 
     return `<p class="muted">找不到「${escapeHtml(query)}」,可換個關鍵字再試。</p>`;
   }
   return (
-    '<ul class="reason-list" role="listbox" aria-label="搜尋結果">' +
+    // 不用 listbox/option:<li> 夾在 listbox 與 option 之間會保留 listitem 角色,
+    // 破壞必要的父子關係,且沒有 aria-selected / aria-activedescendant。
+    // 這其實就是一串按鈕,用原生語意最可靠。
+    '<ul class="reason-list" aria-label="搜尋結果">' +
     results
       .map(
         (result, index) =>
-          `<li><button type="button" class="ghost-action" role="option" data-search-result-index="${index}">` +
+          `<li><button type="button" class="ghost-action" data-search-result-index="${index}">` +
           `<span class="meta-pill">${escapeHtml(SEARCH_SOURCE_LABELS[result.source])}</span> ${escapeHtml(result.name)}` +
           "</button></li>",
       )

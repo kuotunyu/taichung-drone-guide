@@ -485,6 +485,14 @@ describe("buildSearchResultsHtml", () => {
     expect(html).toContain("找不到「不存在的地方」");
   });
 
+  it("不使用 listbox/option 語意(<li> 夾在中間會破壞父子關係);用原生清單 + 按鈕", () => {
+    const results: SearchResult[] = [{ name: "逢甲夜市", source: "landmark", lon: 120.6469, lat: 24.1804 }];
+    const html = buildSearchResultsHtml("逢甲", results);
+    expect(html).not.toContain('role="listbox"');
+    expect(html).not.toContain('role="option"');
+    expect(html).toContain('aria-label="搜尋結果"');
+  });
+
   it("有結果時列出每筆結果與來源標籤,附可點擊 index", () => {
     const results: SearchResult[] = [
       { name: "逢甲夜市", source: "landmark", lon: 120.6469, lat: 24.1804 },

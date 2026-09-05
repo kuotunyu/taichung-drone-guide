@@ -38,7 +38,7 @@ test("多筆本地結果:列出清單,點選後定位", async ({ page }) => {
   await waitForAppReady(page);
 
   await search(page, "大"); // 命中 大甲鎮瀾宮(地標)+ 大甲/大安/大肚/大里/大雅 等行政區
-  const options = page.locator('#mapSearchResults [role="listbox"] button[data-search-result-index]');
+  const options = page.locator("#mapSearchResults button[data-search-result-index]");
   expect(await options.count()).toBeGreaterThanOrEqual(5);
 
   await options.first().click();
