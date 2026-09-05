@@ -267,6 +267,19 @@ MultiPolygon 邊界案例)、Geolocation 錯誤處理、地點搜尋(本地比�
 民航局空域交付檔與雙來源 GPS 判定。`npm run coverage` 可產出 v8 覆蓋率報表
 (src 語句覆蓋約 95%;`main.ts` bootstrap 由 E2E 覆蓋,不計入單元覆蓋率)。
 
+**59 個 pytest 測試(pipeline)**,全部離線,用 repo 內兩期官方快照(115-1 完整公告、
+115-2 增修公告)當測資:
+
+```bash
+cd pipeline
+.venv/Scripts/python -m pip install -r requirements-dev.txt   # 首次
+.venv/Scripts/python -m pytest -q
+```
+
+涵蓋 DMS 秒數 60 進位、WGS84 Vincenty 正反算往返(誤差 < 0.01 公尺)、圓半徑誤差 < 1 公分、
+PDF 角色以內容判別(檔名每期都變)、官網列表排序與版次推導、1150724 提報表 4 筆逐欄解析、
+merge 的圓形展開與聯合幾何重編號,以及交付檔與 manifest 的 hash/筆數/分類統計一致性。
+
 **19 個 Playwright E2E 測試**(`npm run test:e2e`,約 35 秒)在真 Chromium 中驗證整條使用者
 流程:smoke(外部底圖全 mock 下 shell 完整渲染且零 console error)、風險檢查表單、測驗評分、
 檢查清單跨 reload 持久化、資料表分頁/排序/搜尋、主題切換持久化、地圖放大燈箱(對話框語意 +
