@@ -74,7 +74,7 @@ app/
 │   │   ├── demoZones.ts      # 42 筆教學示意場域(非官方資料,UI 上有明確標示)
 │   │   ├── schema.ts         # zod schema:內容資料 + 官方 GeoJSON 格式契約
 │   │   └── loader.ts         # fetch + zod 驗證的 GeoJSON 載入器
-│   ├── sections/            # 11 個非地圖功能區塊,每個都是「build*() 純函式 + 薄 DOM wrapper」
+│   ├── sections/            # 10 個非地圖功能區塊(2026-09 起移除重複的圖表區),每個都是「build*() 純函式 + 薄 DOM wrapper」
 │   ├── map/                 # MapLibre GL 相關
 │   │   ├── engine.ts          # 地圖初始化(底圖、控制項)
 │   │   ├── palette.ts         # 地圖色票單一來源(含深色變體;與 tokens.css 由測試釘住同步)
