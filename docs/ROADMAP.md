@@ -76,6 +76,8 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 | 5 | `check_freshness.py` | `pipeline/check_freshness.py` |
 | 6 | 文件更正(民航局「無開放資料」結論已推翻等) | `app/README.md` `docs/*.md` 根目錄 `README.md` |
 
+計畫 01–04 完成後另加:pipeline 59 個 pytest、`main.ts` 拆成 12 個模組、a11y(場域下拉 / ARIA / axe)。
+
 ---
 
 ## 4. 還有哪些地方可以做得更好(附證據)
@@ -104,9 +106,9 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 
 | # | 問題 | 證據 | 計畫 |
 |---|---|---|---|
-| P2-1 | **鍵盤無法選取任何一處官方場域**(514 個圖徵只能滑鼠點 canvas),WCAG 2.1.1,且正是主打功能。也沒有任何方式瀏覽/搜尋 514 處。 | `#mapPointSelect` 只涵蓋 20 個標記(`index.html:75`) | 04 |
-| P2-2 | ARIA 實際錯誤:搜尋結果 `role="listbox"` 與 `role="option"` 之間夾 `<li>`;視角/等級按鈕只用 `.active` class、無 `aria-pressed`;資料表 tabs 缺 `aria-controls` / `tabpanel` / 方向鍵 | `app/src/map/panel.ts:414-418`;`main.ts:634-638,670-674`;`index.html:316-320`、`main.ts:1000-1010` | 04 |
-| P2-3 | 沒有自動化 a11y 檢測(無 axe) | `package.json` 無 `@axe-core/playwright` | 04 |
+| P2-1 | ~~鍵盤無法選取任何一處官方場域~~ | 新增 `#mapZoneSelect`:514 處依行政區分 29 個 `optgroup` + 民航局 4 處自成一組;`e2e/zoneBrowser.spec.ts` 把關 | ✅ 04 已完成(2026-09-05) |
+| P2-2 | ~~ARIA 實際錯誤(listbox 夾 `<li>`、缺 `aria-pressed`、tabs 缺 `aria-controls`/`tabpanel`/方向鍵)~~ | 三項全修:搜尋結果改純清單語意、視角/等級按鈕加 `aria-pressed`、tabs 補 `#dataTablePanel` 與 roving tabindex + 方向鍵 | ✅ 04 已完成(2026-09-05) |
+| P2-3 | ~~沒有自動化 a11y 檢測~~ | `e2e/a11y.spec.ts`:axe wcag2a/2aa/21a/21aa,critical/serious 零容忍且 `KNOWN_VIOLATIONS` 為空;首次執行即抓到深色主題 `.tab.active` 白字 1.85:1,已以 `--on-accent` token 修正 | ✅ 04 已完成(2026-09-05) |
 | P2-4 | 頁面 12 個區塊、導覽只連 4 個;`#charts`(§9)幾乎是 §5+§6+§7 的重複(`zoneAnalysis.ts:60` 與 `chartsSection.ts:21` 同一個計算),checklist 儀表圖同值渲染兩次 | `index.html:281-307`;`main.ts:281-283`(兩個 renderGauge) | 05 |
 | P2-5 | 沒有 375px 斷點;`.panel-grid` 最小 1,060px 才被 1180px 查詢救回 | `base.css` 只有 1180/820/720 | 06 |
 | P2-6 | 尚未部署;使用者要雙擊 .bat 開黑窗 | `如何開啟網站.md` | 07 |
@@ -136,7 +138,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 | ✅ 01 | `2026-09-05-01-pipeline-tests.md` | pipeline 補 pytest(geo_utils / pdf_kind / fetch / parse_delta / merge / validate / crosscheck / 交付一致性) | **已完成 2026-09-05,59 個測試** | 無 |
 | ✅ 02 | `2026-09-05-02-frontend-correctness-fixes.md` | 修 P0-1 race、P1-2 重繪常數化、P0-3 腳本護欄、P1-5 死碼與重複 | **已完成 2026-09-05** | 無 |
 | ✅ 03 | `2026-09-05-03-main-ts-decomposition.md` | 把 `initMap()` 拆成 8 個可單測的模組,`main.ts` 回到薄編排層 | **已完成 2026-09-05** | 02 |
-| 04 | `2026-09-05-04-aria-keyboard-zone-browser.md` | 場域下拉(鍵盤可選 514 處 + 民航局 4 處)、修 ARIA、加 axe E2E | 1 天 | 03 |
+| ✅ 04 | `2026-09-05-04-aria-keyboard-zone-browser.md` | 場域下拉(鍵盤可選 514 處 + 民航局 4 處)、修 ARIA、加 axe E2E | **已完成 2026-09-05** | 03 |
 | 05 | `2026-09-05-05-information-architecture.md` | 刪 §charts 重複區塊、重量圖搬進法規區、導覽補齊 | 0.5 天 | 03(同檔衝突,不可平行) |
 | 06 | `2026-09-05-06-css-consolidation.md` | 合併 `.kpi-card`/`h1`/`html` 重複規則、刪死選擇器、加 375px;以 computed-style 快照證明零視覺回歸 | 1 天 | 05 |
 | 07 | `2026-09-05-07-deployment.md` | Cloudflare Pages 部署 + 快取標頭 + PWA 離線驗證 + 公開網址回填文件 | 0.5 天(含人工登入) | 無,可隨時做 |

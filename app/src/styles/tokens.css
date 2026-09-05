@@ -20,6 +20,10 @@
   --line: #c4d4ca;
   --line-strong: #95aa9e;
   --accent: #007f73;
+  /* accent 底上的文字色。深色主題的 --accent 是亮薄荷(#45d4ba),配白字對比只有
+   * 1.85:1(WCAG AA 要 4.5:1)——.tab.active/.primary-action/.ghost-action.active/
+   * 跳過連結四處全踩到。深色改用深墨可得 10.4:1。由 e2e/a11y.spec.ts 的 axe 把關。 */
+  --on-accent: #ffffff;
   --accent-2: #1757b8;
   --accent-3: #c77912;
   --good: #147d3c;
@@ -63,6 +67,7 @@
   --line: #334743;
   --line-strong: #526b64;
   --accent: #45d4ba;
+  --on-accent: #0b1110;
   --accent-2: #77aaff;
   --accent-3: #f6b44c;
   --good: #55d47d;
