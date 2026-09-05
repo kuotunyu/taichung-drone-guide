@@ -72,7 +72,11 @@ export function buildLevelFilterButtonsHtml(): string {
   return (
     "<span>風險</span>" +
     levels
-      .map((level) => `<button type="button" data-map-level="${level.key}">${escapeHtml(level.label)}</button>`)
+      .map(
+        (level) =>
+          `<button type="button" data-map-level="${level.key}" aria-pressed="false">` +
+          `${escapeHtml(level.label)}</button>`,
+      )
       .join("")
   );
 }
@@ -431,7 +435,8 @@ export function buildViewButtonsHtml(): string {
   return (Object.keys(VIEW_LABELS) as (keyof typeof VIEW_LABELS)[])
     .map(
       (key) =>
-        `<button type="button" data-map-view="${key}">${escapeHtml(VIEW_LABELS[key])}</button>`,
+        `<button type="button" data-map-view="${key}" aria-pressed="false">` +
+        `${escapeHtml(VIEW_LABELS[key])}</button>`,
     )
     .join("");
 }

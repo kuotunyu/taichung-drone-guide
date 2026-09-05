@@ -242,6 +242,11 @@ describe("buildLevelFilterButtonsHtml", () => {
     expect(html).toContain('data-map-level="高"');
     expect(html).toContain('data-map-level="中"');
   });
+
+  it("每顆按鈕都是 toggle:帶 aria-pressed(初始 false)", () => {
+    const html = buildLevelFilterButtonsHtml();
+    expect((html.match(/aria-pressed="false"/g) ?? []).length).toBe((html.match(/<button/g) ?? []).length);
+  });
 });
 
 describe("buildViewButtonsHtml", () => {
@@ -254,6 +259,11 @@ describe("buildViewButtonsHtml", () => {
     expect(html).toContain("都會");
     expect(html).toContain("山城");
     expect(html).toContain("和平");
+  });
+
+  it("每顆按鈕都是 toggle:帶 aria-pressed(初始 false)", () => {
+    const html = buildViewButtonsHtml();
+    expect((html.match(/aria-pressed="false"/g) ?? []).length).toBe((html.match(/<button/g) ?? []).length);
   });
 });
 

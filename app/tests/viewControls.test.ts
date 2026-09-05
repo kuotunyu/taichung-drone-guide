@@ -40,6 +40,8 @@ describe("createViewControls", () => {
       selectedPointId: null,
       selectedZoneId: null,
     });
+    expect(document.querySelector('[data-map-view="coast"]')!.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector('[data-map-view="all"]')!.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("重設:回全臺中視角", () => {
@@ -61,6 +63,7 @@ describe("createViewControls", () => {
     expect(deps.applyLevel).toHaveBeenCalledWith("極高");
     expect(controls.getLevel()).toBe("極高");
     expect(deps.persist).toHaveBeenLastCalledWith({ queryLevel: "極高" });
+    expect(document.querySelector('[data-map-level="極高"]')!.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("markCustom:視角變自訂,沒有任何視角按鈕 active,不持久化", () => {
@@ -68,6 +71,7 @@ describe("createViewControls", () => {
     controls.markCustom();
     expect(controls.getView()).toBe("custom");
     expect(document.querySelectorAll("[data-map-view].active")).toHaveLength(0);
+    expect(document.querySelectorAll('[data-map-view][aria-pressed="true"]')).toHaveLength(0);
     expect(deps.persist).not.toHaveBeenCalled();
   });
 

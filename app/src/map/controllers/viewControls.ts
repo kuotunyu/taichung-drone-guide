@@ -30,15 +30,21 @@ export function createViewControls(deps: ViewControlsDeps): ViewControls {
   deps.viewContainer.innerHTML = "<span>視角</span>" + buildViewButtonsHtml();
   deps.levelContainer.innerHTML = buildLevelFilterButtonsHtml();
 
+  // 狀態同時以 .active(視覺)與 aria-pressed(輔助技術)表達。
+  // 接手時只有 class,螢幕報讀使用者無從得知目前套用的是哪個視角/等級。
   function paintViewButtons(): void {
     deps.viewContainer.querySelectorAll<HTMLElement>("[data-map-view]").forEach((button) => {
-      button.classList.toggle("active", button.getAttribute("data-map-view") === currentView);
+      const active = button.getAttribute("data-map-view") === currentView;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
     });
   }
 
   function paintLevelButtons(): void {
     deps.levelContainer.querySelectorAll<HTMLElement>("[data-map-level]").forEach((button) => {
-      button.classList.toggle("active", button.getAttribute("data-map-level") === currentLevel);
+      const active = button.getAttribute("data-map-level") === currentLevel;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
     });
   }
 
