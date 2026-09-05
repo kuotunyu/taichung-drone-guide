@@ -78,6 +78,11 @@ app/
 │   ├── map/                 # MapLibre GL 相關
 │   │   ├── engine.ts          # 地圖初始化(底圖、控制項)
 │   │   ├── palette.ts         # 地圖色票單一來源(含深色變體;與 tokens.css 由測試釘住同步)
+│   │   ├── dataIndex.ts       # 四種資料的 O(1) 查找(取代 Array.find 掃全部圖徵)
+│   │   ├── selectionCoordinator.ts # 選取互斥 / 面板 / 持久化 / 還原優先序(可用假物件測)
+│   │   ├── controllers/       # 每個互動區塊一個 factory:dataStatus / legend / layerToggles /
+│   │   │                      #   viewControls / terrain / landmarkSelect / search /
+│   │   │                      #   applyToChecker / gps / viewport
 │   │   ├── layers/            # districts(29區)/markers(教學標記)/officialZones(市府公告)/caaAirspace(民航局)/gpsMarker/terrain
 │   │   ├── interactions.ts    # 點擊/hover/選取邏輯(可用假 Map 物件單元測試)
 │   │   ├── enlarge.ts         # 地圖放大燈箱:狀態機/aria 對話框語意/Tab 焦點鎖定(jsdom 可測)
@@ -102,6 +107,11 @@ app/
 **設計原則**:每個 UI 區塊都拆成「純函式產生 HTML 字串(可測)」+「薄包裝寫入 DOM」,取代舊站
 `app.js`(2,117 行)全部邏輯攪在一起、直接操作 DOM 的寫法。地圖互動邏輯(選取/hover/click)用
 假 `maplibregl.Map` 物件做單元測試,不需要真的啟動 WebGL。
+
+地圖區的互動一律走 `map/controllers/` 的 factory(依 `map/enlarge.ts` 的先例):輸入是 DOM
+元素與最小結構型別的 map(例如只要 `{ getLayer, setPaintProperty }`),輸出是可單元測試的
+行為;`main.ts` 只負責把它們接在一起。2026-09-05 的拆解把 `initMap()` 從 541 行降到 243 行,
+其中已不含任何狀態或演算邏輯。
 
 ## 資料溯源
 

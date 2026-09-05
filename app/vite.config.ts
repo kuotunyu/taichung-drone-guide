@@ -72,9 +72,10 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       // vitest 4 語意:不設 include 只會報「有被測試載入過」的檔案,完全沒測到的
-      // 模組會直接隱形;明列 src/** 讓缺口以 0% 現形。排除:main.ts(無 export 的
-      // DOMContentLoaded bootstrap,由 e2e/ Playwright 流程覆蓋)、純型別檔、純資料檔
-      // (對字面資料算覆蓋率沒有意義,只會灌水總分)。
+      // 模組會直接隱形;明列 src/** 讓缺口以 0% 現形。排除:main.ts(2026-09-05 拆解後
+      // 只剩 DOMContentLoaded bootstrap 與接線,地圖行為已在 src/map/controllers/* 與
+      // dataIndex / selectionCoordinator 有單元測試,剩下的接線由 e2e/ 覆蓋)、
+      // 純型別檔、純資料檔(對字面資料算覆蓋率沒有意義,只會灌水總分)。
       include: ["src/**/*.ts"],
       exclude: ["src/main.ts", "src/types.ts", "src/data/content.ts", "src/data/demoZones.ts"],
       reporter: ["text", "html"],

@@ -33,9 +33,9 @@ import { createViewportPersistence, restoreCamera } from "./map/controllers/view
 import { createSearchController } from "./map/controllers/search.ts";
 import { bindApplyToChecker } from "./map/controllers/applyToChecker.ts";
 import { createGpsController } from "./map/controllers/gps.ts";
+import { createDataStatusController } from "./map/controllers/dataStatus.ts";
 import { loadValidatedGeoJson } from "./data/loader.ts";
 import {
-  assessStaleness,
   buildCaaSourceRef,
   buildOfficialSourceRef,
   formatCompactMonth,
@@ -78,7 +78,6 @@ import {
 } from "./map/interactions.ts";
 import { computeViewBounds } from "./map/views.ts";
 import {
-  buildDataStatusHtml,
   buildDistrictPanel,
   buildCaaAirspacePanel,
   buildLegendHtml,
@@ -395,27 +394,13 @@ async function initMap(): Promise<void> {
       : `臺中市政府公告的 ${zoneCollection.metadata.zoneCount} 處禁限飛區`;
   }
 
-  function renderDataStatus(): void {
-    const manifestForStaleness = zonesManifest;
-    setHtml(
-      "mapDataStatus",
-      buildDataStatusHtml({
-        zones: zoneCollection.metadata,
-        staleness: manifestForStaleness
-          ? assessStaleness(manifestForStaleness, new Date())
-          : { overdue: false, message: "" },
-        caa: caaCollection
-          ? {
-              layerTitle: caaCollection.metadata.layerTitle,
-              featureCount: caaCollection.metadata.featureCount,
-              fetchedAt: caaCollection.metadata.fetchedAt,
-            }
-          : null,
-      }),
-    );
-  }
-  renderDataStatus();
-  refreshMapDataStatus = renderDataStatus;
+  const dataStatus = createDataStatusController({
+    element: byId("mapDataStatus"),
+    zones: zoneCollection.metadata,
+    caa: caaCollection,
+    getManifest: () => zonesManifest,
+  });
+  refreshMapDataStatus = () => dataStatus.refresh();
 
   const map = createMapEngine("map");
   const savedMapState = loadMapState();
