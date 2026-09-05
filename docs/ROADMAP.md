@@ -197,7 +197,7 @@ cd app && npm run deploy && npm run deploy:verify   # 預期:16 項全 PASS(原 
 13. **效能工作必須先量再改、改完再量,把數字貼進 commit**(計畫 10 Task 1 的兩支腳本)。「感覺變快」不算;第一輪 P3-1 就是憑推測寫進 ROADMAP、實測只有 10 ms 的例子。
 14. **10 / 11 / 12 / 14 都動 `app/src/main.ts`,只能依序做**。13 與 15 可插隊。
 15. **用 Bash heredoc 寫檔案時,成對的反斜線會被吃掉一層。** `\\s` 會變成 `\s`,JS 模板字串再把 `\s` 解讀成純字母 `s`,正規表示式就此永遠不匹配。危險的是它不會報錯:計畫 09 Task 3 的 `indexHead.test.ts` 因此讓「meta 文案不含寫死版次/日期/處數」那條斷言讀到 null、拿空字串去比對而**假性通過**——規則 3 的守門員在睡覺。`perl -0pi`、`sed`、Python 字面值三種寫法都中過。寫含正規表示式的檔案時,用 Python 以 `chr(92)` 組出反斜線,寫完一定要回頭數檔案裡的反斜線數量。
-16. **Lighthouse 不能直接跑。** `chrome-launcher` 在這台機器 spawn Playwright 的 chromium 會拿到 `spawn UNKNOWN`(正斜線與反斜線路徑都試過、檔案確認存在,設 `CHROME_PATH` 無效)。可行做法:先用 Playwright 開一個帶 `--remote-debugging-port=9222` 的 chromium(這條路徑實測可行,偵錯埠回應 HeadlessChrome/149),再用 `npx lighthouse --port=9222` 連上去。計畫 10 Task 1 要寫的 Lighthouse 腳本直接照這個形狀寫,不要走 `CHROME_PATH`。
+16. **Lighthouse:本機有 Chrome,直接跑就好。** 2026-09-05 實測這台機器裝有 Google Chrome 152(`C:\Program Files\Google\Chrome\Application\chrome.exe`),`npx lighthouse <url>` 會自己找到它,不需要 `CHROME_PATH`、不需要遠端偵錯埠。**注意**:若你是在受限的自動化環境(例如 agent 的沙箱 shell)裡跑,chrome-launcher 可能 spawn 失敗回 `spawn UNKNOWN`——那是沙箱不給起子行程,不是機器沒有 Chrome。該情況下的替代路徑:用 Playwright 開一個帶 `--remote-debugging-port=9222` 的 chromium(實測可行),再用 `npx lighthouse --port=9222` 連上去。
 
 ---
 
