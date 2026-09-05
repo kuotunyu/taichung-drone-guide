@@ -13,7 +13,7 @@
 - **網站已上線**:https://taichung-drone-guide.pages.dev(Cloudflare Pages,免費方案,純靜態零計費)。
 - 資料**四個來源都是最新的**(2026-09-05 逐一對官方端點實測),以後只要跑 `cd pipeline && python check_freshness.py --all`。
 - 關卡全綠:408 前端單元 / 82 pipeline pytest / 27 E2E / axe 零 critical/serious / `validate.py` / `crosscheck.py`;`npm run deploy` 會強制跑完整關卡才上傳。
-- **第二輪進度**:**計畫 09 已完成並上線**(2026-09-05)——軟 404 修掉(不存在的路徑現在回真正的 404)、Lighthouse accessibility 與 seo 皆 **100**。**還沒做的**(第 4 節有證據、第 5 節有計畫檔):效能(Lighthouse 行動版 **48 分**,首次繪製 2 秒)、CSS 仍有 24 個 selector 各有 ≥3 份規則、`initMap()` 又長回 271 行、覆蓋率實測 89.9% 但文件寫 95%、pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py` 的寫死欄對應。
+- **第二輪進度**:**計畫 09 已完成並上線**(2026-09-05)——軟 404 修掉(不存在的路徑現在回真正的 404)、Lighthouse accessibility 與 seo 皆 **100**。**還沒做的**(第 4 節有證據、第 5 節有計畫檔):效能(計畫 10 把線上行動版從 42 拉到 **56**、桌機 **85** 達標,但行動版離目標 70 還有 14 分,續由計畫 11 處理)、CSS 仍有 24 個 selector 各有 ≥3 份規則、`initMap()` 又長回 271 行、覆蓋率實測 89.9% 但文件寫 95%、pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py` 的寫死欄對應。
 - 有一件事**只有你能決定,計畫裡刻意不做**:42 筆 demo 場域與 20 個教學標記要不要保留(第 4 節末尾)。
 
 ---
@@ -106,9 +106,9 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 
 | # | 問題 | 證據 | 計畫 |
 |---|---|---|---|
-| R2-P1-1 | **效能**:Lighthouse 行動版 **48 分**——TBT 3,530 ms、TTI 7.0 s、主執行緒 6.9 s(Script Evaluation 4,636 ms、Style & Layout 1,837 ms);桌機 dev server 實測首次繪製 **2,008 ms**、單一 long task **1,317 ms**。主因是 `engine` chunk(MapLibre)腳本 3,663 ms + 12 個區塊同步渲染 + 2,539 個 DOM 節點。**不是**第一輪 P3-1 猜的 zod:實測 zod 驗 514 處只要 **9.9 ms**,那條已作廢 | `npx lighthouse https://taichung-drone-guide.pages.dev`;Playwright `PerformanceObserver('longtask')`;in-browser 計時 `officialZoneCollectionSchema.parse` | 10、11 |
+| R2-P1-1 | **效能**:Lighthouse 行動版 **48 分**——TBT 3,530 ms、TTI 7.0 s、主執行緒 6.9 s(Script Evaluation 4,636 ms、Style & Layout 1,837 ms);桌機 dev server 實測首次繪製 **2,008 ms**、單一 long task **1,317 ms**。主因是 `engine` chunk(MapLibre)腳本 3,663 ms + 12 個區塊同步渲染 + 2,539 個 DOM 節點。**不是**第一輪 P3-1 猜的 zod:實測 zod 驗 514 處只要 **9.9 ms**,那條已作廢 | `npx lighthouse https://taichung-drone-guide.pages.dev`;Playwright `PerformanceObserver('longtask')`;in-browser 計時 `officialZoneCollectionSchema.parse` | **10 已完成並上線(2026-09-06,線上實測 行動 42 → 56、桌機 85)**。桌機達標(≥ 85);**行動版 56 未達 70 → 交給 11**。LCP 6,978 → 4,026 ms、TTI 8,173 → 6,063 ms、TBT 2,927 → 2,513 ms。瓶頸仍是 MapLibre 掛載本身的 TBT,那是 11 的範圍。數字全文見 `docs/perf/2026-09-05-baseline.md` |
 | R2-P1-2 | CSS 整併第一輪只做了 3 組;仍有 **24 個 selector 在同一情境下有 ≥3 份規則**(`select` 5 份、`.tab`/`.card`/`h2`/`.notice` 各 4 份、`.map-detail-panel` 在 ≤1180 內 5 份…)、**52 個有 2 份**。快照工具已就位,剩下是體力活 | `base.css` 2,560 行;第二輪盤點腳本(計畫 13 Task 0 會把它放進 repo) | 13 |
-| R2-P1-3 | `initMap()` 又長回 **271 行**(計畫 03 拆完是 243,之後場域下拉與 GPS 接線都塞回去了);`main.ts` 775 行 | `app/src/main.ts:372-643` | 14 |
+| R2-P1-3 | ~~`initMap()` 又長回 **271 行**~~ **描述已過時**:計畫 10 Task 3 把 `initMap()` 拆成 `loadMapData()`(只做網路與驗證)與 `mountMap()`(掛 MapLibre、加圖層、接線),`initMap` 這個名字已不存在。`mountMap` 仍然很長、`main.ts` 仍在 800 行上下。**做計畫 14 之前要先重新盤點行數**,不要照抄這一列的數字 | `app/src/main.ts` 的 `mountMap` | 14 |
 | R2-P1-4 | 文件過度宣稱:`app/README.md` 寫覆蓋率「約 95%」,實測 **89.9%**(`palette.ts` 40%、`engine.ts` 52%、`sortHelpers.ts` 67%、`markers.ts` 71%);測試數寫 344/19,實際 408/27 | `npm run coverage`;`app/README.md:46,48,104,323` | 14 |
 | R2-P1-5 | pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py:55` 的 `COLUMN_SEQS = [[1],[2],[3],[4],[5],[6,7,8,9],[131],[267]]`——欄與項次的對應寫死,新公告只要項次重編就錯,而且錯了不一定會被抓到(`assemble.py:210-226` 直接信它) | `parse_overflow.py:44-55`;完整重新公告的路徑自 115-1 之後從未在「新快照名稱」下演練過 | 15 |
 | R2-P1-6 | **`e2e/a11y.spec.ts` 深色主題那條測試有競態:單獨跑會失敗、全套跑會過**。點 `#themeToggle` 之後沒等過場就掃 axe,而 `.map-filter-group button` 帶 `transition: ... color 0.16s ease`——機器夠快時 axe 量到的是過場中途的顏色,報 `button[data-map-level="all"]` 色彩對比 serious。後果:`npm run verify` 會隨機失敗,而它是 `npm run deploy` 的前置關卡,等於部署閘門本身不穩 | 2026-09-05 實測:單獨跑 `npx playwright test e2e/a11y.spec.ts` 連三次失敗(約 7 秒完成),全套 27 個跑則通過(該條耗時 46 秒);把當時的改動 `git stash` 掉、在乾淨樹上一樣失敗,確認與計畫 09 無關;在 click 之後加 400 ms 等待即穩定通過(實驗後已還原) | ✅ **已修**(2026-09-05)。`e2e/a11y.spec.ts` 加 `test.beforeEach` 呼叫 `page.emulateMedia({ reducedMotion: "reduce" })`——axe 量的是靜止狀態,不是動畫途中的每一格。**注意:必須用指令式的 `page.emulateMedia`**,在該檔用 `test.use({ reducedMotion: "reduce" })` 實測不生效(頁面內 `matchMedia` 仍回 false),原因未深究,別改回去。驗證:關掉動畫後實測 3ms 就已是最終色(未關時 84ms 還在中間色 rgb(141,149,147));單獨跑 `--repeat-each=5` 十次全過;另做變異測試——注入一條真的低對比規則,兩條測試都如預期失敗並報出 `color-contrast`,證明修正沒有讓測試失去偵測能力 |
@@ -162,7 +162,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | 順序 | 計畫檔 | 目標 | 估時 | 相依 |
 |---|---|---|---|---|
 | 09 ✅ | `2026-09-05-09-online-correctness.md` | 軟 404 修正(`404.html` / `robots.txt` / `sitemap.xml`)、loader 拒收 HTML、og/canonical meta、圖例標題層級 → a11y 100、部署驗證加 4 項 | 0.5 天 | 無 |
-| 10 | `2026-09-05-10-performance-first-paint.md` | **先儀表化再動手**:`performance.mark` + Playwright 追蹤腳本 + Lighthouse 腳本;然後 preconnect、首屏不等地圖、區塊分段渲染。驗收:行動 ≥ 70 / 桌機 ≥ 85(達不到就把實測數字記下來,進 11) | 1 天 | 09(部署驗證) |
+| 10 ◐ | `2026-09-05-10-performance-first-paint.md` | **先儀表化再動手**:`performance.mark` + Playwright 追蹤腳本 + Lighthouse 腳本;然後 preconnect、首屏不等地圖、區塊分段渲染。驗收:行動 ≥ 70 / 桌機 ≥ 85(達不到就把實測數字記下來,進 11) | 1 天 | 09(部署驗證) |
 | 11 | `2026-09-05-11-performance-map-init.md` | 依 10 的量測決定:GeoJSON source `maxzoom`/`tolerance`、圖層分幀加入、engine chunk 預載、terrain source 延後。每個 task 都有「量到沒改善就回退」條款 | 1 天 | 10 |
 | 12 | `2026-09-05-12-map-interaction-correctness.md` | 單一 click resolver(`queryRenderedFeatures`)列出全部命中;底圖失敗 GPS 與場域下拉照常可用(style.load 逾時) | 1 天 | 10(同動 `main.ts`,不可平行) |
 | 13 | `2026-09-05-13-css-round2-mobile-map.md` | 重複度盤點腳本進 repo;24 個 ≥3 份 + 52 個 2 份合併(快照零回歸);375px 地圖高度 | 1 天 | 無(只動 CSS) |
@@ -180,6 +180,12 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | 前端單元測試 | 399 | **408** |
 
 施工中撞到、另外記進第 4 節的兩件事:**R2-P1-6(a11y 測試競態)已於同日修掉**(部署閘門不再隨機失敗);**R2-P3-7(計畫 13 檔案裡的 NUL 位元組)仍開著**,開始做計畫 13 時順手處理。
+
+**10 已完成並上線(2026-09-06),但只達成一半目標。** Task 1 儀表化與基線(`06e58d1`)、Task 2 preconnect(`69bb81b`)、Task 3 地圖掛載推到第一幀之後(`adf5b94`);**Task 4(下折區塊 idle 分批渲染)實作完、量完、回退了**(`fb3b758`)——它自己的驗收條件是 TBT 下降,而 TBT 沒動,理由與完整 A/B 數字在 `docs/perf/2026-09-05-baseline.md`。Task 5 部署與線上量測完成,`deploy:verify` 16 項全 PASS。
+
+線上實測:**行動版 42 → 56(未達 70)、桌機 85(達標)**;LCP 少 2.95 秒、TTI 少 2.1 秒。
+
+做計畫 11 之前先讀 `docs/perf/2026-09-05-baseline.md`,那裡有三條會影響你怎麼量的結論:(a) 這個環境的 perf-trace **3 次中位數不足以判定 100 ms 等級的差異,要用 7 次以上**;(b) Lighthouse 在 localhost preview 上分辨不出這個等級的改動,桌機分數自身就在 76–87 間跳;(c) **preview 完全預測不到線上結果**——preview 上三個改動全都像沒效果,一上線就是 42 → 56。
 
 **建議執行順序**:09 → 10 → 11 → 12 → 13 → 14 → 15。09 先做是因為它是 P0 且最小;10/11/12/14 都動 `main.ts`,**必須依序、不可平行**;13 與 15 不碰 `main.ts`,可以插在任何空檔(例如 10 量測跑很久的時候)。
 
