@@ -1693,6 +1693,13 @@ html {
   scroll-margin-top: 88px;
 }
 
+/* 導覽的 #gps-check 指向這張卡片而非 section-shell,所以要自己補捲動偏移——
+   少了它,錨點會把卡片標題捲到 sticky header(109px)底下。與 .section-shell 同值,
+   加上 html 的 scroll-padding-top: 88px 後落點與其他六個連結一致。 */
+.gps-check-card {
+  scroll-margin-top: 88px;
+}
+
 h1 {
   max-width: 720px;
   margin-bottom: 12px;

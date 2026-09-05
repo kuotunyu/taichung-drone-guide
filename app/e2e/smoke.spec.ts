@@ -40,6 +40,10 @@ test("外部底圖全 mock 下,shell 完整渲染且零 console error", async ({
   // 圖層開關:四層都要有 checkbox
   await expect(page.locator("#mapLayerToggles input[data-map-layer]")).toHaveCount(4);
 
+  // 導覽涵蓋主要區塊(接手時 12 個區塊只連 4 個)
+  await expect(page.locator(".quick-nav a")).toHaveCount(7);
+  await expect(page.locator("#gps-check")).toHaveCount(1);
+
   // §charts 已移除(它是 §5/§6/§7 的重複渲染);重量級距圖搬進法規區
   await expect(page.locator("#charts")).toHaveCount(0);
   await expect(page.locator("#rule-brief #chartWeights svg, #rule-brief #chartWeights .weight-chart")).toHaveCount(1);
