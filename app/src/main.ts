@@ -147,6 +147,8 @@ let caaManifest: CaaManifest | null = null;
 let manifestError = false;
 /** 由 initMap 設定,讓主題切換時能重繪地圖圖層顏色(深色模式)。 */
 let repaintMapLayers: ((theme: MapTheme) => void) | null = null;
+/** 由 initMap 設定。manifest 可能晚於地圖到達,資料橫幅的鮮度提示必須能事後補繪。 */
+let refreshMapDataStatus: (() => void) | null = null;
 
 function officialZoneCountValue(): number {
   return zonesManifest ? zonesManifest.zoneCount : 0;
@@ -180,6 +182,7 @@ function init(): void {
       renderStaticContent();
       renderKpisSection();
       renderInsightsSection();
+      refreshMapDataStatus?.();
     })
     .catch((error: unknown) => {
       manifestError = true;
@@ -386,9 +389,12 @@ async function initMap(): Promise<void> {
     console.warn("民航局空域圖層載入失敗,本次僅比對市府公告範圍", error);
   }
 
-  const zoneCountPhrase = zonesManifest
-    ? officialZonePhrase(zonesManifest)
-    : `臺中市政府公告的 ${zoneCollection.metadata.zoneCount} 處禁限飛區`;
+  // 函式而非 const:manifest 可能在 initMap 之後才到,每次取用都要看當下的值
+  function zoneCountPhrase(): string {
+    return zonesManifest
+      ? officialZonePhrase(zonesManifest)
+      : `臺中市政府公告的 ${zoneCollection.metadata.zoneCount} 處禁限飛區`;
+  }
 
   function renderDataStatus(): void {
     const manifestForStaleness = zonesManifest;
@@ -410,6 +416,7 @@ async function initMap(): Promise<void> {
     );
   }
   renderDataStatus();
+  refreshMapDataStatus = renderDataStatus;
 
   const map = createMapEngine("map");
   const savedMapState = loadMapState();
@@ -511,7 +518,7 @@ async function initMap(): Promise<void> {
         zone,
         zoneCollection.metadata.sourceUrl,
         metadata.officialSnapshot.officialMapUrl,
-        zoneCountPhrase,
+        zoneCountPhrase(),
       ),
     );
     if (persist) {
@@ -836,7 +843,7 @@ async function initMap(): Promise<void> {
   });
 
   // ---- GPS「我能在這裡飛嗎」(A8)----
-  setHtml("gpsResult", buildGpsPromptHtml(zoneCountPhrase, caaCollection !== null));
+  setHtml("gpsResult", buildGpsPromptHtml(zoneCountPhrase(), caaCollection !== null));
 
   function runGpsCheck(point: [number, number]): void {
     setGpsMarkerPoint(map, point);
@@ -856,7 +863,7 @@ async function initMap(): Promise<void> {
         hasCaaLayer: caaCollection !== null,
         zoneSourceUrl: zoneCollection.metadata.sourceUrl,
         officialMapUrl: metadata.officialSnapshot.officialMapUrl,
-        zoneCountPhrase,
+        zoneCountPhrase: zoneCountPhrase(),
       }),
     );
   }
