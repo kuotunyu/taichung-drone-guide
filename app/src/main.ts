@@ -37,6 +37,7 @@ import { createGpsController } from "./map/controllers/gps.ts";
 import { createDataStatusController } from "./map/controllers/dataStatus.ts";
 import { loadValidatedGeoJson } from "./data/loader.ts";
 import { perfMark } from "./core/perf.ts";
+import { afterFirstPaint } from "./core/frame.ts";
 import {
   buildCaaSourceRef,
   buildOfficialSourceRef,
@@ -52,9 +53,12 @@ import {
   riskPointCollectionSchema,
   type CaaAirspaceCollection,
   type CaaManifest,
+  type DistrictCollection,
+  type OfficialZoneCollection,
+  type RiskPointCollection,
   type ZonesManifest,
 } from "./data/schema.ts";
-// createMapEngine 動態載入(見 initMap):它是唯一實際引入 maplibre-gl 執行期程式碼的模組
+// createMapEngine 動態載入(見 loadMapData):它是唯一實際引入 maplibre-gl 執行期程式碼的模組
 // (其餘 map/* 檔案只以 `import type` 引用 maplibregl 型別,建置時會被消除),
 // 動態載入讓 maplibre-gl(~1MB)獨立成一個 chunk,不拖慢首屏其餘 10 個 section 的載入。
 import { addDistrictsLayers } from "./map/layers/districts.ts";
@@ -145,9 +149,9 @@ const state: AppState = createInitialState();
 let zonesManifest: ZonesManifest | null = null;
 let caaManifest: CaaManifest | null = null;
 let manifestError = false;
-/** 由 initMap 設定,讓主題切換時能重繪地圖圖層顏色(深色模式)。 */
+/** 由 mountMap 設定,讓主題切換時能重繪地圖圖層顏色(深色模式)。 */
 let repaintMapLayers: ((theme: MapTheme) => void) | null = null;
-/** 由 initMap 設定。manifest 可能晚於地圖到達,資料橫幅的鮮度提示必須能事後補繪。 */
+/** 由 mountMap 設定。manifest 可能晚於地圖到達,資料橫幅的鮮度提示必須能事後補繪。 */
 let refreshMapDataStatus: (() => void) | null = null;
 
 function officialZoneCountValue(): number {
@@ -192,12 +196,20 @@ function init(): void {
       renderStaticContent();
       renderKpisSection();
     });
-  // 地圖需要非同步載入 districts.geojson + 等待 MapLibre 'load' 事件,
-  // 與其餘同步渲染的區塊分開,失敗也不應阻塞頁面其他部分。
-  initMap().catch((error: unknown) => {
-    console.error("地圖初始化失敗", error);
-    setHtml("mapDetailPanel", '<p class="notice">地圖載入失敗,請重新整理頁面。其他功能不受影響。</p>');
-  });
+  // 資料立刻開始下載(網路等待不佔主執行緒),但掛 MapLibre + 加圖層(啟動路徑最重的
+  // 一段主執行緒工作)要等瀏覽器先交出第一幀,否則使用者盯著白畫面等地圖。
+  // 失敗也不應阻塞頁面其他部分。
+  const mapData = loadMapData();
+  // 先掛一個空 catch:若下載在第一幀之前就失敗,rejection 會先被視為 unhandled,
+  // 觸發 console error(smoke E2E 斷言零 console error)。真正的錯誤處理在下面那條鏈。
+  mapData.catch(() => {});
+  afterFirstPaint()
+    .then(() => mapData)
+    .then((data) => mountMap(data))
+    .catch((error: unknown) => {
+      console.error("地圖初始化失敗", error);
+      setHtml("mapDetailPanel", '<p class="notice">地圖載入失敗,請重新整理頁面。其他功能不受影響。</p>');
+    });
 }
 
 function applyTheme(theme: "light" | "dark"): void {
@@ -372,7 +384,18 @@ function renderInsightsSection(): void {
 // ---- 地圖(A5:MapLibre 底圖 + 29 區界;A6:20 個風險標記 + 篩選 + 帶入檢查器;
 // A7:官方 515 處圖層;A8:GPS 即時判定)----
 
-async function initMap(): Promise<void> {
+type MapEngineModule = typeof import("./map/engine.ts");
+
+interface MapData {
+  createMapEngine: MapEngineModule["createMapEngine"];
+  districtCollection: DistrictCollection;
+  pointCollection: RiskPointCollection;
+  zoneCollection: OfficialZoneCollection;
+  caaCollection: CaaAirspaceCollection | null;
+}
+
+/** 只做網路與驗證,不碰 DOM、不碰 MapLibre。可以在首屏之前就開始。 */
+async function loadMapData(): Promise<MapData> {
   const [{ createMapEngine }, districtCollection, pointCollection, zoneCollection] = await Promise.all([
     import("./map/engine.ts"),
     loadValidatedGeoJson("./data/districts.geojson", districtCollectionSchema),
@@ -388,8 +411,14 @@ async function initMap(): Promise<void> {
     console.warn("民航局空域圖層載入失敗,本次僅比對市府公告範圍", error);
   }
   perfMark("map:data-loaded");
+  return { createMapEngine, districtCollection, pointCollection, zoneCollection, caaCollection };
+}
 
-  // 函式而非 const:manifest 可能在 initMap 之後才到,每次取用都要看當下的值
+/** 掛 MapLibre、加圖層、接線。這是啟動路徑最重的一段,呼叫端要把它排在第一幀之後。 */
+async function mountMap(data: MapData): Promise<void> {
+  const { createMapEngine, districtCollection, pointCollection, zoneCollection, caaCollection } = data;
+
+  // 函式而非 const:manifest 可能在 mountMap 之後才到,每次取用都要看當下的值
   function zoneCountPhrase(): string {
     return zonesManifest
       ? officialZonePhrase(zonesManifest)
