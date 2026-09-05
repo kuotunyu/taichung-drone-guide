@@ -26,6 +26,21 @@ const indexHead = await fetch(`${base}/`, { method: "HEAD" });
 check(/no-cache/.test(indexHead.headers.get("cache-control") ?? ""), "/ Cache-Control no-cache");
 check(indexHead.headers.get("x-content-type-options") === "nosniff", "X-Content-Type-Options nosniff");
 
+// (1b) 軟 404 已修:不存在的路徑必須回 404,爬蟲檔必須是對的型別。
+// 這四項是本地測不出來的——publicFiles.test.ts 只能證明檔案在 public/,
+// 「Pages 有沒有因此退出 SPA 模式」只有對線上端點打才知道。
+const robots = await fetch(`${base}/robots.txt`);
+check(
+  robots.ok && /text\/plain/.test(robots.headers.get("content-type") ?? "") && /User-agent/.test(await robots.text()),
+  "/robots.txt 是純文字且含 User-agent",
+);
+const sitemap = await fetch(`${base}/sitemap.xml`);
+check(sitemap.ok && /xml/.test(sitemap.headers.get("content-type") ?? ""), "/sitemap.xml 存在且為 XML");
+const missingPage = await fetch(`${base}/this-path-does-not-exist-9f3a`);
+check(missingPage.status === 404, `不存在的路徑回 404(實得 ${missingPage.status})`);
+const missingData = await fetch(`${base}/data/nope.json`);
+check(missingData.status === 404, `不存在的資料檔回 404(實得 ${missingData.status})`);
+
 // (2) 資料版次與本地 repo 一致
 const local = JSON.parse(readFileSync(new URL("../public/data/zones-manifest.json", import.meta.url), "utf8"));
 const remote = await (await fetch(`${base}/data/zones-manifest.json`)).json();
