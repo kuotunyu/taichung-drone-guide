@@ -106,7 +106,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 
 | # | 問題 | 證據 | 計畫 |
 |---|---|---|---|
-| R2-P1-1 | **效能**:Lighthouse 行動版 **48 分**——TBT 3,530 ms、TTI 7.0 s、主執行緒 6.9 s(Script Evaluation 4,636 ms、Style & Layout 1,837 ms);桌機 dev server 實測首次繪製 **2,008 ms**、單一 long task **1,317 ms**。主因是 `engine` chunk(MapLibre)腳本 3,663 ms + 12 個區塊同步渲染 + 2,539 個 DOM 節點。**不是**第一輪 P3-1 猜的 zod:實測 zod 驗 514 處只要 **9.9 ms**,那條已作廢 | `npx lighthouse https://taichung-drone-guide.pages.dev`;Playwright `PerformanceObserver('longtask')`;in-browser 計時 `officialZoneCollectionSchema.parse` | **10 已完成並上線(2026-09-06,線上實測 行動 42 → 56、桌機 85)**。桌機達標(≥ 85);**行動版 56 未達 70 → 交給 11**。LCP 6,978 → 4,026 ms、TTI 8,173 → 6,063 ms、TBT 2,927 → 2,513 ms。瓶頸仍是 MapLibre 掛載本身的 TBT,那是 11 的範圍。數字全文見 `docs/perf/2026-09-05-baseline.md` |
+| R2-P1-1 | **效能**:Lighthouse 行動版 **48 分**——TBT 3,530 ms、TTI 7.0 s、主執行緒 6.9 s(Script Evaluation 4,636 ms、Style & Layout 1,837 ms);桌機 dev server 實測首次繪製 **2,008 ms**、單一 long task **1,317 ms**。主因是 `engine` chunk(MapLibre)腳本 3,663 ms + 12 個區塊同步渲染 + 2,539 個 DOM 節點。**不是**第一輪 P3-1 猜的 zod:實測 zod 驗 514 處只要 **9.9 ms**,那條已作廢 | `npx lighthouse https://taichung-drone-guide.pages.dev`;Playwright `PerformanceObserver('longtask')`;in-browser 計時 `officialZoneCollectionSchema.parse` | **10 已完成並上線**(2026-09-06,行動 42 → 56、桌機 85 達標)。**11 也做完了,但四個 task 回退了三個,行動版沒有再進步**(仍 49–56,視機器狀態)。11 的前提「掛載是 1.3 秒的 long task」實測不成立——`map:style-loaded` 到 `map:layers-added` 只有 **7 ms**,四個手法都建立在錯誤前提上。**建議停在這裡**:瓶頸是 MapLibre 建立與 style 解析造成的 TBT 約 2,300–2,800 ms,剩下的手段(預切 PMTiles、換底圖樣式、不用 MapLibre)超出作品集 demo 的合理投入。逐項結果與量測環境的限制見 `docs/perf/2026-09-05-baseline.md` |
 | R2-P1-2 | CSS 整併第一輪只做了 3 組;仍有 **24 個 selector 在同一情境下有 ≥3 份規則**(`select` 5 份、`.tab`/`.card`/`h2`/`.notice` 各 4 份、`.map-detail-panel` 在 ≤1180 內 5 份…)、**52 個有 2 份**。快照工具已就位,剩下是體力活 | `base.css` 2,560 行;第二輪盤點腳本(計畫 13 Task 0 會把它放進 repo) | 13 |
 | R2-P1-3 | ~~`initMap()` 又長回 **271 行**~~ **描述已過時**:計畫 10 Task 3 把 `initMap()` 拆成 `loadMapData()`(只做網路與驗證)與 `mountMap()`(掛 MapLibre、加圖層、接線),`initMap` 這個名字已不存在。`mountMap` 仍然很長、`main.ts` 仍在 800 行上下。**做計畫 14 之前要先重新盤點行數**,不要照抄這一列的數字 | `app/src/main.ts` 的 `mountMap` | 14 |
 | R2-P1-4 | 文件過度宣稱:`app/README.md` 寫覆蓋率「約 95%」,實測 **89.9%**(`palette.ts` 40%、`engine.ts` 52%、`sortHelpers.ts` 67%、`markers.ts` 71%);測試數寫 344/19,實際 408/27 | `npm run coverage`;`app/README.md:46,48,104,323` | 14 |
@@ -133,7 +133,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P3-3 | CAA 原始快照每次 3 MB(gzip)進 repo,每月抓一次一年 36 MB(第一輪 P3-4) | `pipeline/data/raw/caa/` | 15:保留最近 3 份的清理腳本 |
 | R2-P3-4 | `wrangler` 是 `^4.129.0` 浮動版本;其餘 dev 依賴也是 caret。部署工具鏈飄移不會被任何測試抓到 | `app/package.json:35` | 14:wrangler 釘死;其餘維持(有 lockfile) |
 | R2-P3-5 | `mapEnlarge.spec.ts` 焦點循環測試曾在全套並行時失敗一次,未重現、產物已覆蓋,現以 `test.slow()` 處理。**若再發生一次就是真 bug** | `app/e2e/mapEnlarge.spec.ts:40` | 無計畫;記在這裡 |
-| R2-P3-6 | Lighthouse `unused-javascript` 148 KiB(MapLibre 內未用到的功能)、`valid-source-maps`(engine chunk 無 source map) | Lighthouse | 11 會評估;source map 對正式站不是必需 |
+| R2-P3-6 | Lighthouse `unused-javascript` 148 KiB(MapLibre 內未用到的功能)、`valid-source-maps`(engine chunk 無 source map) | Lighthouse | ✅ **已評估(2026-09-06,計畫 11)**:`unused-javascript` 是 MapLibre 內部未用到的功能,要處理只能換掉或自訂建置 MapLibre,不成比例;source map 對正式站非必需。**兩項都不處理** |
 | R2-P3-7 | 計畫 13 的檔案 `2026-09-05-13-css-round2-mobile-map.md` 內含 **3 個真正的 NUL 位元組**,git 因此把它判定為二進位檔(commit d0b58d9 顯示 `Bin 0 -> 15973 bytes`),diff 看不到內容,之後修訂這份計畫時無法審查改了什麼 | 第 46、66、76 行,都在內嵌的 JS 片段裡當 key 分隔字元用(原意應是跳脫序列,卻寫成了實際位元組) | 開始做計畫 13 時順手改成跳脫寫法(`\0` 或 `\u0000`),git 才看得到 diff |
 
 ### 已重新評估、關閉的舊項目
@@ -163,7 +163,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 |---|---|---|---|---|
 | 09 ✅ | `2026-09-05-09-online-correctness.md` | 軟 404 修正(`404.html` / `robots.txt` / `sitemap.xml`)、loader 拒收 HTML、og/canonical meta、圖例標題層級 → a11y 100、部署驗證加 4 項 | 0.5 天 | 無 |
 | 10 ◐ | `2026-09-05-10-performance-first-paint.md` | **先儀表化再動手**:`performance.mark` + Playwright 追蹤腳本 + Lighthouse 腳本;然後 preconnect、首屏不等地圖、區塊分段渲染。驗收:行動 ≥ 70 / 桌機 ≥ 85(達不到就把實測數字記下來,進 11) | 1 天 | 09(部署驗證) |
-| 11 | `2026-09-05-11-performance-map-init.md` | 依 10 的量測決定:GeoJSON source `maxzoom`/`tolerance`、圖層分幀加入、engine chunk 預載、terrain source 延後。每個 task 都有「量到沒改善就回退」條款 | 1 天 | 10 |
+| 11 ◐ | `2026-09-05-11-performance-map-init.md` | 依 10 的量測決定:GeoJSON source `maxzoom`/`tolerance`、圖層分幀加入、engine chunk 預載、terrain source 延後。每個 task 都有「量到沒改善就回退」條款 | 1 天 | 10 |
 | 12 | `2026-09-05-12-map-interaction-correctness.md` | 單一 click resolver(`queryRenderedFeatures`)列出全部命中;底圖失敗 GPS 與場域下拉照常可用(style.load 逾時) | 1 天 | 10(同動 `main.ts`,不可平行) |
 | 13 | `2026-09-05-13-css-round2-mobile-map.md` | 重複度盤點腳本進 repo;24 個 ≥3 份 + 52 個 2 份合併(快照零回歸);375px 地圖高度 | 1 天 | 無(只動 CSS) |
 | 14 | `2026-09-05-14-project-hygiene.md` | `initMap` 再抽成 wiring 模組(≤ 150 行)、覆蓋率補到 ≥ 93%、README 去寫死數字、歷史文件歸檔、`updatedAt` 刪除、wrangler 釘版、.bat 定位 | 1 天 | 12(同動 `main.ts`) |
@@ -186,6 +186,10 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 線上實測:**行動版 42 → 56(未達 70)、桌機 85(達標)**;LCP 少 2.95 秒、TTI 少 2.1 秒。
 
 做計畫 11 之前先讀 `docs/perf/2026-09-05-baseline.md`,那裡有三條會影響你怎麼量的結論:(a) 這個環境的 perf-trace **3 次中位數不足以判定 100 ms 等級的差異,要用 7 次以上**;(b) Lighthouse 在 localhost preview 上分辨不出這個等級的改動,桌機分數自身就在 76–87 間跳;(c) **preview 完全預測不到線上結果**——preview 上三個改動全都像沒效果,一上線就是 42 → 56。
+
+**11 已執行完畢(2026-09-06),但四個 task 回退了三個,效能沒有再進步。** Task 1(source 切圖磚選項)、Task 2(圖層分幀)、Task 3(engine chunk 預載)都實作、量測、回退了;只保留 Task 4(地形 source 按需註冊,語意修正)。真正的收穫是**發現並修掉一個計畫 10 部署上去的 bug**:隱藏分頁不觸發 rAF,導致「在新分頁開啟」的使用者地圖永遠不初始化(`8d584a0` 發現與初版修法、`cda9546` 修正初版造成的行動版回歸)。
+
+**做計畫 12 之前必讀 `docs/perf/2026-09-05-baseline.md` 的計畫 11 那一節**,特別是「量測環境已經不可信」:同一個對照網址在同一小時內量到 56 / 56 / 46,preview 上同一份程式碼的 `map:style-loaded` 從 730 漂到 879 ms。**這台機器上小於 10 分的 Lighthouse 差異、小於 100 ms 的 perf-trace 差異都無法判定。**要再做效能工作,先解決量測環境。
 
 **建議執行順序**:09 → 10 → 11 → 12 → 13 → 14 → 15。09 先做是因為它是 P0 且最小;10/11/12/14 都動 `main.ts`,**必須依序、不可平行**;13 與 15 不碰 `main.ts`,可以插在任何空檔(例如 10 量測跑很久的時候)。
 
