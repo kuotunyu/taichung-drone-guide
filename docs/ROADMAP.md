@@ -11,7 +11,7 @@
 - 這是一個**純靜態站**(Vite + TypeScript + MapLibre GL)+ 一條 **Python 資料 pipeline**,把臺中市政府公告的無人機禁限飛區 PDF 解析成 GeoJSON 上圖,並提供 GPS「我能在這裡飛嗎」查詢。定位是求職作品集 demo,所以「資料誠實 + 工程品質」和「效果」同等重要。
 - 資料**目前是最新的**(2026-09-05 實測:市府 115 年度第 2 次修正、517 處;民航局圖資 2026-09-04 快照)。以後問這個問題只要跑 `cd pipeline && python check_freshness.py`。
 - 所有品質關卡目前全綠:`tsc` / `eslint` / 389 前端單元測試 / 59 pipeline 測試 / 20 E2E / `validate.py` / `crosscheck.py`。
-- **八份計畫全部完成**(01 pipeline 測試 / 02 前端正確性 / 03 main.ts 拆解 / 04 無障礙 / 05 資訊架構 / 06 CSS 整併 / 07 部署 / 08 臨時管制區 spike:NO-GO)。網站已上線:**https://taichung-drone-guide.pages.dev**。下一個最值得做的是 CI(見 P1-4)。
+- **八份計畫全部完成**(01 pipeline 測試 / 02 前端正確性 / 03 main.ts 拆解 / 04 無障礙 / 05 資訊架構 / 06 CSS 整併 / 07 部署 / 08 臨時管制區 spike:NO-GO)。網站已上線:**https://taichung-drone-guide.pages.dev**。關卡已本機強制(`npm run verify` 三層 + pre-commit hook + deploy 前置),但**仍沒有 git remote 與雲端 CI**——想要的話見 P1-4。
 - 每件事都有一份可按圖施工的計畫檔在 `docs/superpowers/plans/`,見第 5 節。
 
 ---
@@ -99,7 +99,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 | P1-1 | ~~`main.ts` 1,037 行、`initMap()` 554 行~~ | 已拆為 `dataIndex` / `selectionCoordinator` / 10 個 `controllers/*`;main.ts 728 行、initMap 243 行且只剩接線,控制器單元覆蓋 83–100% | ✅ 03 已完成(2026-09-05) |
 | P1-2 | ~~主題重繪用字串字面值指層 id~~ | 抽成 `map/layers/repaint.ts`,層 id 全用匯出常數;`tests/repaint.test.ts` 驗證 | ✅ 02 已完成(2026-09-05) |
 | P1-3 | ~~`base.css` 2,717 行是 9 次設計 pass 的堆疊~~ | `html` 6 份 → 2、`h1` 9 份 → 2、`.kpi-card` 家族 20 個區塊 → 7(含 4 個純死碼),死選擇器已刪;**2,717 → 2,560 行**。零回歸由 `scripts/css-snapshot.mjs` 的 computed-style diff 證明 | ✅ 06 已完成(2026-09-05) |
-| P1-4 | 部分解決:已有部署管道與部署後自動驗證(`npm run deploy:verify`,12 項)。**但 CI 仍然沒有**——部署是手動 `npm run deploy`,關卡仍靠人記得跑;`git remote -v` 依然為空 | `app/scripts/verify-deploy.mjs` | ⚠️ 07 部分完成(2026-09-05);CI 待未來加 |
+| P1-4 | ~~沒有 CI、沒有 remote。所有關卡靠人記得跑~~ | 使用者決定暫不放 GitHub,故不做 GitHub Actions;改以本機強制:三層關卡(quick 20 秒 / fast 90 秒 / full 3.5 分),pre-commit hook 自動跑 quick 層、`npm run deploy` 強制跑 full 層——沒過就上不了線。**仍沒有** remote 與雲端 CI | `app/scripts/verify-all.mjs`、`scripts/git-hooks/pre-commit` | ✅ 已處理(2026-09-05,本機強制取代 CI) |
 | P1-5 | ~~`DEMO_ZONES_PROVENANCE` 死碼;免責聲明兩份~~ | 死碼已刪;footer 改由 `content.ts` 單一來源渲染(`#footerDisclaimer`) | ✅ 02 已完成(2026-09-05) |
 
 ### P2 — 產品與可用性

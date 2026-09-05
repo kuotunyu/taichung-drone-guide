@@ -1,0 +1,26 @@
+#!/bin/sh
+# 本專案沒有 remote,也就沒有 CI(docs/ROADMAP.md P1-4)。這個 hook 是最後一道
+# 「不靠人記得」的把關:每次 commit 前跑型別與 lint(約 20 秒)。
+#
+# 為什麼只跑這一層:單元測試 + pytest 要 90 秒、E2E 要 4 分鐘——慢到會被繞過的
+# 關卡等於沒有關卡。完整關卡由 npm run deploy 強制執行,那才是真正會影響使用者的時刻。
+#
+# 安裝:npm run hooks:install(於 app/ 目錄)
+# 緊急略過:SKIP_VERIFY=1 git commit …(會印出警告,請只在真的必要時用)
+set -e
+
+if [ -n "$SKIP_VERIFY" ]; then
+  echo "[pre-commit] SKIP_VERIFY 已設,略過型別與 lint 檢查。" >&2
+  exit 0
+fi
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root/app" || exit 0
+
+if [ ! -d node_modules ]; then
+  echo "[pre-commit] app/node_modules 不存在,略過(請先 npm install)。" >&2
+  exit 0
+fi
+
+echo "[pre-commit] 跑型別與 lint(約 20 秒);要略過用 SKIP_VERIFY=1"
+node scripts/verify-all.mjs --level=quick

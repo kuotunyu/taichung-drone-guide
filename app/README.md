@@ -260,15 +260,41 @@ python crosscheck.py        # 以民航局圖資對帳市府解析結果,產出 
 換期會讓官方圖層在瀏覽器裡靜默消失。)`no-fly-zones.geojson` 的 schema 契約(`app/src/data/schema.ts`)
 從一開始就是為了讓 pipeline 產出直接替換而設計的。
 
+## 關卡(取代 CI 的角色)
+
+這個專案沒有 git remote,也就沒有 CI。關卡改由 `scripts/verify-all.mjs` 收成一個指令,
+分三層——慢到會被繞過的關卡等於沒有關卡:
+
+| 指令 | 內容 | 耗時 | 什麼時候跑 |
+|---|---|---|---|
+| `npm run verify:quick` | 型別 ×2 + ESLint | ~20 秒 | **pre-commit hook 自動跑** |
+| `npm run verify:fast` | 再加 399 單元 + 73 pytest | ~90 秒 | 一批工作做完 |
+| `npm run verify` | 再加 build + 27 E2E | ~3.5 分鐘 | **`npm run deploy` 自動跑** |
+
+一關失敗就停,印出實際錯誤與「單獨重跑」的指令,並回非零 exit code。
+
+pre-commit hook 在 `scripts/git-hooks/pre-commit`,以 `core.hooksPath` 掛上——
+**那是本機 git 設定,不隨 clone 帶走**,新機器要跑一次:
+
+```bash
+cd app && npm run hooks:install
+```
+
+真的必要時可以 `SKIP_VERIFY=1 git commit …` 略過(會印警告)。
+
 ## 部署
 
 正式網址:**https://taichung-drone-guide.pages.dev**(Cloudflare Pages Direct Upload,
 不依賴 git remote 或 CI)。
 
+`npm run deploy` **會先跑完整關卡**(`npm run verify`),沒過就不會上傳——
+這是「關卡靠人記得跑」這件事唯一有強制力的地方。
+真的要跳過(例如只是重新上傳同一份 dist)用 `npm run deploy:only`。
+
 ```bash
 cd app
-npm run test:e2e:pwa     # 部署前跑一次離線驗證(需連網)
-npm run deploy           # build + wrangler pages deploy
+npm run test:e2e:pwa     # 部署前跑一次離線驗證(需連網;不在 verify 內,它要真網路)
+npm run deploy           # verify(7 道關卡)+ wrangler pages deploy
 npm run deploy:verify    # 標頭 / 資料版次 / 真瀏覽器三段驗證
 ```
 
