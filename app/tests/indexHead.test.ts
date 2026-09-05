@@ -31,6 +31,11 @@ describe("index.html <head>", () => {
     expect(meta("name", "twitter:card")).toBe("summary");
   });
 
+  it("preconnect 底圖主機(MapLibre 要等 JS 執行才會開始連線,先握手省一段)", () => {
+    expect(head).toContain('<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />');
+    expect(head).toContain('<link rel="dns-prefetch" href="https://tiles.openfreemap.org" />');
+  });
+
   it("meta 文案不含寫死的版次、日期、處數", () => {
     for (const key of ["description", "og:title", "og:description"]) {
       const value = meta(key === "description" ? "name" : "property", key) ?? "";
