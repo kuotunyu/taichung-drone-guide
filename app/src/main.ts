@@ -8,7 +8,6 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 
 import { byId, downloadCsv, fillSelect, setHtml, setText } from "./core/dom.ts";
-import { findMatchingAirspace, findMatchingZones } from "./core/geo.ts";
 import { calculateRisk } from "./core/rules.ts";
 import { unique } from "./core/utils.ts";
 import { createInitialState, saveChecklist, saveTheme, loadTheme, type AppState } from "./core/store.ts";
@@ -31,6 +30,9 @@ import { createViewControls } from "./map/controllers/viewControls.ts";
 import { createTerrainController } from "./map/controllers/terrain.ts";
 import { populateLandmarkSelect } from "./map/controllers/landmarkSelect.ts";
 import { createViewportPersistence, restoreCamera } from "./map/controllers/viewport.ts";
+import { createSearchController } from "./map/controllers/search.ts";
+import { bindApplyToChecker } from "./map/controllers/applyToChecker.ts";
+import { createGpsController } from "./map/controllers/gps.ts";
 import { loadValidatedGeoJson } from "./data/loader.ts";
 import {
   assessStaleness,
@@ -75,21 +77,14 @@ import {
   createOfficialZoneSelection,
 } from "./map/interactions.ts";
 import { computeViewBounds } from "./map/views.ts";
-import { geolocationErrorMessage, getCurrentPosition } from "./map/geolocate.ts";
-import { searchPlace, type SearchResult } from "./map/search.ts";
 import {
   buildDataStatusHtml,
   buildDistrictPanel,
-  buildGpsErrorHtml,
-  buildGpsPromptHtml,
-  buildGpsResultHtml,
   buildCaaAirspacePanel,
   buildLegendHtml,
   buildNoSelectionPanel,
   buildOfficialZonePanel,
   buildRiskPointPanel,
-  buildSearchConfirmationHtml,
-  buildSearchResultsHtml,
 } from "./map/panel.ts";
 import { loadMapState, saveMapState } from "./map/mapState.ts";
 
@@ -551,50 +546,29 @@ async function initMap(): Promise<void> {
   });
 
   // ---- 地點搜尋(A10:本地 29 區+10 地標優先,找不到才 fallback Nominatim)----
-  let lastSearchResults: SearchResult[] = [];
-
-  function flyToSearchResult(result: SearchResult): void {
-    coordinator.clearAll();
-    if (result.bounds) {
-      map.fitBounds(result.bounds, { padding: 32, duration: 600 });
-    } else {
-      map.flyTo({ center: [result.lon, result.lat], zoom: Math.max(map.getZoom(), 13), duration: 600 });
-    }
-    setHtml("mapSearchResults", buildSearchConfirmationHtml(result));
-    viewControls.markCustom();
-    // 搜尋不算選取行政區/場域/標記三者之一,必須明確清掉舊的 selected*Id,
-    // 否則會殘留上一次選取的紀錄,重新整理後跑出跟搜尋結果無關的舊面板。
-    saveMapState({
-      ...loadMapState(),
-      view: "custom",
-      selectedDistrict: "",
-      selectedPointId: null,
-      selectedZoneId: null,
-    });
-  }
-
-  byId<HTMLFormElement>("mapSearchForm").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const query = byId<HTMLInputElement>("mapSearchInput").value;
-    setHtml("mapSearchResults", '<p class="muted">搜尋中…</p>');
-    void searchPlace(query, districtCollection.features).then((results) => {
-      lastSearchResults = results;
-      // 唯一結果時直接飛過去(常見搜尋框行為);多筆結果時列出讓使用者自己選,
-      // 不擅自猜哪一筆才是使用者要的(如搜「大」會同時命中大甲鎮瀾宮與多個「大OO區」)。
-      if (results.length === 1) {
-        flyToSearchResult(results[0]!);
+  createSearchController({
+    form: byId<HTMLFormElement>("mapSearchForm"),
+    input: byId<HTMLInputElement>("mapSearchInput"),
+    results: byId("mapSearchResults"),
+    districtFeatures: districtCollection.features,
+    onResult: (result) => {
+      coordinator.clearAll();
+      if (result.bounds) {
+        map.fitBounds(result.bounds, { padding: 32, duration: 600 });
       } else {
-        setHtml("mapSearchResults", buildSearchResultsHtml(query, results));
+        map.flyTo({ center: [result.lon, result.lat], zoom: Math.max(map.getZoom(), 13), duration: 600 });
       }
-    });
-  });
-
-  byId("mapSearchResults").addEventListener("click", (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLElement>("[data-search-result-index]");
-    if (!button) return;
-    const index = Number(button.getAttribute("data-search-result-index"));
-    const result = lastSearchResults[index];
-    if (result) flyToSearchResult(result);
+      viewControls.markCustom();
+      // 搜尋不算選取行政區/場域/標記三者之一,必須明確清掉舊的 selected*Id,
+      // 否則會殘留上一次選取的紀錄,重新整理後跑出跟搜尋結果無關的舊面板。
+      saveMapState({
+        ...loadMapState(),
+        view: "custom",
+        selectedDistrict: "",
+        selectedPointId: null,
+        selectedZoneId: null,
+      });
+    },
   });
 
   // ---- 帶入風險檢查器(行政區 + 風險標記 + 官方場域共用面板,依 data-attribute 分流)----
@@ -612,93 +586,38 @@ async function initMap(): Promise<void> {
     renderInsightsSection();
   }
 
-  byId("mapDetailPanel").addEventListener("click", (event) => {
-    const target = event.target as HTMLElement;
-    const districtButton = target.closest<HTMLElement>("[data-apply-map-district]");
-    const pointButton = target.closest<HTMLElement>("[data-apply-map-point]");
-    const zoneButton = target.closest<HTMLElement>("[data-apply-map-zone]");
-
-    if (districtButton) {
-      const name = districtButton.getAttribute("data-apply-map-district");
-      if (!name) return;
+  bindApplyToChecker({
+    panel: byId("mapDetailPanel"),
+    index,
+    onDistrict: (name) => {
       setDistrictSelectValue(name);
       state.lastRisk = calculateRisk(readRiskInput(), demoZones);
       renderRiskResultSection();
       renderKpisSection();
       renderInsightsSection();
-      districtButton.textContent = "已帶入檢查器";
-      return;
-    }
-
-    if (pointButton) {
-      const id = pointButton.getAttribute("data-apply-map-point");
-      const point = id ? index.point(id) : undefined;
-      if (!point) return;
+    },
+    onPoint: (point) => {
       const primaryDistrict = getPrimaryDistrict(point.district);
       if (primaryDistrict) setDistrictSelectValue(primaryDistrict);
       applyInferredFlags([point.title, point.district, point.category, point.reason].join(" "));
-      pointButton.textContent = "已帶入檢查器";
-      return;
-    }
-
-    if (zoneButton) {
-      const id = zoneButton.getAttribute("data-apply-map-zone");
-      const zone = id ? index.zone(id) : undefined;
-      if (!zone) return;
+    },
+    onZone: (zone) => {
       if (zone.district) setDistrictSelectValue(zone.district);
       applyInferredFlags([zone.name, zone.district, zone.restrictionText].join(" "));
-      zoneButton.textContent = "已帶入檢查器";
-    }
+    },
   });
 
   // ---- GPS「我能在這裡飛嗎」(A8)----
-  setHtml("gpsResult", buildGpsPromptHtml(zoneCountPhrase(), caaCollection !== null));
-
-  function runGpsCheck(point: [number, number]): void {
-    setGpsMarkerPoint(map, point);
-    map.flyTo({ center: point, zoom: Math.max(map.getZoom(), 13), duration: 600 });
-    // 兩份資料分開比對、分開呈現:市府範圍罰則 3 萬–15 萬,民航局範圍 30 萬–150 萬,
-    // 混在一起講會讓使用者低估機場周邊的風險。
-    const zoneMatches = findMatchingZones(point, zoneCollection.features).map((zone) => zone.properties);
-    const caaMatches = caaCollection
-      ? findMatchingAirspace(point, caaCollection.features).map((zone) => zone.properties)
-      : [];
-    setHtml(
-      "gpsResult",
-      buildGpsResultHtml({
-        point,
-        zoneMatches,
-        caaMatches,
-        hasCaaLayer: caaCollection !== null,
-        zoneSourceUrl: zoneCollection.metadata.sourceUrl,
-        officialMapUrl: metadata.officialSnapshot.officialMapUrl,
-        zoneCountPhrase: zoneCountPhrase(),
-      }),
-    );
-  }
-
-  byId<HTMLButtonElement>("gpsLocateButton").addEventListener("click", () => {
-    getCurrentPosition()
-      .then((position) => runGpsCheck([position.lon, position.lat]))
-      .catch((error: unknown) => {
-        // 拒絕定位權限/逾時/不支援皆在此收斂,絕不讓 geolocation 的錯誤變成未處理的 rejection。
-        setHtml("gpsResult", buildGpsErrorHtml(geolocationErrorMessage(error)));
-      });
-  });
-
-  let gpsClickArmed = false;
-  const gpsClickModeButton = byId<HTMLButtonElement>("gpsClickModeButton");
-  gpsClickModeButton.addEventListener("click", () => {
-    if (gpsClickArmed) return;
-    gpsClickArmed = true;
-    gpsClickModeButton.textContent = "請點擊地圖任一位置…";
-    map.getCanvas().style.cursor = "crosshair";
-    map.once("click", (event) => {
-      gpsClickArmed = false;
-      gpsClickModeButton.textContent = "改用點擊地圖查詢";
-      map.getCanvas().style.cursor = "";
-      runGpsCheck([event.lngLat.lng, event.lngLat.lat]);
-    });
+  createGpsController(map, {
+    locateButton: byId<HTMLButtonElement>("gpsLocateButton"),
+    clickModeButton: byId<HTMLButtonElement>("gpsClickModeButton"),
+    resultElement: byId("gpsResult"),
+    zoneFeatures: zoneCollection.features,
+    caaFeatures: caaCollection?.features ?? null,
+    zoneSourceUrl: zoneCollection.metadata.sourceUrl,
+    officialMapUrl: metadata.officialSnapshot.officialMapUrl,
+    zoneCountPhrase,
+    setMarker: (point) => setGpsMarkerPoint(map, point),
   });
 
   createViewportPersistence(map, {
