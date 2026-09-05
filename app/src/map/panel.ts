@@ -228,6 +228,55 @@ export function buildDataStatusHtml(inputs: DataStatusInputs): string {
   );
 }
 
+// ---- 官方場域下拉(鍵盤可及的 514 處入口)----
+// 接手時 514 處官方場域只能用滑鼠點 canvas,鍵盤使用者一處都選不到(WCAG 2.1.1),
+// 而這正是本站主打功能。用原生 <select> + <optgroup>:鍵盤與螢幕報讀行為最可靠,
+// 不自製 combobox。分組鍵用 district(單一代表區),不用 districts[]——同一處場域
+// 若跨區出現在多個 optgroup 裡,選單長度會膨脹且同一 id 有多個 option。
+
+export const CAA_OPTION_PREFIX = "caa:";
+
+/** 「中249-1」→ 249。排序用:字典序會把 中10 排在 中2 前面。非 中N 開頭的 9 筆
+ * (公路局臺61、高鐵、高速公路兩側範圍…)沒有數字序,一律沉到該區最後再以字典序穩定排列。 */
+function zoneIdNumber(id: string): number {
+  const match = /^中(\d+)/.exec(id);
+  return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
+}
+
+export function buildZoneSelectOptionsHtml(
+  zones: OfficialZoneFeature[],
+  airspace: CaaAirspaceFeature[],
+): string {
+  const byDistrict = new Map<string, OfficialZoneFeature["properties"][]>();
+  for (const feature of zones) {
+    const list = byDistrict.get(feature.properties.district) ?? [];
+    list.push(feature.properties);
+    byDistrict.set(feature.properties.district, list);
+  }
+  const districtGroups = Array.from(byDistrict.entries())
+    .sort(([a], [b]) => a.localeCompare(b, "zh-Hant"))
+    .map(([district, items]) => {
+      const options = items
+        .sort((a, b) => zoneIdNumber(a.id) - zoneIdNumber(b.id) || a.id.localeCompare(b.id, "zh-Hant"))
+        .map((zone) => `<option value="${escapeHtml(zone.id)}">${escapeHtml(`${zone.id} ${zone.name}`)}</option>`)
+        .join("");
+      return `<optgroup label="${escapeHtml(district)}">${options}</optgroup>`;
+    })
+    .join("");
+  const airspaceGroup = airspace.length
+    ? '<optgroup label="交通部民航局空域">' +
+      airspace
+        .map(
+          (feature) =>
+            `<option value="${escapeHtml(CAA_OPTION_PREFIX + feature.properties.name)}">` +
+            `${escapeHtml(`${feature.properties.color} ${feature.properties.name}`)}</option>`,
+        )
+        .join("") +
+      "</optgroup>"
+    : "";
+  return districtGroups + airspaceGroup;
+}
+
 // ---- 圖例與圖層開關 ----
 // 接手前完全沒有圖例:官方層 506/512 是同一個紅色,而「限高」與「有條件」用的是
 // 同一個 hex,使用者無從判讀。現在有市府與民航局兩套分類體系,圖例是必要的。

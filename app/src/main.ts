@@ -29,6 +29,7 @@ import { createLayerToggleController } from "./map/controllers/layerToggles.ts";
 import { createViewControls } from "./map/controllers/viewControls.ts";
 import { createTerrainController } from "./map/controllers/terrain.ts";
 import { populateLandmarkSelect } from "./map/controllers/landmarkSelect.ts";
+import { bindZoneSelect } from "./map/controllers/zoneSelect.ts";
 import { createViewportPersistence, restoreCamera } from "./map/controllers/viewport.ts";
 import { createSearchController } from "./map/controllers/search.ts";
 import { bindApplyToChecker } from "./map/controllers/applyToChecker.ts";
@@ -77,6 +78,7 @@ import {
   createOfficialZoneSelection,
 } from "./map/interactions.ts";
 import { computeViewBounds } from "./map/views.ts";
+import { featureBbox } from "./core/geo.ts";
 import {
   buildDistrictPanel,
   buildCaaAirspacePanel,
@@ -84,6 +86,7 @@ import {
   buildNoSelectionPanel,
   buildOfficialZonePanel,
   buildRiskPointPanel,
+  buildZoneSelectOptionsHtml,
 } from "./map/panel.ts";
 import { loadMapState, saveMapState } from "./map/mapState.ts";
 
@@ -528,6 +531,34 @@ async function initMap(): Promise<void> {
   populateLandmarkSelect(byId<HTMLSelectElement>("mapPointSelect"), pointCollection.features, (id) => {
     pointSelection.select(id);
     coordinator.selectPoint(id);
+  });
+
+  // ---- 官方場域下拉(514 處 + 民航局 4 處)----
+  // 鍵盤使用者選取官方場域的唯一路徑:接手時只有 canvas 點擊,沒有任何鍵盤入口。
+  const zoneSelect = byId<HTMLSelectElement>("mapZoneSelect");
+  zoneSelect.insertAdjacentHTML(
+    "beforeend",
+    buildZoneSelectOptionsHtml(zoneCollection.features, caaCollection?.features ?? []),
+  );
+  bindZoneSelect(zoneSelect, {
+    onZone: (id) => {
+      zoneSelection.select(id, { fly: true });
+      coordinator.selectZone(id);
+    },
+    onAirspace: (name) => {
+      // 民航局只有 4 筆,線性 find 可接受(市府 514 處走 dataIndex 的 Map)。
+      const feature = caaCollection?.features.find((f) => f.properties.name === name);
+      if (!feature) return;
+      const [minLon, minLat, maxLon, maxLat] = featureBbox(feature);
+      map.fitBounds(
+        [
+          [minLon, minLat],
+          [maxLon, maxLat],
+        ],
+        { padding: 48, duration: 600 },
+      );
+      coordinator.selectAirspace(name);
+    },
   });
 
   // ---- 地點搜尋(A10:本地 29 區+10 地標優先,找不到才 fallback Nominatim)----

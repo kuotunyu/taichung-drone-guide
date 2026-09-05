@@ -1,0 +1,20 @@
+// 鍵盤使用者選取官方場域的唯一路徑。原生 <select> 的 selectOption 等同鍵盤操作的語意結果
+// (方向鍵/輸入首字都是改變 value + 觸發 change),所以不必模擬按鍵也能鎖住這條路徑。
+import { expect, test } from "@playwright/test";
+import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
+
+test("官方場域下拉:選中1 → 面板顯示歌劇院;選民航局 → 面板顯示罰則", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  const select = page.locator("#mapZoneSelect");
+  expect(await select.locator("optgroup").count()).toBeGreaterThanOrEqual(29);
+  await select.selectOption("中1");
+  await expect(page.locator("#mapDetailPanel")).toContainText("臺中國家歌劇院");
+  await expect(page.locator("#mapDetailPanel")).toContainText("帶入風險檢查器");
+
+  await select.selectOption("caa:臺中清泉崗機場禁止施放範圍");
+  await expect(page.locator("#mapDetailPanel")).toContainText("罰款30萬-150萬");
+  await expect(page.locator("#mapDetailPanel")).toContainText("紅區");
+});

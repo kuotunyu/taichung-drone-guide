@@ -15,6 +15,7 @@ import {
   buildSearchConfirmationHtml,
   buildSearchResultsHtml,
   buildViewButtonsHtml,
+  buildZoneSelectOptionsHtml,
 } from "../src/map/panel.ts";
 import type { DemoZone } from "../src/types.ts";
 import type { CaaAirspaceFeature, OfficialZoneCollection, RiskPointFeature } from "../src/data/schema.ts";
@@ -537,5 +538,36 @@ describe("buildSearchConfirmationHtml", () => {
   it("HTML escape 防 XSS", () => {
     const html = buildSearchConfirmationHtml({ name: "<script>x</script>", source: "district", lon: 0, lat: 0 });
     expect(html).not.toContain("<script>x</script>");
+  });
+});
+
+describe("buildZoneSelectOptionsHtml", () => {
+  const zones = [
+    { properties: { id: "中2", name: "乙場域", district: "北屯區" } },
+    { properties: { id: "中1", name: "甲場域", district: "西屯區" } },
+    { properties: { id: "中3", name: "丙場域", district: "北屯區" } },
+  ] as never;
+  const airspace = [{ properties: { name: "臺中清泉崗機場禁止施放範圍", color: "紅區" } }] as never;
+
+  it("依行政區分組(optgroup),組內依 id 數字排序,民航局另成一組並加前綴", () => {
+    const html = buildZoneSelectOptionsHtml(zones, airspace);
+    expect((html.match(/<optgroup/g) ?? []).length).toBe(3);
+    expect(html.indexOf('label="北屯區"')).toBeLessThan(html.indexOf('label="西屯區"'));
+    expect(html).toContain('<option value="中2">中2 乙場域</option><option value="中3">中3 丙場域</option>');
+    expect(html).toContain('<optgroup label="交通部民航局空域">');
+    expect(html).toContain('<option value="caa:臺中清泉崗機場禁止施放範圍">紅區 臺中清泉崗機場禁止施放範圍</option>');
+  });
+
+  it("民航局圖層缺席時沒有那一組", () => {
+    const html = buildZoneSelectOptionsHtml(zones, []);
+    expect(html).not.toContain("交通部民航局空域");
+  });
+
+  it("HTML escape", () => {
+    const html = buildZoneSelectOptionsHtml(
+      [{ properties: { id: "中9", name: "<b>x</b>", district: "西屯區" } }] as never,
+      [],
+    );
+    expect(html).not.toContain("<b>x</b>");
   });
 });
