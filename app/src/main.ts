@@ -28,6 +28,9 @@ import { createSelectionCoordinator } from "./map/selectionCoordinator.ts";
 import { buildMapLegendGroups } from "./map/controllers/legend.ts";
 import { createLayerToggleController } from "./map/controllers/layerToggles.ts";
 import { createViewControls } from "./map/controllers/viewControls.ts";
+import { createTerrainController } from "./map/controllers/terrain.ts";
+import { populateLandmarkSelect } from "./map/controllers/landmarkSelect.ts";
+import { createViewportPersistence, restoreCamera } from "./map/controllers/viewport.ts";
 import { loadValidatedGeoJson } from "./data/loader.ts";
 import {
   assessStaleness,
@@ -60,7 +63,7 @@ import {
 } from "./map/layers/caaAirspace.ts";
 import { repaintAllLayers } from "./map/layers/repaint.ts";
 import { currentMapTheme, paletteFor, type MapTheme } from "./map/palette.ts";
-import { addTerrainSource, disableTerrain, enableTerrain, TERRAIN_SOURCE_ID } from "./map/layers/terrain.ts";
+import { addTerrainSource } from "./map/layers/terrain.ts";
 import { createMapEnlargeController } from "./map/enlarge.ts";
 import {
   bindCaaAirspaceClick,
@@ -531,31 +534,7 @@ async function initMap(): Promise<void> {
   });
 
   // ---- 3D 地形(A11)----
-  let terrainEnabled = false;
-  const terrainToggle = byId<HTMLButtonElement>("mapTerrainToggle");
-  function updateTerrainButtonState(): void {
-    terrainToggle.classList.toggle("active", terrainEnabled);
-    terrainToggle.setAttribute("aria-pressed", terrainEnabled ? "true" : "false");
-  }
-  terrainToggle.addEventListener("click", () => {
-    terrainEnabled = !terrainEnabled;
-    if (terrainEnabled) enableTerrain(map);
-    else disableTerrain(map);
-    updateTerrainButtonState();
-  });
-  updateTerrainButtonState();
-  // 地形圖磚(AWS Terrarium)載入失敗時優雅退化回 2D,不讓使用者卡在一片空白或錯誤畫面——
-  // sourceId 是 MapLibre Style 內部在事件冒泡時附加的執行期欄位,型別定義本身沒有聲明,
-  // 故用型別斷言讀取(見 node_modules/maplibre-gl/src/style/style.ts setEventedParent)。
-  map.on("error", (event) => {
-    const sourceId = (event as unknown as { sourceId?: string }).sourceId;
-    if (sourceId === TERRAIN_SOURCE_ID && terrainEnabled) {
-      console.warn("地形圖磚載入失敗,已自動退回 2D 視角。", event.error);
-      terrainEnabled = false;
-      disableTerrain(map);
-      updateTerrainButtonState();
-    }
-  });
+  createTerrainController(map, byId<HTMLButtonElement>("mapTerrainToggle"));
 
   // ---- 放大檢視(燈箱式)----
   // 狀態機/aria 對話框語意/Escape/Tab 焦點循環全在 map/enlarge.ts(可於 jsdom 單元
@@ -566,17 +545,9 @@ async function initMap(): Promise<void> {
   );
 
   // ---- 地標下拉選單 ----
-  const pointSelect = byId<HTMLSelectElement>("mapPointSelect");
-  pointCollection.features.forEach((feature) => {
-    const option = document.createElement("option");
-    option.value = feature.properties.id;
-    option.textContent = feature.properties.title;
-    pointSelect.appendChild(option);
-  });
-  pointSelect.addEventListener("change", () => {
-    if (!pointSelect.value) return;
-    pointSelection.select(pointSelect.value);
-    coordinator.selectPoint(pointSelect.value);
+  populateLandmarkSelect(byId<HTMLSelectElement>("mapPointSelect"), pointCollection.features, (id) => {
+    pointSelection.select(id);
+    coordinator.selectPoint(id);
   });
 
   // ---- 地點搜尋(A10:本地 29 區+10 地標優先,找不到才 fallback Nominatim)----
@@ -730,22 +701,12 @@ async function initMap(): Promise<void> {
     });
   });
 
-  let moveEndTimer: ReturnType<typeof setTimeout> | null = null;
-  map.on("moveend", () => {
-    if (moveEndTimer) clearTimeout(moveEndTimer);
-    moveEndTimer = setTimeout(() => {
-      const center = map.getCenter();
-      saveMapState({
-        ...loadMapState(),
-        center: [center.lng, center.lat],
-        zoom: map.getZoom(),
-      });
-    }, 200);
+  createViewportPersistence(map, {
+    persist: (patch) => saveMapState({ ...loadMapState(), ...patch }),
   });
 
   // ---- 還原上次狀態 ----
-  const hasSavedCamera = savedMapState.center !== null && savedMapState.zoom != null;
-  if (hasSavedCamera) map.jumpTo({ center: savedMapState.center!, zoom: savedMapState.zoom! });
+  const hasSavedCamera = restoreCamera(map, savedMapState);
   viewControls.restore(savedMapState, { fitDefault: !hasSavedCamera });
   coordinator.restore(savedMapState);
 }
