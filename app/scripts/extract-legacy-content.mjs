@@ -1,6 +1,6 @@
 // A3 內容資料抽取產生器:執行 legacy js/data.js,把「內容類」資料機械寫成
 // src/data/content.ts 與 src/data/demoZones.ts(避免人工轉寫誤差)。
-// 重跑方式:node scripts/extract-legacy-content.mjs(於 app/ 目錄)
+// 重跑方式:見下方 ACK_FLAG 護欄——2026-09-05 起不可直接重跑。
 //
 // 抽取範圍(依 PROJECT_RECOVERY_PLAN §4):
 //   內容類(保留):metadata / districts / officialTimeline / mapRiskLegend / purposes /
@@ -15,6 +15,20 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+// 2026-09-05 護欄:content.ts 的版次欄位已改由 public/data/zones-manifest.json 於執行期
+// 提供(見 src/data/manifest.ts),legacy 抽取會把寫死的 515 / 2026-06 倒灌回來。
+// 本腳本的抽取範圍(officialTimeline / mapRiskLegend / officialSnapshot 版次欄位)
+// 尚未同步修改,重跑即回歸。要重生必須先改抽取範圍,再帶下面這個旗標。
+const ACK_FLAG = "--i-understand-this-overwrites-manifest-driven-content";
+if (!process.argv.includes(ACK_FLAG)) {
+  console.error(
+    `[stop] 本腳本會整檔覆寫 src/data/content.ts 與 demoZones.ts,並倒灌已移除的寫死版次
+(版次/日期/處數現由 public/data/zones-manifest.json 提供)。
+若確定要重生,請先同步修改本腳本的抽取範圍,再加上參數 ${ACK_FLAG} 執行。`,
+  );
+  process.exit(2);
+}
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = resolve(here, "..");
