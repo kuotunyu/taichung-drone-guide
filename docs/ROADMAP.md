@@ -112,7 +112,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 | P2-4 | ~~頁面 12 個區塊、導覽只連 4 個;`#charts` 是 §5+§6+§7 的重複~~ | `#charts` 與 `chartsSection.ts` 已刪,重量級距圖搬進 `#rule-brief`;導覽補到 7 個連結,`#gps-check` 補 `scroll-margin-top` | ✅ 05 已完成(2026-09-05) |
 | P2-5 | ~~沒有 375px 斷點~~ | 實測 375 與 820 的 `scrollWidth` 皆等於 `innerWidth`,現況即無溢出,故未加 CSS;改以 `e2e/responsive.spec.ts` 守門 | ✅ 06 已完成(2026-09-05,未改 CSS) |
 | P2-6 | 尚未部署;使用者要雙擊 .bat 開黑窗 | `如何開啟網站.md` | 07 |
-| P2-7 | 民航局的**臨時管制區 / 緊急管制區**未納入(`Temporary_Area` 查詢回非 JSON,`EMG_Area` 屬性在 geojson 輸出全空)。這是安全上真正的缺口,UI 目前只以文字聲明 | `pipeline/fetch_caa.py` LAYER_NOTES | 08(spike) |
+| P2-7 | 民航局的**臨時管制區 / 緊急管制區**未納入。缺口是真的(`UAV_fs_ryg` 沒有任何臨時/緊急類別),但**已評估為 NO-GO**:`Temporary_Area` 全臺 0 筆,`EMG_Area` 全臺 110 筆中仍生效 0 筆、34 筆無名稱、有名稱的多為 `TEST`/`測試空域`、108 筆同為 2024-09-03 批次匯入。維持現狀的文字聲明 | `docs/spikes/2026-09-05-caa-temporary-areas.md`(含日後重新評估的一行檢查指令) | ✅ 08 已評估(2026-09-05,NO-GO) |
 
 ### P3 — 有更好
 
@@ -142,7 +142,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 | ✅ 05 | `2026-09-05-05-information-architecture.md` | 刪 §charts 重複區塊、重量圖搬進法規區、導覽補齊 | **已完成 2026-09-05** | 03(同檔衝突,不可平行) |
 | ✅ 06 | `2026-09-05-06-css-consolidation.md` | 合併 `.kpi-card`/`h1`/`html` 重複規則、刪死選擇器、加 375px;以 computed-style 快照證明零視覺回歸 | **已完成 2026-09-05** | 05 |
 | 07 | `2026-09-05-07-deployment.md` | Cloudflare Pages 部署 + 快取標頭 + PWA 離線驗證 + 公開網址回填文件 | 0.5 天(含人工登入) | 無,可隨時做 |
-| 08 | `2026-09-05-08-caa-temporary-areas-spike.md` | 2 小時 spike:民航局臨時/緊急管制區能不能可靠取得 | 0.25 天 | 無 |
+| ✅ 08 | `2026-09-05-08-caa-temporary-areas-spike.md` | 2 小時 spike:民航局臨時/緊急管制區能不能可靠取得 | **已完成 2026-09-05(25 分鐘),結論 NO-GO** | 無 |
 
 **建議執行順序**:01 → 02 → 03 → 04 → 05 → 06,07 與 08 可插在任何空檔。01 放最前面是因為資料是這個專案的命脈,而它現在完全沒有回歸保護;03 之前先做 02,因為 02 的三個小修改都落在會被 03 搬動的區塊,先修再搬比較不容易漏。
 
