@@ -93,7 +93,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 
 | # | 問題 | 證據(2026-09-05 實測) | 計畫 |
 |---|---|---|---|
-| R2-P0-1 | **線上任何不存在的路徑都回 200 + `index.html`**(軟 404)。`/robots.txt`、`/sitemap.xml`、`/this-does-not-exist`、`/data/nope.json` 全部如此。後果:搜尋引擎把 HTML 當 robots 解析(Lighthouse 報「359 errors」)、打錯的資料檔路徑不會報錯而是拿到 HTML、任何錯字網址都像「存在」 | `curl -I https://taichung-drone-guide.pages.dev/data/nope.json` → `HTTP 200 text/html`。原因:Cloudflare Pages 沒有頂層 `404.html` 就進 SPA 模式(官方文件:「If your project does not include a top-level 404.html file, Pages assumes that you are deploying a single-page application」) | 09 |
+| R2-P0-1 | **線上任何不存在的路徑都回 200 + `index.html`**(軟 404)。`/robots.txt`、`/sitemap.xml`、`/this-does-not-exist`、`/data/nope.json` 全部如此。後果:搜尋引擎把 HTML 當 robots 解析(Lighthouse 報「359 errors」)、打錯的資料檔路徑不會報錯而是拿到 HTML、任何錯字網址都像「存在」 | `curl -I https://taichung-drone-guide.pages.dev/data/nope.json` → `HTTP 200 text/html`。原因:Cloudflare Pages 沒有頂層 `404.html` 就進 SPA 模式(官方文件:「If your project does not include a top-level 404.html file, Pages assumes that you are deploying a single-page application」) | 09 ⏳ **程式已完成(commit a09f583 為止),但尚未部署——線上此刻仍是軟 404**。部署並讓 `deploy:verify` 16 項全 PASS 之後才能關閉 |
 
 ### P1 — 可量測的品質問題
 
@@ -104,13 +104,14 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P1-3 | `initMap()` 又長回 **271 行**(計畫 03 拆完是 243,之後場域下拉與 GPS 接線都塞回去了);`main.ts` 775 行 | `app/src/main.ts:372-643` | 14 |
 | R2-P1-4 | 文件過度宣稱:`app/README.md` 寫覆蓋率「約 95%」,實測 **89.9%**(`palette.ts` 40%、`engine.ts` 52%、`sortHelpers.ts` 67%、`markers.ts` 71%);測試數寫 344/19,實際 399/27 | `npm run coverage`;`app/README.md:46,48,104,323` | 14 |
 | R2-P1-5 | pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py:55` 的 `COLUMN_SEQS = [[1],[2],[3],[4],[5],[6,7,8,9],[131],[267]]`——欄與項次的對應寫死,新公告只要項次重編就錯,而且錯了不一定會被抓到(`assemble.py:210-226` 直接信它) | `parse_overflow.py:44-55`;完整重新公告的路徑自 115-1 之後從未在「新快照名稱」下演練過 | 15 |
+| R2-P1-6 | **`e2e/a11y.spec.ts` 深色主題那條測試有競態:單獨跑會失敗、全套跑會過**。點 `#themeToggle` 之後沒等過場就掃 axe,而 `.map-filter-group button` 帶 `transition: ... color 0.16s ease`——機器夠快時 axe 量到的是過場中途的顏色,報 `button[data-map-level="all"]` 色彩對比 serious。後果:`npm run verify` 會隨機失敗,而它是 `npm run deploy` 的前置關卡,等於部署閘門本身不穩 | 2026-09-05 實測:單獨跑 `npx playwright test e2e/a11y.spec.ts` 連三次失敗(約 7 秒完成),全套 27 個跑則通過(該條耗時 46 秒);把當時的改動 `git stash` 掉、在乾淨樹上一樣失敗,確認與計畫 09 無關;在 click 之後加 400 ms 等待即穩定通過(實驗後已還原) | 無計畫。修法二選一:等過場結束,或 `page.emulateMedia({ reducedMotion: "reduce" })` (base.css 已有 `prefers-reduced-motion` 把 transition 降到 0.001ms) |
 
 ### P2 — 產品與可用性
 
 | # | 問題 | 證據 | 計畫 |
 |---|---|---|---|
-| R2-P2-1 | a11y 99 分唯一失分:圖例的 `<h4>` 跳過 h3(該區塊前一個標題是 `<h2>`) | Lighthouse `heading-order` → `div#mapLegend > div.map-legend-group > h4`;`app/src/map/panel.ts:300` | 09 |
-| R2-P2-2 | 沒有 `og:*` / `canonical` meta;分享到社群或通訊軟體沒有預覽卡 | `app/index.html:1-14` | 09 |
+| R2-P2-1 | a11y 99 分唯一失分:圖例的 `<h4>` 跳過 h3(該區塊前一個標題是 `<h2>`) | Lighthouse `heading-order` → `div#mapLegend > div.map-legend-group > h4`;`app/src/map/panel.ts:300` | ✅ 09 已完成(2026-09-05,commit fa76827)。瀏覽器實測 84 個標題、heading-order 違規 0 筆;Lighthouse 複驗待部署 |
+| R2-P2-2 | 沒有 `og:*` / `canonical` meta;分享到社群或通訊軟體沒有預覽卡 | `app/index.html:1-14` | ✅ 09 已完成(2026-09-05,commit c08b946)。線上生效待部署 |
 | R2-P2-3 | 三層 fill 重疊時 click 依註冊順序「最後贏」,同一點落在 2 個場域只看得到 1 個(第一輪 P3-2,未處理) | `app/src/main.ts:498-503`;`interactions.ts:185` 註解明說「不做 queryRenderedFeatures」 | 12 |
 | R2-P2-4 | 底圖不可達時整個地圖 UI(含 GPS、場域下拉)不會初始化——`await style.load` 之後才接線(第一輪 P3-3,未處理)。GPS 判定根本不需要底圖 | `app/src/main.ts:406-411` | 12 |
 | R2-P2-5 | 375px 版面不溢出,但地圖只有 **351×197 px**(`aspect-ratio: 16/9` 沒有行動版例外),幾乎不能操作 | `base.css:2305-2309`;2026-09-05 實機截圖 | 13 |
@@ -126,6 +127,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P3-4 | `wrangler` 是 `^4.129.0` 浮動版本;其餘 dev 依賴也是 caret。部署工具鏈飄移不會被任何測試抓到 | `app/package.json:35` | 14:wrangler 釘死;其餘維持(有 lockfile) |
 | R2-P3-5 | `mapEnlarge.spec.ts` 焦點循環測試曾在全套並行時失敗一次,未重現、產物已覆蓋,現以 `test.slow()` 處理。**若再發生一次就是真 bug** | `app/e2e/mapEnlarge.spec.ts:40` | 無計畫;記在這裡 |
 | R2-P3-6 | Lighthouse `unused-javascript` 148 KiB(MapLibre 內未用到的功能)、`valid-source-maps`(engine chunk 無 source map) | Lighthouse | 11 會評估;source map 對正式站不是必需 |
+| R2-P3-7 | 計畫 13 的檔案 `2026-09-05-13-css-round2-mobile-map.md` 內含 **3 個真正的 NUL 位元組**,git 因此把它判定為二進位檔(commit d0b58d9 顯示 `Bin 0 -> 15973 bytes`),diff 看不到內容,之後修訂這份計畫時無法審查改了什麼 | 第 46、66、76 行,都在內嵌的 JS 片段裡當 key 分隔字元用(原意應是跳脫序列,卻寫成了實際位元組) | 開始做計畫 13 時順手改成跳脫寫法(`\0` 或 `\u0000`),git 才看得到 diff |
 
 ### 已重新評估、關閉的舊項目
 
@@ -152,13 +154,23 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 
 | 順序 | 計畫檔 | 目標 | 估時 | 相依 |
 |---|---|---|---|---|
-| 09 | `2026-09-05-09-online-correctness.md` | 軟 404 修正(`404.html` / `robots.txt` / `sitemap.xml`)、loader 拒收 HTML、og/canonical meta、圖例標題層級 → a11y 100、部署驗證加 4 項 | 0.5 天 | 無 |
+| 09 ⏳ | `2026-09-05-09-online-correctness.md` | 軟 404 修正(`404.html` / `robots.txt` / `sitemap.xml`)、loader 拒收 HTML、og/canonical meta、圖例標題層級 → a11y 100、部署驗證加 4 項 | 0.5 天 | 無 |
 | 10 | `2026-09-05-10-performance-first-paint.md` | **先儀表化再動手**:`performance.mark` + Playwright 追蹤腳本 + Lighthouse 腳本;然後 preconnect、首屏不等地圖、區塊分段渲染。驗收:行動 ≥ 70 / 桌機 ≥ 85(達不到就把實測數字記下來,進 11) | 1 天 | 09(部署驗證) |
 | 11 | `2026-09-05-11-performance-map-init.md` | 依 10 的量測決定:GeoJSON source `maxzoom`/`tolerance`、圖層分幀加入、engine chunk 預載、terrain source 延後。每個 task 都有「量到沒改善就回退」條款 | 1 天 | 10 |
 | 12 | `2026-09-05-12-map-interaction-correctness.md` | 單一 click resolver(`queryRenderedFeatures`)列出全部命中;底圖失敗 GPS 與場域下拉照常可用(style.load 逾時) | 1 天 | 10(同動 `main.ts`,不可平行) |
 | 13 | `2026-09-05-13-css-round2-mobile-map.md` | 重複度盤點腳本進 repo;24 個 ≥3 份 + 52 個 2 份合併(快照零回歸);375px 地圖高度 | 1 天 | 無(只動 CSS) |
 | 14 | `2026-09-05-14-project-hygiene.md` | `initMap` 再抽成 wiring 模組(≤ 150 行)、覆蓋率補到 ≥ 93%、README 去寫死數字、歷史文件歸檔、`updatedAt` 刪除、wrangler 釘版、.bat 定位 | 1 天 | 12(同動 `main.ts`) |
 | 15 | `2026-09-05-15-pipeline-reissue-rehearsal.md` | `COLUMN_SEQS` 改由欄頭與主表推導、完整重新公告 dry-run 腳本、CAA 快照保留策略、`docs/RUNBOOK-資料換期.md` | 1 天 | 無 |
+
+**09 的實際進度(2026-09-05)**:Task 1–4 全部完成並各自 commit(`b1bf421` 三個靜態檔與 SW 排除清單、`06e6394` loader 拒收 HTML、`c08b946` og/canonical meta、`fa76827` 圖例標題 h4 → h3),Task 5 只做完 Step 1(`a09f583` 部署驗證加 4 項)。**Step 2–4 尚未執行**:部署指令、`npm run verify` 全套與 Lighthouse 三者都被本機的權限分類器擋下,不是技術問題。
+
+接手的人要收尾 09,跑這一段,再照第 6 節第 16 條量一次 Lighthouse(驗收:accessibility 100、seo ≥ 95、`heading-order` 與 `robots-txt` 皆為 1;改前是 a11y 99、seo 91、兩項皆 0):
+
+```bash
+cd app && npm run deploy && npm run deploy:verify   # 預期:16 項全 PASS(原 12 + 新 4)
+```
+
+跑完再把第 4 節的 R2-P0-1 關掉、R2-P2-1 / R2-P2-2 的「待部署」字樣拿掉,並把本節這一列的 ⏳ 改成 ✅。**在那之前線上仍然是軟 404**——程式改好了不等於使用者拿到了。
 
 **建議執行順序**:09 → 10 → 11 → 12 → 13 → 14 → 15。09 先做是因為它是 P0 且最小;10/11/12/14 都動 `main.ts`,**必須依序、不可平行**;13 與 15 不碰 `main.ts`,可以插在任何空檔(例如 10 量測跑很久的時候)。
 
@@ -184,6 +196,8 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 12. **不要把分支改名為 `main`**。`wrangler pages deploy` 以目前 git 分支名判斷部署到正式還是預覽環境,Cloudflare 專案的 production branch 是 `master`;改名後每次部署都會落到 `<hash>.taichung-drone-guide.pages.dev` 預覽網址,正式網址不更新。真要改,`deploy` 指令要同時加 `--branch master`。
 13. **效能工作必須先量再改、改完再量,把數字貼進 commit**(計畫 10 Task 1 的兩支腳本)。「感覺變快」不算;第一輪 P3-1 就是憑推測寫進 ROADMAP、實測只有 10 ms 的例子。
 14. **10 / 11 / 12 / 14 都動 `app/src/main.ts`,只能依序做**。13 與 15 可插隊。
+15. **用 Bash heredoc 寫檔案時,成對的反斜線會被吃掉一層。** `\\s` 會變成 `\s`,JS 模板字串再把 `\s` 解讀成純字母 `s`,正規表示式就此永遠不匹配。危險的是它不會報錯:計畫 09 Task 3 的 `indexHead.test.ts` 因此讓「meta 文案不含寫死版次/日期/處數」那條斷言讀到 null、拿空字串去比對而**假性通過**——規則 3 的守門員在睡覺。`perl -0pi`、`sed`、Python 字面值三種寫法都中過。寫含正規表示式的檔案時,用 Python 以 `chr(92)` 組出反斜線,寫完一定要回頭數檔案裡的反斜線數量。
+16. **Lighthouse 不能直接跑。** `chrome-launcher` 在這台機器 spawn Playwright 的 chromium 會拿到 `spawn UNKNOWN`(正斜線與反斜線路徑都試過、檔案確認存在,設 `CHROME_PATH` 無效)。可行做法:先用 Playwright 開一個帶 `--remote-debugging-port=9222` 的 chromium(這條路徑實測可行,偵錯埠回應 HeadlessChrome/149),再用 `npx lighthouse --port=9222` 連上去。計畫 10 Task 1 要寫的 Lighthouse 腳本直接照這個形狀寫,不要走 `CHROME_PATH`。
 
 ---
 
