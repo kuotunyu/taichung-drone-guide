@@ -1,18 +1,20 @@
-# 臺中無人機禁飛區域 — 專案總覽與路線圖
+# 臺中無人機禁飛區域 — 專案總覽與路線圖(第二輪)
 
-**寫成日期**:2026-09-05(接手第一輪改版完成後,read-only 盤點)
+**寫成日期**:2026-09-05(第一輪八份計畫全部完成、網站上線後,再做一次 read-only 盤點)
 **給誰看**:下一個接手的人或 AI session(預設 Claude Opus 5)。目標是**只讀這一份 + 對應的計畫檔,不需要任何對話脈絡就能開工**。
-**狀態**:文件內所有「現況」描述都是 2026-09-05 盤點時的實測,含檔案與行號。若你讀到時 git log 已有新 commit,先跑第 7 節的健檢再信任這些數字。
+**狀態**:文件內所有「現況」描述都是 2026-09-05 下午的實測(含 Lighthouse、覆蓋率、CSS 重複度、線上 HTTP 行為),含檔案與行號。若你讀到時 `git log` 已有新 commit,先跑第 7 節的健檢再信任這些數字。
+**第一輪的總覽**已併入第 3 節「已完成」;第一輪的八份計畫檔仍在 `docs/superpowers/plans/2026-09-05-01…08`,只作歷史參考。
 
 ---
 
 ## 0. 三十秒版本
 
-- 這是一個**純靜態站**(Vite + TypeScript + MapLibre GL)+ 一條 **Python 資料 pipeline**,把臺中市政府公告的無人機禁限飛區 PDF 解析成 GeoJSON 上圖,並提供 GPS「我能在這裡飛嗎」查詢。定位是求職作品集 demo,所以「資料誠實 + 工程品質」和「效果」同等重要。
-- 資料**目前是最新的**(2026-09-05 實測四個來源:市府 115 年度第 2 次修正 517 處、民航局圖資 2026-09-04 快照、內政部界線 1140318、遙控無人機管理規則 113/11/14 修正)。以後問這個問題只要跑 `cd pipeline && python check_freshness.py --all`。
-- 所有品質關卡目前全綠:`tsc` / `eslint` / 389 前端單元測試 / 59 pipeline 測試 / 20 E2E / `validate.py` / `crosscheck.py`。
-- **八份計畫全部完成**(01 pipeline 測試 / 02 前端正確性 / 03 main.ts 拆解 / 04 無障礙 / 05 資訊架構 / 06 CSS 整併 / 07 部署 / 08 臨時管制區 spike:NO-GO)。網站已上線:**https://taichung-drone-guide.pages.dev**。關卡已本機強制(`npm run verify` 三層 + pre-commit hook + deploy 前置),但**仍沒有 git remote 與雲端 CI**——想要的話見 P1-4。
-- 每件事都有一份可按圖施工的計畫檔在 `docs/superpowers/plans/`,見第 5 節。
+- 這是一個**純靜態站**(Vite + TypeScript + MapLibre GL)+ 一條 **Python 資料 pipeline**,把臺中市政府公告的無人機禁限飛區 PDF 解析成 GeoJSON 上圖,並提供 GPS「我能在這裡飛嗎」查詢。定位(2026-09-05 使用者再次確認):**求職作品集 demo 為主**——「資料誠實 + 工程品質」與「效果」同等重要;不是要做給飛手在戶外拿手機用的產品。
+- **網站已上線**:https://taichung-drone-guide.pages.dev(Cloudflare Pages,免費方案,純靜態零計費)。
+- 資料**四個來源都是最新的**(2026-09-05 逐一對官方端點實測),以後只要跑 `cd pipeline && python check_freshness.py --all`。
+- 關卡全綠:399 前端單元 / 82 pipeline pytest / 27 E2E / axe 零 critical/serious / `validate.py` / `crosscheck.py`;`npm run deploy` 會強制跑完整關卡才上傳。
+- **第二輪要做的事**(第 4 節有證據、第 5 節有計畫檔):線上軟 404(**任何不存在的路徑都回 200 + index.html**,P0)、效能(Lighthouse 行動版 **48 分**,首次繪製 2 秒)、CSS 仍有 24 個 selector 各有 ≥3 份規則、`initMap()` 又長回 271 行、覆蓋率實測 89.9% 但文件寫 95%、pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py` 的寫死欄對應。
+- 有一件事**只有你能決定,計畫裡刻意不做**:42 筆 demo 場域與 20 個教學標記要不要保留(第 4 節末尾)。
 
 ---
 
@@ -20,134 +22,147 @@
 
 | 項目 | 內容 |
 |---|---|
-| 目錄 | `app/`(前端)、`pipeline/`(資料)、`docs/`(文件)、根目錄的 `index.html`/`css/`/`js/` 是**舊版 legacy,凍結不動**(保真測試的比對基準) |
-| 前端 | Vite 8 + TypeScript 6(strict)+ MapLibre GL 5 + zod 4;無框架;PWA(vite-plugin-pwa) |
-| 資料 | Python 3.9.13(`pipeline/.venv`)+ PyMuPDF + shapely + pyshp + requests |
-| 版控 | git,分支 `master`(2026-09-05 初始化;6 個 commit,見 `git log`)。**沒有 remote、沒有 CI**。 |
-| 開網站 | 雙擊根目錄 `打開新版網站.bat`,或 `cd app && npm run dev`;說明見 `如何開啟網站.md` |
-| 部署 | **已上線:https://taichung-drone-guide.pages.dev**(Cloudflare Pages Direct Upload)。更新資料後 `cd app && npm run deploy && npm run deploy:verify` |
+| 目錄 | `app/`(前端)、`pipeline/`(資料)、`docs/`(文件)、`scripts/git-hooks/`(pre-commit);根目錄的 `index.html`/`css/`/`js/` 是**舊版 legacy,凍結不動**(保真測試的比對基準) |
+| 前端 | Vite 8 + TypeScript 6(strict)+ MapLibre GL 5 + zod 4;無框架;PWA(vite-plugin-pwa);Node 22(`app/.nvmrc`) |
+| 資料 | Python 3.9.13(`pipeline/.venv`,`pipeline/.python-version`)+ PyMuPDF + shapely + pyshp + requests;requirements 已釘死版本 |
+| 版控 | git,分支 `master`(**不要改名**,理由見第 6 節第 12 條)。**沒有 remote、沒有雲端 CI**(使用者 2026-09-05 決定暫不放 GitHub);關卡改以本機強制(`app/scripts/verify-all.mjs` 三層 + pre-commit hook + deploy 前置) |
+| 開網站 | 線上:https://taichung-drone-guide.pages.dev。本機開發:`cd app && npm run dev`(或雙擊根目錄 `打開新版網站.bat`,那只是 dev server 啟動器) |
+| 部署 | `cd app && npm run deploy`(= `npm run verify` 七道關卡 + `wrangler pages deploy`)→ `npm run deploy:verify`(12 項線上驗證)。首次在新機器要 `npx wrangler login` |
+| 資料更新 | 流程在 `app/README.md`〈資料更新〉;第二輪計畫 15 會把它整理成 `docs/RUNBOOK-資料換期.md` |
 
-**一次跑完所有關卡**(接手時、每次改完都跑):
+**一次跑完所有關卡**(接手時、每次改完都跑;`npm run verify` 就是這一串的前端部分):
 
 ```bash
-cd pipeline && .venv/Scripts/python check_freshness.py --all  # 四個來源是否最新;exit 0/1/2
-.venv/Scripts/python validate.py                              # 交付資料硬斷言
-.venv/Scripts/python crosscheck.py                            # 與民航局圖資對帳
-.venv/Scripts/python -m pytest -q                             # pipeline 單元測試(59 個,離線)
-cd ../app && npm run typecheck && npm run typecheck:e2e && npm run lint
-npm run test                                                  # 389 單元測試(Vitest)
-npm run build                                                 # 型別檢查 + 產物
-npm run test:e2e                                              # 20 E2E(Playwright,外部網路全 mock)
+cd pipeline && PYTHONIOENCODING=utf-8 .venv/Scripts/python check_freshness.py --all   # 四個來源是否最新;exit 0/1/2
+.venv/Scripts/python validate.py --snapshot 2026-07-24_115-2                          # 交付資料硬斷言
+.venv/Scripts/python crosscheck.py                                                    # 與民航局圖資對帳
+.venv/Scripts/python -m pytest -q                                                     # 82 個,離線
+cd ../app && npm run verify                                                           # 型別 x2 / lint / 399 單元 / pytest / build / 27 E2E
 ```
 
-Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。首次跑 E2E 要先 `npx playwright install chromium`。
+Windows 下 Python 印中文要 `PYTHONIOENCODING=utf-8`。首次跑 E2E 要 `npx playwright install chromium`。新機器要 `cd app && npm run hooks:install` 掛 pre-commit hook。
 
 ---
 
-## 2. 資料現況(2026-09-05)
+## 2. 資料現況(2026-09-05,四個來源皆獨立對官方端點實測)
 
 | 資料 | 版本 | 來源 | 狀態 |
 |---|---|---|---|
-| 臺中市府禁限飛區 | 115 年度第 2 次修正(1150724 生效),**517 處 / 514 圖徵** | 市府公告 PDF → `pipeline/` 解析 | ✅ 最新 |
-| 民航局空域(機場周邊/限航) | 2026-09-04 快照,4 筆(清泉崗紅/黃區、中國醫藥大學五權院區、童綜合醫院直昇機場) | `dronegis.caa.gov.tw` 公開 ArcGIS FeatureServer | ✅ 30 天內 |
-| 內政部 29 區界線 | 1140318 | data.gov.tw/dataset/7441 | ✅ 仍為最新版(`--all` 會查) |
-| 遙控無人機管理規則 | 113/11/14 修正,113/12/01 施行 | 全國法規資料庫 K0090083 | ✅ 現行有效(`--all` 會查) |
-| 20 個風險標記、42 筆 demo 場域 | — | legacy 教學資料 | 教學示意,UI 有標示 |
+| 臺中市府禁限飛區 | 115 年度第 2 次修正(1150724 生效),**517 處 / 514 圖徵** | 市府公告 PDF → `pipeline/` 解析 | ✅ 最新(官網列表只有兩則,最新即此) |
+| 民航局空域 | 2026-09-04 快照,4 筆(清泉崗紅/黃區、中國醫藥大學五權院區、童綜合醫院直昇機場) | `dronegis.caa.gov.tw` ArcGIS FeatureServer `UAV_fs_ryg` | ✅ 與現況語意相同(816 圖徵 / 253,551 頂點 / 屬性組合逐項一致) |
+| 內政部 29 區界線 | 1140318 | data.gov.tw/dataset/7441(API 可讀版本號) | ✅ 仍為最新 |
+| 遙控無人機管理規則 | 113/11/14 修正,多數條文 113/12/01 施行 | 全國法規資料庫 K0090083 | ✅ 無新版。頁面「部分條文尚未生效」指第 12 條第 2 項(交通部另定),與本站內容無關;細節在 `pipeline/data/reference-sources.json` |
+| 20 個風險標記、42 筆 demo 場域 | — | legacy 教學資料 | 教學示意,UI 有標示(去留見第 4 節末) |
 
-**兩個必須記得的資料事實**:
+**三個必須記得的資料事實**:
 
-1. **官方也會出錯,而且改過**:115-1 把中249/中509 各公告成半徑 0.05 度(≈5.5 km)的圓並標為禁止;1150724 改為小範圍禁止 + 5 km「演習/重大事件期間限制」。證據在 `pipeline/data/processed/2026-06-24_115-1/VERIFICATION.md` MANUAL 區段。這也是為什麼 restriction 多了 `event-restricted` 分類。
-2. **兩個官方來源可能互相不一致**:`中73` 在市府 PDF 與民航局圖資相距 19.76 km,已查證我們的解析正確,列在 `pipeline/crosscheck.py` 的 `ACKNOWLEDGED_MISMATCHES`。新出現的歧異會讓 `crosscheck.py` exit 1——**這是刻意的,不要為了讓它綠燈就把新歧異加進清單,要先回頭核對 PDF**。
+1. **官方也會出錯,而且改過**:115-1 把中249/中509 各公告成半徑 0.05 度(≈5.5 km)的圓並標為禁止;1150724 改為小範圍禁止 + 5 km「演習/重大事件期間限制」。證據在 `pipeline/data/processed/2026-06-24_115-1/VERIFICATION.md`。這也是 restriction 多了 `event-restricted` 分類的原因。
+2. **兩個官方來源可能互相不一致**:`中73` 在市府 PDF 與民航局圖資相距 19.76 km,已查證我們的解析正確,列在 `pipeline/crosscheck.py` 的 `ACKNOWLEDGED_MISMATCHES`。新出現的歧異會讓 `crosscheck.py` exit 1——**這是刻意的,不要為了綠燈把新歧異加進清單,要先回頭核對 PDF**。
+3. **PDF 表格擷取會在列邊界弄丟座標**(2026-09-05 才發現):`parse_main.py` 現在用同頁 `get_text()` 行序補回並解交錯,`expected.json` 的 `inlineCoordPairs` 已更正為 9018(理由寫在該檔 `_note`)。中209 補回一點後首末仍差 151.73 公尺——**公告本身就少了約 19 個點**,`degenerate` 標記正確,不要再試著「修」它。
 
 ---
 
 ## 3. 已完成的事(用來判斷什麼不必再做)
 
 ### 接手前(2026-07-03,GPT-5.3 規劃 / Sonnet 4.6 執行)
-地圖引擎換成 MapLibre、29 區真實界線、20 個風險標記改真經緯度、pipeline 解析 515 處、GPS point-in-polygon、地點搜尋、3D 地形、PWA、放大燈箱、294 單元測試 + 18 E2E。詳見 `docs/PROJECT_RECOVERY_PLAN.md`(原始規劃)與 `docs/ACCEPTANCE.md`(逐項驗收)。
+MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline 解析 515 處、GPS point-in-polygon、地點搜尋、3D 地形、PWA、放大燈箱、294 單元 + 18 E2E。原始規劃 `docs/PROJECT_RECOVERY_PLAN.md`(**歷史文件**,計畫 14 會歸檔)。
 
-### 本輪(2026-09-05,Claude Opus 5)
-| Phase | 做了什麼 | 關鍵檔案 |
-|---|---|---|
-| 0 | 資料夾快照備份 + `git init` | `.gitignore` `.gitattributes` |
-| 1 | 查明中249/中509 巨圈是官方錯誤,存證 | `pipeline/data/processed/2026-06-24_115-1/VERIFICATION.md` |
-| 2 | pipeline 換期韌性 + **增修公告路徑**(fetch 改取最新、內容判別 PDF、parse_delta / merge、圓形半徑、event-restricted、validate 反向斷言) | `pipeline/fetch.py` `pdf_kind.py` `parse_delta.py` `geo_utils.py` `merge.py` `validate.py` `simplify.py` |
-| 3 | **民航局空域圖層**(fetch_caa / assemble_caa)+ **自動對帳**(crosscheck) | `pipeline/fetch_caa.py` `assemble_caa.py` `crosscheck.py` |
-| 4 | 前端:刪 `.max(515)`、manifest 為唯一真相、CAA 圖層、圖例、圖層開關、色票集中(含深色)、雙來源 GPS | `app/src/data/manifest.ts` `map/palette.ts` `map/layers/caaAirspace.ts` `map/panel.ts` `main.ts` |
-| 5 | `check_freshness.py`(2026-09-05 起 `--all` 另查界線與法規) | `pipeline/check_freshness.py`、`pipeline/data/reference-sources.json` |
-| 6 | 文件更正(民航局「無開放資料」結論已推翻等) | `app/README.md` `docs/*.md` 根目錄 `README.md` |
+### 第一輪(2026-09-05,Claude Opus 5;46 個 commit)
 
-計畫 01–04 完成後另加:pipeline 59 個 pytest、`main.ts` 拆成 12 個模組、a11y(場域下拉 / ARIA / axe)。
+| 做了什麼 | 關鍵成果 |
+|---|---|
+| 資料更正與換期路徑 | 查明中249/中509 巨圈是官方錯誤;`fetch.py` 改取最新、內容判別 PDF、`parse_delta` / `merge`、圓形半徑、`event-restricted`;交付 115-2(517 處) |
+| 民航局圖層 | `fetch_caa` / `assemble_caa` / `crosscheck`(推翻「民航局無開放資料」的舊結論);雙來源 GPS 判定 |
+| 計畫 01 | pipeline 59 個 pytest |
+| 計畫 02 | manifest race、重繪常數化、腳本護欄、死碼 |
+| 計畫 03 | `main.ts` 拆成 `dataIndex` / `selectionCoordinator` / 10 個 `controllers/*` |
+| 計畫 04 | 場域下拉(514+4 處鍵盤可選)、ARIA 修正、axe E2E(抓到深色 `.tab.active` 1.85:1 並修) |
+| 計畫 05 | 刪重複的 `#charts`、導覽 4 → 7 |
+| 計畫 06 | `html`/`h1`/`.kpi-card` 合併,computed-style 快照工具證明零回歸 |
+| 計畫 07 | Cloudflare Pages 部署、`_headers`、部署後 12 項驗證 |
+| 計畫 08 | 臨時管制區 spike:NO-GO(`docs/spikes/2026-09-05-caa-temporary-areas.md`) |
+| 追加 | 修表格擷取掉座標(中210 烏日隔離站還原)、去掉寫死的「2026-06 公告」、本機三層關卡取代 CI、`check_freshness --all` |
 
 ---
 
-## 4. 還有哪些地方可以做得更好(附證據)
+## 4. 第二輪:還有哪些地方可以做得更好(附證據)
 
-分級:**P0** 會給錯資訊或壞掉 / **P1** 工程債,會拖慢之後每一件事 / **P2** 產品與可用性 / **P3** 有更好。每項標示對應計畫檔。
+分級:**P0** 會給錯資訊或壞掉 / **P1** 可量測的品質問題或會拖慢之後每一件事的債 / **P2** 產品與可用性 / **P3** 有更好。每項標示對應計畫檔(第 5 節)。編號從 R2- 開始,避免與第一輪混淆。
 
 ### P0 — 正確性
 
-| # | 問題 | 證據 | 計畫 |
+| # | 問題 | 證據(2026-09-05 實測) | 計畫 |
 |---|---|---|---|
-| P0-1 | ~~manifest 與地圖初始化的 race~~ | `refreshMapDataStatus` 掛勾 + `zoneCountPhrase()` 改函式;`e2e/dataStatus.spec.ts` 以延遲 manifest 的 route 鎖住 | ✅ 02 已完成(2026-09-05) |
-| P0-2 | ~~**pipeline 零單元測試**~~ | 已補 59 個 pytest(`pipeline/tests/`),全離線、用兩期官方快照當測資 | ✅ 01 已完成(2026-09-05) |
-| P0-3 | ~~`extract-legacy-content.mjs` 重跑會倒灌寫死版次~~ | 已加 ACK_FLAG 護欄,未帶旗標 exit 2;`tests/scripts-guard.test.ts` 驗證 | ✅ 02 已完成(2026-09-05) |
+| R2-P0-1 | **線上任何不存在的路徑都回 200 + `index.html`**(軟 404)。`/robots.txt`、`/sitemap.xml`、`/this-does-not-exist`、`/data/nope.json` 全部如此。後果:搜尋引擎把 HTML 當 robots 解析(Lighthouse 報「359 errors」)、打錯的資料檔路徑不會報錯而是拿到 HTML、任何錯字網址都像「存在」 | `curl -I https://taichung-drone-guide.pages.dev/data/nope.json` → `HTTP 200 text/html`。原因:Cloudflare Pages 沒有頂層 `404.html` 就進 SPA 模式(官方文件:「If your project does not include a top-level 404.html file, Pages assumes that you are deploying a single-page application」) | 09 |
 
-### P1 — 工程債
+### P1 — 可量測的品質問題
 
 | # | 問題 | 證據 | 計畫 |
 |---|---|---|---|
-| P1-1 | ~~`main.ts` 1,037 行、`initMap()` 554 行~~ | 已拆為 `dataIndex` / `selectionCoordinator` / 10 個 `controllers/*`;main.ts 728 行、initMap 243 行且只剩接線,控制器單元覆蓋 83–100% | ✅ 03 已完成(2026-09-05) |
-| P1-2 | ~~主題重繪用字串字面值指層 id~~ | 抽成 `map/layers/repaint.ts`,層 id 全用匯出常數;`tests/repaint.test.ts` 驗證 | ✅ 02 已完成(2026-09-05) |
-| P1-3 | ~~`base.css` 2,717 行是 9 次設計 pass 的堆疊~~ | `html` 6 份 → 2、`h1` 9 份 → 2、`.kpi-card` 家族 20 個區塊 → 7(含 4 個純死碼),死選擇器已刪;**2,717 → 2,560 行**。零回歸由 `scripts/css-snapshot.mjs` 的 computed-style diff 證明 | ✅ 06 已完成(2026-09-05) |
-| P1-4 | ~~沒有 CI、沒有 remote。所有關卡靠人記得跑~~ | 使用者決定暫不放 GitHub,故不做 GitHub Actions;改以本機強制:三層關卡(quick 20 秒 / fast 90 秒 / full 3.5 分),pre-commit hook 自動跑 quick 層、`npm run deploy` 強制跑 full 層——沒過就上不了線。**仍沒有** remote 與雲端 CI | `app/scripts/verify-all.mjs`、`scripts/git-hooks/pre-commit` | ✅ 已處理(2026-09-05,本機強制取代 CI) |
-| P1-5 | ~~`DEMO_ZONES_PROVENANCE` 死碼;免責聲明兩份~~ | 死碼已刪;footer 改由 `content.ts` 單一來源渲染(`#footerDisclaimer`) | ✅ 02 已完成(2026-09-05) |
+| R2-P1-1 | **效能**:Lighthouse 行動版 **48 分**——TBT 3,530 ms、TTI 7.0 s、主執行緒 6.9 s(Script Evaluation 4,636 ms、Style & Layout 1,837 ms);桌機 dev server 實測首次繪製 **2,008 ms**、單一 long task **1,317 ms**。主因是 `engine` chunk(MapLibre)腳本 3,663 ms + 12 個區塊同步渲染 + 2,539 個 DOM 節點。**不是**第一輪 P3-1 猜的 zod:實測 zod 驗 514 處只要 **9.9 ms**,那條已作廢 | `npx lighthouse https://taichung-drone-guide.pages.dev`;Playwright `PerformanceObserver('longtask')`;in-browser 計時 `officialZoneCollectionSchema.parse` | 10、11 |
+| R2-P1-2 | CSS 整併第一輪只做了 3 組;仍有 **24 個 selector 在同一情境下有 ≥3 份規則**(`select` 5 份、`.tab`/`.card`/`h2`/`.notice` 各 4 份、`.map-detail-panel` 在 ≤1180 內 5 份…)、**52 個有 2 份**。快照工具已就位,剩下是體力活 | `base.css` 2,560 行;第二輪盤點腳本(計畫 13 Task 0 會把它放進 repo) | 13 |
+| R2-P1-3 | `initMap()` 又長回 **271 行**(計畫 03 拆完是 243,之後場域下拉與 GPS 接線都塞回去了);`main.ts` 775 行 | `app/src/main.ts:372-643` | 14 |
+| R2-P1-4 | 文件過度宣稱:`app/README.md` 寫覆蓋率「約 95%」,實測 **89.9%**(`palette.ts` 40%、`engine.ts` 52%、`sortHelpers.ts` 67%、`markers.ts` 71%);測試數寫 344/19,實際 399/27 | `npm run coverage`;`app/README.md:46,48,104,323` | 14 |
+| R2-P1-5 | pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py:55` 的 `COLUMN_SEQS = [[1],[2],[3],[4],[5],[6,7,8,9],[131],[267]]`——欄與項次的對應寫死,新公告只要項次重編就錯,而且錯了不一定會被抓到(`assemble.py:210-226` 直接信它) | `parse_overflow.py:44-55`;完整重新公告的路徑自 115-1 之後從未在「新快照名稱」下演練過 | 15 |
 
 ### P2 — 產品與可用性
 
 | # | 問題 | 證據 | 計畫 |
 |---|---|---|---|
-| P2-1 | ~~鍵盤無法選取任何一處官方場域~~ | 新增 `#mapZoneSelect`:514 處依行政區分 29 個 `optgroup` + 民航局 4 處自成一組;`e2e/zoneBrowser.spec.ts` 把關 | ✅ 04 已完成(2026-09-05) |
-| P2-2 | ~~ARIA 實際錯誤(listbox 夾 `<li>`、缺 `aria-pressed`、tabs 缺 `aria-controls`/`tabpanel`/方向鍵)~~ | 三項全修:搜尋結果改純清單語意、視角/等級按鈕加 `aria-pressed`、tabs 補 `#dataTablePanel` 與 roving tabindex + 方向鍵 | ✅ 04 已完成(2026-09-05) |
-| P2-3 | ~~沒有自動化 a11y 檢測~~ | `e2e/a11y.spec.ts`:axe wcag2a/2aa/21a/21aa,critical/serious 零容忍且 `KNOWN_VIOLATIONS` 為空;首次執行即抓到深色主題 `.tab.active` 白字 1.85:1,已以 `--on-accent` token 修正 | ✅ 04 已完成(2026-09-05) |
-| P2-4 | ~~頁面 12 個區塊、導覽只連 4 個;`#charts` 是 §5+§6+§7 的重複~~ | `#charts` 與 `chartsSection.ts` 已刪,重量級距圖搬進 `#rule-brief`;導覽補到 7 個連結,`#gps-check` 補 `scroll-margin-top` | ✅ 05 已完成(2026-09-05) |
-| P2-5 | ~~沒有 375px 斷點~~ | 實測 375 與 820 的 `scrollWidth` 皆等於 `innerWidth`,現況即無溢出,故未加 CSS;改以 `e2e/responsive.spec.ts` 守門 | ✅ 06 已完成(2026-09-05,未改 CSS) |
-| P2-6 | ~~尚未部署;使用者要雙擊 .bat 開黑窗~~ | 已上線,`如何開啟網站.md` 第一段就是網址;.bat 只在要改程式時才需要 | ✅ 07 已完成(2026-09-05) |
-| P2-7 | 民航局的**臨時管制區 / 緊急管制區**未納入。缺口是真的(`UAV_fs_ryg` 沒有任何臨時/緊急類別),但**已評估為 NO-GO**:`Temporary_Area` 全臺 0 筆,`EMG_Area` 全臺 110 筆中仍生效 0 筆、34 筆無名稱、有名稱的多為 `TEST`/`測試空域`、108 筆同為 2024-09-03 批次匯入。維持現狀的文字聲明 | `docs/spikes/2026-09-05-caa-temporary-areas.md`(含日後重新評估的一行檢查指令) | ✅ 08 已評估(2026-09-05,NO-GO) |
+| R2-P2-1 | a11y 99 分唯一失分:圖例的 `<h4>` 跳過 h3(該區塊前一個標題是 `<h2>`) | Lighthouse `heading-order` → `div#mapLegend > div.map-legend-group > h4`;`app/src/map/panel.ts:300` | 09 |
+| R2-P2-2 | 沒有 `og:*` / `canonical` meta;分享到社群或通訊軟體沒有預覽卡 | `app/index.html:1-14` | 09 |
+| R2-P2-3 | 三層 fill 重疊時 click 依註冊順序「最後贏」,同一點落在 2 個場域只看得到 1 個(第一輪 P3-2,未處理) | `app/src/main.ts:498-503`;`interactions.ts:185` 註解明說「不做 queryRenderedFeatures」 | 12 |
+| R2-P2-4 | 底圖不可達時整個地圖 UI(含 GPS、場域下拉)不會初始化——`await style.load` 之後才接線(第一輪 P3-3,未處理)。GPS 判定根本不需要底圖 | `app/src/main.ts:406-411` | 12 |
+| R2-P2-5 | 375px 版面不溢出,但地圖只有 **351×197 px**(`aspect-ratio: 16/9` 沒有行動版例外),幾乎不能操作 | `base.css:2305-2309`;2026-09-05 實機截圖 | 13 |
+| R2-P2-6 | `如何開啟網站.md` 與 `打開新版網站.bat` 的定位已變(網站上線了,它們只是 dev server 啟動器),文件第一段已改但檔名與 .bat 內文仍像「這是開網站的方法」 | 根目錄 | 14 |
 
 ### P3 — 有更好
 
-| # | 問題 | 證據 | 建議 |
+| # | 問題 | 證據 | 建議 / 計畫 |
 |---|---|---|---|
-| P3-1 | zod 對每個座標對跑 `.refine()` bbox 檢查:17,370 + 7,222 次閉包呼叫,同步阻塞主執行緒,每次載入都跑 | `app/src/data/schema.ts` positionSchema | 改為 collection 層級一次性 bbox 檢查,或搬進 Web Worker |
-| P3-2 | 三層 fill 重疊時 click 依註冊順序「最後贏」,同一點落在 2 個場域只看得到 1 個 | `main.ts:527-541`、`interactions.ts` | 用 `queryRenderedFeatures` 列出全部命中,面板顯示清單 |
-| P3-3 | 底圖不可達時整個地圖 UI(含 GPS)不會初始化——`await style.load` 之後才綁事件 | `main.ts:420-424` | GPS 判定不依賴底圖,可先綁;或給 style.load 加逾時 |
-| P3-4 | CAA 原始快照每次 3 MB(gzip)進 repo,每月抓一次一年 36 MB | `pipeline/data/raw/caa/` | 只保留最近 N 份,或 `.gitignore` 掉原始檔只留 `source.json` 的 hash |
-| P3-5 | 民航局綠區(試辦開放區)被刻意排除。決定是對的,但應在 UI 上有一行說明,不只在 coverageNote | `pipeline/assemble_caa.py` | 在圖例民航局群組下加一行小字 |
-| P3-6 | `content.ts` 的 `metadata.updatedAt = "2026-06-29"` 已過時且無人渲染 | `app/src/data/content.ts:20` | 刪除或改由 build 時注入 |
-| P3-7 | 分支叫 `master`;無 `.nvmrc` / Python 版本檔 | — | `git branch -m main`;加 `.nvmrc`(22)、`pipeline/.python-version`(3.9) |
-| P3-8 | ~~`npm run test:e2e:pwa`(離線驗證)本輪沒跑~~ | 部署前已跑,1 passed | ✅ 07 已完成(2026-09-05) |
+| R2-P3-1 | `PROJECT_RECOVERY_PLAN.md`(503 行,2026-07-03)是歷史文件卻仍被 `ROADMAP` §9、`ACCEPTANCE`、三個 `.ts` 檔註解當現行文件引用;`ACCEPTANCE.md` 866 行、24 個章節,接手前的 9 輪紀錄與本輪混在一起 | `docs/` | 14:歸檔到 `docs/history/`,`ACCEPTANCE.md` 只留本輪 |
+| R2-P3-2 | `content.ts` 的 `metadata.updatedAt = "2026-06-29"` 已過時且無人渲染(第一輪 P3-6) | `app/src/data/content.ts:20`、`schema.ts:27`、`types.ts:113` | 14 |
+| R2-P3-3 | CAA 原始快照每次 3 MB(gzip)進 repo,每月抓一次一年 36 MB(第一輪 P3-4) | `pipeline/data/raw/caa/` | 15:保留最近 3 份的清理腳本 |
+| R2-P3-4 | `wrangler` 是 `^4.129.0` 浮動版本;其餘 dev 依賴也是 caret。部署工具鏈飄移不會被任何測試抓到 | `app/package.json:35` | 14:wrangler 釘死;其餘維持(有 lockfile) |
+| R2-P3-5 | `mapEnlarge.spec.ts` 焦點循環測試曾在全套並行時失敗一次,未重現、產物已覆蓋,現以 `test.slow()` 處理。**若再發生一次就是真 bug** | `app/e2e/mapEnlarge.spec.ts:40` | 無計畫;記在這裡 |
+| R2-P3-6 | Lighthouse `unused-javascript` 148 KiB(MapLibre 內未用到的功能)、`valid-source-maps`(engine chunk 無 source map) | Lighthouse | 11 會評估;source map 對正式站不是必需 |
+
+### 已重新評估、關閉的舊項目
+
+| 舊編號 | 結論 |
+|---|---|
+| 第一輪 P3-1(zod 每座標 refine 阻塞主執行緒) | **作廢**。實測 zod 驗 `no-fly-zones.geojson` 9.9 ms、`districts.geojson` 5.8 ms,不是效能問題 |
+| 第一輪 P3-7(分支改名 `main`) | **不做**。`wrangler pages deploy` 用目前 git 分支名決定「正式 / 預覽」部署,Cloudflare 專案建立時 production branch 設為 `master`;改名會讓之後每次部署都變成預覽網址。細節見第 6 節第 12 條 |
+| 第一輪 P3-5(民航局綠區排除要在 UI 說明) | 已在 `caa-manifest.json` 的 `coverageNote` 與資料橫幅說明,圖例不再加字(圖例已經三組九項,再加會過長)。關閉 |
+
+### 需要你決定的事(計畫裡刻意不做)
+
+**42 筆 demo 場域與 20 個教學標記要不要留?** 它們是 legacy 課堂專題的教學資料,現在撐著 5 個區塊(場域分析、情境、資料表的兩個分頁、風險標記圖層、自動洞察的一部分),佔 DOM 的一大塊、也是「demo 資料 vs 官方資料」混淆的來源。兩條路:
+
+- **留**(現狀):作品集敘事完整(「從課堂專題重建成真資料工具」),但頁面長、效能與 IA 都要一直為它們付成本。
+- **降級或移除**:頁面聚焦在官方資料與 GPS 判定;要刪 5 個區塊、改 KPI、改風險引擎的資料來源(`calculateRisk(readRiskInput(), demoZones)`)、改 20+ 個測試。是一份獨立的大計畫,不在本輪七份裡。
+
+本輪計畫全部以「留」為前提。你決定要刪的話,先講,再另寫計畫。
 
 ---
 
-## 5. 路線圖與計畫檔索引
+## 5. 路線圖與計畫檔索引(第二輪)
 
-所有計畫檔在 `docs/superpowers/plans/`,檔名前綴是**建議順序**。每份都寫成「零脈絡也能做」:確切檔案與行號、要貼的程式碼、要跑的指令與預期輸出、每步 commit。
+所有計畫檔在 `docs/superpowers/plans/`,編號承接第一輪(01–08 已完成)。每份都寫成「零脈絡也能做」:確切檔案與行號、要貼的程式碼、要跑的指令與預期輸出、每個 task 一個 commit。
 
 | 順序 | 計畫檔 | 目標 | 估時 | 相依 |
 |---|---|---|---|---|
-| ✅ 01 | `2026-09-05-01-pipeline-tests.md` | pipeline 補 pytest(geo_utils / pdf_kind / fetch / parse_delta / merge / validate / crosscheck / 交付一致性) | **已完成 2026-09-05,59 個測試** | 無 |
-| ✅ 02 | `2026-09-05-02-frontend-correctness-fixes.md` | 修 P0-1 race、P1-2 重繪常數化、P0-3 腳本護欄、P1-5 死碼與重複 | **已完成 2026-09-05** | 無 |
-| ✅ 03 | `2026-09-05-03-main-ts-decomposition.md` | 把 `initMap()` 拆成 8 個可單測的模組,`main.ts` 回到薄編排層 | **已完成 2026-09-05** | 02 |
-| ✅ 04 | `2026-09-05-04-aria-keyboard-zone-browser.md` | 場域下拉(鍵盤可選 514 處 + 民航局 4 處)、修 ARIA、加 axe E2E | **已完成 2026-09-05** | 03 |
-| ✅ 05 | `2026-09-05-05-information-architecture.md` | 刪 §charts 重複區塊、重量圖搬進法規區、導覽補齊 | **已完成 2026-09-05** | 03(同檔衝突,不可平行) |
-| ✅ 06 | `2026-09-05-06-css-consolidation.md` | 合併 `.kpi-card`/`h1`/`html` 重複規則、刪死選擇器、加 375px;以 computed-style 快照證明零視覺回歸 | **已完成 2026-09-05** | 05 |
-| ✅ 07 | `2026-09-05-07-deployment.md` | Cloudflare Pages 部署 + 快取標頭 + PWA 離線驗證 + 公開網址回填文件 | **已完成 2026-09-05** | 無,可隨時做 |
-| ✅ 08 | `2026-09-05-08-caa-temporary-areas-spike.md` | 2 小時 spike:民航局臨時/緊急管制區能不能可靠取得 | **已完成 2026-09-05(25 分鐘),結論 NO-GO** | 無 |
+| 09 | `2026-09-05-09-online-correctness.md` | 軟 404 修正(`404.html` / `robots.txt` / `sitemap.xml`)、loader 拒收 HTML、og/canonical meta、圖例標題層級 → a11y 100、部署驗證加 4 項 | 0.5 天 | 無 |
+| 10 | `2026-09-05-10-performance-first-paint.md` | **先儀表化再動手**:`performance.mark` + Playwright 追蹤腳本 + Lighthouse 腳本;然後 preconnect、首屏不等地圖、區塊分段渲染。驗收:行動 ≥ 70 / 桌機 ≥ 85(達不到就把實測數字記下來,進 11) | 1 天 | 09(部署驗證) |
+| 11 | `2026-09-05-11-performance-map-init.md` | 依 10 的量測決定:GeoJSON source `maxzoom`/`tolerance`、圖層分幀加入、engine chunk 預載、terrain source 延後。每個 task 都有「量到沒改善就回退」條款 | 1 天 | 10 |
+| 12 | `2026-09-05-12-map-interaction-correctness.md` | 單一 click resolver(`queryRenderedFeatures`)列出全部命中;底圖失敗 GPS 與場域下拉照常可用(style.load 逾時) | 1 天 | 10(同動 `main.ts`,不可平行) |
+| 13 | `2026-09-05-13-css-round2-mobile-map.md` | 重複度盤點腳本進 repo;24 個 ≥3 份 + 52 個 2 份合併(快照零回歸);375px 地圖高度 | 1 天 | 無(只動 CSS) |
+| 14 | `2026-09-05-14-project-hygiene.md` | `initMap` 再抽成 wiring 模組(≤ 150 行)、覆蓋率補到 ≥ 93%、README 去寫死數字、歷史文件歸檔、`updatedAt` 刪除、wrangler 釘版、.bat 定位 | 1 天 | 12(同動 `main.ts`) |
+| 15 | `2026-09-05-15-pipeline-reissue-rehearsal.md` | `COLUMN_SEQS` 改由欄頭與主表推導、完整重新公告 dry-run 腳本、CAA 快照保留策略、`docs/RUNBOOK-資料換期.md` | 1 天 | 無 |
 
-**建議執行順序**:01 → 02 → 03 → 04 → 05 → 06,07 與 08 可插在任何空檔。01 放最前面是因為資料是這個專案的命脈,而它現在完全沒有回歸保護;03 之前先做 02,因為 02 的三個小修改都落在會被 03 搬動的區塊,先修再搬比較不容易漏。
+**建議執行順序**:09 → 10 → 11 → 12 → 13 → 14 → 15。09 先做是因為它是 P0 且最小;10/11/12/14 都動 `main.ts`,**必須依序、不可平行**;13 與 15 不碰 `main.ts`,可以插在任何空檔(例如 10 量測跑很久的時候)。
 
-**不要平行做 03/04/05**:三者都動 `app/src/main.ts`,會互相衝突。
+**計畫裡的程式碼都是 2026-09-05 針對當時的檔案內容寫的,沒有實際執行過。** 施工時若貼上去型別不合或測試沒過,先看是不是檔案在計畫寫成之後被前一份計畫改動了(10 之後 `main.ts` 行號會大幅變動,12/14 都有註明)。修正原則是**忠於計畫的意圖與驗收條件**,不是忠於逐字的程式碼。
 
 ---
 
@@ -155,16 +170,20 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 
 執行任何計畫前先讀完。這些不是風格偏好,每一條背後都有已經發生過的事故。
 
-1. **根目錄 `index.html` / `css/` / `js/` / `README.md`(legacy)不可修改。** 它們是 `tests/*.fixture.json` 保真測試的比對基準。
-2. **絕不輸出「可以飛」「合法」等准駁用語。** 唯一例外是免責聲明句「本工具不會輸出『可以飛』或『合法』等結論」。`tests/mapPanel.test.ts` 的 `FORBIDDEN_VERDICT_WORDS` 與 `e2e/gpsCheck.spec.ts` 會擋。
-3. **版次、日期、處數一律來自 `public/data/zones-manifest.json` / `caa-manifest.json`。** 不得在 `content.ts`、`index.html`、任何 `.ts` 裡寫死 517、2026-07-24 這類值。測試要斷言「畫面 === manifest」,不是字面值。
-4. **不得為了讓測試過而改預期值或跳過測試。** 測試失敗 = 程式或計畫有錯,先查哪一邊。
-5. **民航局圖層取不到時 UI 必須明說「未能比對」**,不能讓「沒命中」看起來像「已確認安全」。
-6. **標點慣例**:程式碼撰寫的 UI 字串用半形 `,` `;` `(` `)` `:`;`content.ts` 由 legacy 抽出的資料維持全形 `，`。混用會讓測試的字串比對莫名失敗。
-7. **每個 task 結尾都要跑該計畫指定的驗證指令並貼出結果**,然後 commit。Commit 訊息用繁體中文、說明「為什麼」,結尾加 `Co-Authored-By: Claude <noreply@anthropic.com>`(換成你實際的模型名)。
-8. **不要重跑 `app/scripts/consolidate-legacy-css.mjs`**(整檔覆寫 `base.css`)與 `extract-legacy-content.mjs`(倒灌寫死版次;計畫 02 會加程式護欄)。
-9. Python 是 **3.9**:不要用 `match`、`X | Y` 執行期型別、`list[str]` 以外的新語法(檔頭都有 `from __future__ import annotations`,型別註解可以用 `|`)。
-10. Windows 環境:shell 是 Git Bash;Python 腳本輸出中文要 `PYTHONIOENCODING=utf-8`;路徑含中文與空格,一律加引號。
+1. **根目錄 `index.html` / `css/` / `js/` / `README.md`(legacy)不可修改。** 它們是 `tests/*.fixture.json` 保真測試的比對基準。要改「從 legacy 抽出來的資料」一律改在抽取腳本的邊界(先例:`app/scripts/extract-risk-points.mjs` 的 `normalizeAnnouncementReference`)。
+2. **絕不輸出「可以飛」「合法」等准駁用語。** 唯一例外是免責聲明句。`tests/mapPanel.test.ts` 的 `FORBIDDEN_VERDICT_WORDS` 與 `e2e/gpsCheck.spec.ts` 會擋。
+3. **版次、日期、處數一律來自 `public/data/zones-manifest.json` / `caa-manifest.json`。** 不得在 `content.ts`、`index.html`、任何 `.ts` 裡寫死 517、2026-07-24 這類值。`tests/deliveredCopy.test.ts` 會掃交付資料。
+4. **不得為了讓測試過而改預期值或跳過測試。** 測試失敗 = 程式或計畫有錯,先查哪一邊。唯一允許改預期值的情況是「預期值本身被證明是錯的」,而且證據要寫進 commit 與該檔(先例:`expected.json` 的 `inlineCoordPairs` 9015 → 9018)。
+5. **民航局圖層取不到時 UI 必須明說「未能比對」**,不能讓「沒命中」看起來像「已確認安全」。同理,**底圖取不到時**(計畫 12)也要明說,不能靜默。
+6. **標點慣例**:程式碼撰寫的 UI 字串用半形 `,` `;` `(` `)` `:`;`content.ts` 由 legacy 抽出的資料維持全形 `，`。
+7. **每個 task 結尾都要跑該計畫指定的驗證指令並貼出結果**,然後 commit(pre-commit hook 會自動跑型別與 lint,約 20 秒)。Commit 訊息用繁體中文、說明「為什麼」,結尾加 `Co-Authored-By: Claude <noreply@anthropic.com>`(換成你實際的模型名)。
+8. **不要重跑 `app/scripts/consolidate-legacy-css.mjs`**(整檔覆寫 `base.css`)。`extract-legacy-content.mjs` 有 ACK_FLAG 護欄。
+9. Python 是 **3.9**:不要用 `match`、執行期 `X | Y` 型別(檔頭都有 `from __future__ import annotations`,型別註解可以用 `|`)。
+10. Windows 環境:shell 是 Git Bash;Python 腳本輸出中文要 `PYTHONIOENCODING=utf-8`;`python - <<'PY'` 這種 heredoc 要加 `PYTHONUTF8=1` 否則中文 pattern 會 mojibake;路徑含中文與空格,一律加引號;Python 讀不到 Git Bash 的 `/tmp`,暫存檔用 `$SP`(scratchpad)或專案內路徑。
+11. **CSS 改動一律先抓 computed-style 快照再改、改完 diff**(`app/scripts/css-snapshot.mjs`,用法見檔頭)。第一輪合併 `.kpi-card` 時位置放錯,是快照抓出 22 處差異才發現——同特異度的規則,**順序就是語意**。
+12. **不要把分支改名為 `main`**。`wrangler pages deploy` 以目前 git 分支名判斷部署到正式還是預覽環境,Cloudflare 專案的 production branch 是 `master`;改名後每次部署都會落到 `<hash>.taichung-drone-guide.pages.dev` 預覽網址,正式網址不更新。真要改,`deploy` 指令要同時加 `--branch master`。
+13. **效能工作必須先量再改、改完再量,把數字貼進 commit**(計畫 10 Task 1 的兩支腳本)。「感覺變快」不算;第一輪 P3-1 就是憑推測寫進 ROADMAP、實測只有 10 ms 的例子。
+14. **10 / 11 / 12 / 14 都動 `app/src/main.ts`,只能依序做**。13 與 15 可插隊。
 
 ---
 
@@ -174,10 +193,10 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 cd "<專案根目錄>"
 git status --short && git log --oneline | head -3      # 應為乾淨、最新 commit 是你預期的
 cd pipeline && PYTHONIOENCODING=utf-8 .venv/Scripts/python check_freshness.py --all   # 看結論那一行
-cd ../app && npm run typecheck && npm run test 2>&1 | tail -3 && npm run test:e2e 2>&1 | tail -3
+cd ../app && npm run verify:fast 2>&1 | tail -8         # 型別 x2 / lint / 399 單元 / 82 pytest,約 90 秒
 ```
 
-三段都綠再開始。如果 `check_freshness.py` 回報官方有更新,**先處理資料**(流程在 `app/README.md`〈資料更新〉),再做計畫裡的事——資料錯的時候,其他改進都是在裝飾一個錯的東西。
+三段都綠再開始。如果 `check_freshness.py` 回報官方有更新,**先處理資料**(`app/README.md`〈資料更新〉;計畫 15 完成後改看 `docs/RUNBOOK-資料換期.md`),再做計畫裡的事——資料錯的時候,其他改進都是在裝飾一個錯的東西。
 
 ---
 
@@ -187,23 +206,27 @@ cd ../app && npm run typecheck && npm run test 2>&1 | tail -3 && npm run test:e2
 
 ```
 請先讀 docs/ROADMAP.md 的第 6 節與第 7 節並跑健檢。
-然後用 superpowers:executing-plans 執行 docs/superpowers/plans/2026-09-05-01-pipeline-tests.md,
+然後用 superpowers:executing-plans 執行 docs/superpowers/plans/2026-09-05-09-online-correctness.md,
 一次一個 task,每個 task 結尾把驗證指令的實際輸出貼給我,commit 後停下來等我確認再做下一個。
 ```
 
 (把檔名換成你要做的計畫。)幾個原則:
 
-- **一次一份計畫、一次一個 task。** 不要叫它「把 01 到 06 全部做完」——每個 task 都有 commit 與驗收點,是為了讓你能在任何一步喊停或回退。
-- 計畫裡的程式碼是**2026-09-05 針對當時的檔案內容寫的,沒有實際執行過**。如果 executor 回報某段貼上去型別不合或測試沒過,先看是不是檔案在計畫寫成之後被前一份計畫改動了(計畫 03 之後 `main.ts` 行號會大幅變動,04/05 都有註明)。修正的原則是**忠於計畫的意圖與驗收條件**,不是忠於逐字的程式碼。
-- executor 說「做完了」時,你自己跑第 7 節的三段指令。不要只看它的回報。
-- 若 executor 想「順便」重構計畫範圍外的東西,叫它記到 ROADMAP 第 4 節的表格裡,不要做。
+- **一次一份計畫、一次一個 task。** 每個 task 都有 commit 與驗收點,是為了讓你能在任何一步喊停或回退。
+- executor 說「做完了」時,你自己跑第 7 節的三段指令,再跑 `npm run deploy:verify`。不要只看它的回報。
+- 效能計畫(10、11)的每個 task 都要求貼出**改前 / 改後**的量測數字。沒有數字的「做完了」不算完成。
+- 若 executor 想「順便」重構計畫範圍外的東西,叫它記到第 4 節的表格裡,不要做。
+- 做完一份計畫,叫 executor 把 ROADMAP 第 4 節對應列改成「✅ NN 已完成(日期)」、第 5 節索引打勾——這份文件必須永遠反映現況。
 
 ---
 
 ## 9. 相關文件
 
-- `docs/PROJECT_RECOVERY_PLAN.md` — 2026-07-03 的原始重建規劃(含已更正的民航局資料結論)
-- `docs/ACCEPTANCE.md` — 逐階段驗收紀錄(接手前 + 本輪)
-- `app/README.md` — 前端架構、資料溯源、更新流程、測試
+- `docs/superpowers/plans/2026-09-05-09…15-*.md` — 第二輪七份計畫(本文件第 5 節)
+- `docs/superpowers/plans/2026-09-05-01…08-*.md` — 第一輪八份計畫(已完成,歷史參考)
+- `docs/ACCEPTANCE.md` — 逐階段驗收紀錄(計畫 14 會把 2026-07 的部分歸檔到 `docs/history/`)
+- `docs/spikes/2026-09-05-caa-temporary-areas.md` — 臨時管制區 NO-GO 的證據與重新評估指令
+- `app/README.md` — 前端架構、資料溯源、更新流程、關卡、部署
 - `pipeline/data/processed/*/VERIFICATION.md` `CROSSCHECK.md` — 資料驗證證據
-- `<本機路徑>` — 本輪的稽核與計畫原稿(在使用者的 Claude 設定目錄,不在 repo 內)
+- `pipeline/data/reference-sources.json` — 界線與法規的基準與人工確認日期
+- `docs/PROJECT_RECOVERY_PLAN.md` — 2026-07-03 的原始重建規劃(歷史文件)
