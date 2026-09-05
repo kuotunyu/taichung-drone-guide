@@ -4,12 +4,19 @@
 import { describe, expect, it, vi } from "vitest";
 import { disableTerrain, enableTerrain, TERRAIN_SOURCE_ID } from "../src/map/layers/terrain.ts";
 
-function createFakeMap(pitch: number) {
+function createFakeMap(pitch: number, hasSource = false) {
+  // getSource / addSource 是必要的:enableTerrain 現在會在第一次啟用時自行註冊
+  // terrain source(計畫 11 Task 4——沒開 3D 就不該有地形 source)。
+  let source: unknown = hasSource ? {} : undefined;
   return {
     setTerrain: vi.fn(),
     setSky: vi.fn(),
     getPitch: vi.fn(() => pitch),
     easeTo: vi.fn(),
+    getSource: vi.fn(() => source),
+    addSource: vi.fn(() => {
+      source = {};
+    }),
   };
 }
 
@@ -18,6 +25,20 @@ describe("enableTerrain", () => {
     const map = createFakeMap(0);
     enableTerrain(map as never);
     expect(map.setTerrain).toHaveBeenCalledWith({ source: TERRAIN_SOURCE_ID, exaggeration: 1.5 });
+  });
+
+  it("第一次啟用時自行註冊 terrain source(啟動路徑不再預先註冊)", () => {
+    const map = createFakeMap(0);
+    enableTerrain(map as never);
+    expect(map.addSource).toHaveBeenCalledTimes(1);
+    expect(map.addSource).toHaveBeenCalledWith(TERRAIN_SOURCE_ID, expect.objectContaining({ type: "raster-dem" }));
+  });
+
+  it("source 已存在時不重複註冊(重複按 3D 不會炸)", () => {
+    const map = createFakeMap(0, true);
+    enableTerrain(map as never);
+    expect(map.addSource).not.toHaveBeenCalled();
+    expect(map.setTerrain).toHaveBeenCalledTimes(1);
   });
 
   it("同時設定天空", () => {

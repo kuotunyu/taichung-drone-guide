@@ -21,6 +21,9 @@ export function addTerrainSource(map: maplibregl.Map): void {
 
 /** 開啟地形 + 天空 + 傾斜視角(和平山區等丘陵地形才看得出起伏)。 */
 export function enableTerrain(map: maplibregl.Map): void {
+  // source 改成按下 3D 才註冊:沒開 3D 就不該有地形 source,啟動路徑也少一個 source。
+  // 重複按不會重複註冊。
+  if (!map.getSource(TERRAIN_SOURCE_ID)) addTerrainSource(map);
   map.setTerrain({ source: TERRAIN_SOURCE_ID, exaggeration: 1.5 });
   map.setSky({
     "sky-color": "#88c6fc",
