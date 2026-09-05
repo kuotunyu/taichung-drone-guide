@@ -107,8 +107,17 @@ const snapshot = {};
 for (const width of WIDTHS) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   await page.goto("http://localhost:5180/", { waitUntil: "domcontentloaded" });
+  // 必須等 initMap 跑完:地圖側欄與圖例是非同步填的,早一步抓到的是空面板,
+  // 於是 .map-detail-panel 的高度與整份文件高度都會和下一次不一樣——那是內容差異,
+  // 不是 CSS 回歸,會把 diff 淹掉。等到與 e2e/helpers/mocks.ts 相同的就緒信號為止。
   await page.waitForSelector("#kpiGrid .kpi-card");
-  await page.waitForTimeout(800);
+  await page.waitForSelector("#mapViewFilter [data-map-view]", { state: "attached" });
+  await page.waitForFunction(() => {
+    const panel = document.querySelector("#mapDetailPanel");
+    const legend = document.querySelector("#mapLegend");
+    return (panel?.textContent?.trim().length ?? 0) > 0 && (legend?.textContent?.trim().length ?? 0) > 0;
+  });
+  await page.waitForTimeout(1200);
   const result = await page.evaluate(
     ({ selectors, pseudo, props }) => {
       const pick = (style) => Object.fromEntries(props.map((p) => [p, style.getPropertyValue(p)]));
