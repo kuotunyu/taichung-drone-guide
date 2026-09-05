@@ -1,0 +1,56 @@
+// 部署後驗證:對公開網址做三件事——(1) 標頭是否照 _headers 生效;(2) 資料版次與 repo 一致;
+// (3) 真瀏覽器載入後關鍵 UI 存在。用法:node scripts/verify-deploy.mjs https://taichung-drone-guide.pages.dev
+//
+// 為什麼要有這支:部署是「本地 build 的產物被搬到別的伺服器」,中間任何一步出錯
+// (檔案漏傳、_headers 沒生效、部署的是舊 dist)在本地測試都看不出來。
+import { readFileSync } from "node:fs";
+import { chromium } from "@playwright/test";
+
+const base = process.argv[2]?.replace(/\/$/, "");
+if (!base) {
+  console.error("用法:node scripts/verify-deploy.mjs <https://網址>");
+  process.exit(2);
+}
+let failures = 0;
+const check = (ok, message) => {
+  console.log(`${ok ? "PASS" : "FAIL"} ${message}`);
+  if (!ok) failures += 1;
+};
+
+// (1) 標頭
+const dataHead = await fetch(`${base}/data/zones-manifest.json`, { method: "HEAD" });
+check(/max-age=3600/.test(dataHead.headers.get("cache-control") ?? ""), "/data/* Cache-Control 含 max-age=3600");
+// 查 `/` 而不是 `/index.html`:Pages 把後者 308 轉址到前者,量 /index.html 只會量到
+// 轉址回應的標頭,量不到使用者真正收到的那份 HTML。
+const indexHead = await fetch(`${base}/`, { method: "HEAD" });
+check(/no-cache/.test(indexHead.headers.get("cache-control") ?? ""), "/ Cache-Control no-cache");
+check(indexHead.headers.get("x-content-type-options") === "nosniff", "X-Content-Type-Options nosniff");
+
+// (2) 資料版次與本地 repo 一致
+const local = JSON.parse(readFileSync(new URL("../public/data/zones-manifest.json", import.meta.url), "utf8"));
+const remote = await (await fetch(`${base}/data/zones-manifest.json`)).json();
+check(remote.announcementVersion === local.announcementVersion, `遠端版次 ${remote.announcementVersion} == 本地`);
+check(remote.zoneCount === local.zoneCount, `遠端處數 ${remote.zoneCount} == 本地 ${local.zoneCount}`);
+check(
+  remote.files["no-fly-zones.geojson"].sha256 === local.files["no-fly-zones.geojson"].sha256,
+  "no-fly-zones.geojson sha256 一致",
+);
+
+// (3) 真瀏覽器
+const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+await page.goto(base, { waitUntil: "domcontentloaded" });
+await page.waitForSelector("#mapLegend li", { timeout: 60_000 });
+check((await page.locator("#zoneCount").textContent())?.trim() === String(local.zoneCount), "hero 處數 = manifest");
+check((await page.locator("#mapDataStatus").textContent())?.includes(local.announcementVersion) === true, "橫幅含版次");
+check((await page.locator("#mapLayerToggles input").count()) === 4, "四個圖層開關");
+check((await page.locator("#gpsResult").textContent())?.includes("尚未查詢") === true, "GPS 卡片就緒");
+// 官方場域下拉(計畫 04):514 處 + 民航局 4 處,是鍵盤使用者的唯一入口
+check((await page.locator("#mapZoneSelect optgroup").count()) >= 29, "場域下拉的行政區分組 >= 29");
+check(errors.length === 0, `零 pageerror(${errors.length})`);
+await browser.close();
+
+console.log(failures === 0 ? "部署驗證全部通過" : `${failures} 項失敗`);
+process.exit(failures === 0 ? 0 : 1);

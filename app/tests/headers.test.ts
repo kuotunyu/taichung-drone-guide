@@ -23,7 +23,10 @@ describe("public/_headers", () => {
   it("hash 命名的 assets 永久快取", () => {
     expect(ruleFor("/assets/*")).toMatch(/immutable/);
   });
-  it("index.html 與 sw.js 不快取,PWA 才能更新", () => {
+  it("入口 HTML 與 sw.js 不快取,PWA 才能更新", () => {
+    // 「/」是使用者實際拿到 HTML 的路徑;Pages 把 /index.html 308 轉址到它,
+    // 所以只寫 /index.html 規則會套在轉址回應上而不是內容上(部署後驗證抓到過)。
+    expect(ruleFor("/")).toMatch(/no-cache/);
     expect(ruleFor("/index.html")).toMatch(/no-cache/);
     expect(ruleFor("/sw.js")).toMatch(/no-cache/);
   });

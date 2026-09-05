@@ -9,6 +9,12 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Cloudflare Pages 會把 /index.html 以 308 轉址到 /,使用者實際收到的 HTML 在 / ——
+# 只寫 /index.html 的話規則只會套在那個轉址回應上,真正的入口拿到的是 Pages 預設值。
+# 兩條都留:/ 管實際內容,/index.html 管轉址。
+/
+  Cache-Control: no-cache
+
 /index.html
   Cache-Control: no-cache
 
