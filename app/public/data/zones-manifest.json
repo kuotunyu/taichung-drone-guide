@@ -4,7 +4,7 @@
   "announcementVersion": "115年度第2次修正",
   "announcedAt": "2026-07-23",
   "effectiveAt": "2026-07-24",
-  "generatedAt": "2026-09-04T17:09:33.739011+00:00",
+  "generatedAt": "2026-09-05T05:08:22.856760+00:00",
   "zoneCount": 517,
   "featureCount": 514,
   "restrictionCounts": {
@@ -19,9 +19,9 @@
   "updateCycleMonths": 6,
   "files": {
     "no-fly-zones.geojson": {
-      "bytes": 713950,
-      "gzipBytes": 133856,
-      "sha256": "14e305f8a6d89ec87a522d4a897ec5e5d065fb25db83e4826e32f8c65dd47075"
+      "bytes": 713906,
+      "gzipBytes": 133824,
+      "sha256": "545b78a87771cea6460ddd34a22ff1e23a5fbca32a136ebd551e18ddbcd9a99c"
     }
   },
   "basedOn": {

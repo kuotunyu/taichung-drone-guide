@@ -83,6 +83,63 @@ def repair_middle_line(line: str, stats: dict) -> str:
     return line
 
 
+# 名稱欄不該出現座標特徵:分號,或緊湊 DMS 的經緯度前綴。
+# 「中334 精密園區 40000T 配水池」這種合法名稱有 5 位連續數字,所以不能用「數字串長度」當規則。
+# 實測 115-1 全部 515 筆,本規則恰好只命中 1 筆(seq 175 的交錯毀損),零誤判。
+NAME_CONTAMINATED_RE = re.compile(r"[;;]|1[12]\d{5}|2[34]\d{4}")
+
+
+def is_interleaving(merged: str, first: str, second: str) -> bool:
+    """merged 是否恰好是 first 與 second 的一種交錯(各自字元順序不變、不增不減)。
+    標準的 interleaving string DP。"""
+    n, m = len(first), len(second)
+    if n + m != len(merged):
+        return False
+    reachable = [[False] * (m + 1) for _ in range(n + 1)]
+    reachable[0][0] = True
+    for i in range(n + 1):
+        for j in range(m + 1):
+            if not reachable[i][j]:
+                continue
+            if i < n and first[i] == merged[i + j]:
+                reachable[i + 1][j] = True
+            if j < m and second[j] == merged[i + j]:
+                reachable[i][j + 1] = True
+    return reachable[n][m]
+
+
+def unmerge_interleaved(line: str, page_lines: list[str], stats: dict):
+    """find_tables 偶爾會把上一列的最後一個座標行與本列的場域名行,依 x 座標逐字交錯
+    合併成一行(實測 115-1 的 seq 174/175 交界:'1204002.49, 241237.35;' 與
+    '中210 烏日隔離站' 併成 '1中20241000 烏2.4日9,隔 24離12站37.35;')。
+    後果有兩個:場域名變亂碼,而且上一個場域「掉一個頂點、環不閉合」。
+
+    修復不猜、不寫死:同一頁的 get_text() 行序是完好的(表格偵測才會毀損),
+    在那裡找一組「一行是座標、一行是乾淨名稱、兩行恰好能交錯成這一行」的候選。
+    唯一解才還原,零解或多解一律回 None,讓 finish() 的驗證擋下來並說明。
+
+    回傳 (座標行, 名稱行);座標屬於「上一個」場域,名稱是「本列」的。
+    """
+    candidates = []
+    for coord_line in page_lines:
+        if not COORD_RE.match(coord_line):
+            continue
+        remaining = len(line) - len(coord_line)
+        if remaining <= 0:
+            continue
+        for name_line in page_lines:
+            if len(name_line) != remaining or NAME_CONTAMINATED_RE.search(name_line):
+                continue
+            if is_interleaving(line, coord_line, name_line):
+                candidates.append((coord_line, name_line))
+    unique = set(candidates)
+    if len(unique) != 1:
+        return None
+    stats["unmergedLines"] = stats.get("unmergedLines", 0) + 1
+    stats.setdefault("unmergedSamples", []).append({"merged": line, "split": list(candidates[0])})
+    return candidates[0]
+
+
 def find_main_pdf(snapshot_dir: Path) -> Path:
     """以 PDF 內容(而非檔名)辨識主表。檔名每期都會變,內容特徵不會。"""
     try:
@@ -97,15 +154,111 @@ def cell_lines(cell: str | None) -> list[str]:
     return [line.strip() for line in cell.splitlines() if line.strip()]
 
 
+def page_content_lines(page: fitz.Page) -> list[str]:
+    """同一頁的閱讀順序行,已去除假粗體殘影。
+
+    這份 PDF 用「同一行畫兩次、y 相差 0.4pt」的手法模擬粗體(實測第 95/107/136 頁),
+    get_text() 會照實回兩行。那不是重複的頂點,補進幾何會多出零長度線段,
+    所以在這裡就收斂掉——判準是「文字相同且 y 相差不到 1pt」。
+    (字元層級的同類殘影由 repair_middle_line 的 squeeze_doubles 處理。)
+    """
+    lines: list[tuple[str, float]] = []
+    for block in page.get_text("dict")["blocks"]:
+        for line in block.get("lines", []):
+            text = "".join(span["text"] for span in line["spans"]).strip()
+            if text:
+                lines.append((text, line["bbox"][1]))
+    kept: list[str] = []
+    previous: tuple[str, float] | None = None
+    for text, top in lines:
+        if previous is not None and previous[0] == text and abs(previous[1] - top) < 1.0:
+            continue  # 假粗體殘影
+        kept.append(text)
+        previous = (text, top)
+    return kept
+
+
+def reconcile_page_rows(rows: list[list], raw_lines: list[str], page_no: int, stats: dict) -> None:
+    """把 find_tables 在列邊界弄丟的中欄座標行補回正確的列(就地修改 rows)。
+
+    實測 115-1:三個座標行因為落在列的分隔線上而被表格擷取漏掉——第 51 頁那個更是被
+    逐字交錯併進了下一列的場域名(見 unmerge_interleaved)。後果是三個場域各少一個頂點,
+    其中中209 因此環不閉合、被標成 degenerate;接手時這被當成「已知現象」寫進 expected.json,
+    而不是當成 bug。
+
+    修法不猜:同一頁 get_text() 的行序完整且正確,以它為準比對中欄的座標行。
+    漏掉的行依原始行序歸給「起始行序仍在它之前的最後一列」——被弄丟的一律是某列的
+    最後一個座標,所以接在該列末尾。補完仍對不上就 raise,不靜默略過。
+    """
+    raw_index: dict[str, list[int]] = {}
+    for index, text in enumerate(raw_lines):
+        raw_index.setdefault(text, []).append(index)
+
+    cursor: dict[str, int] = {}
+
+    def consume(text: str) -> int | None:
+        positions = raw_index.get(text)
+        if not positions:
+            return None
+        taken = cursor.get(text, 0)
+        if taken >= len(positions):
+            return None
+        cursor[text] = taken + 1
+        return positions[taken]
+
+    used: set[int] = set()
+    row_start: list[int | None] = []
+    for _, c1, _ in ((r[0], r[1], r[2]) for r in rows):
+        positions = [consume(line) for line in c1]
+        found = [p for p in positions if p is not None]
+        used.update(found)
+        row_start.append(min(found) if found else None)
+
+    missing = [
+        index
+        for index, text in enumerate(raw_lines)
+        if index not in used and COORD_RE.match(text)
+    ]
+    if not missing:
+        return
+
+    for index in missing:
+        target = None
+        for row_number, start in enumerate(row_start):
+            if start is not None and start < index:
+                target = row_number
+        if target is None:
+            raise StructuralError(
+                f"第 {page_no} 頁的座標行 {raw_lines[index]!r} 補不回任何資料列"
+            )
+        rows[target][1].append(raw_lines[index])
+        stats["recoveredCoordLines"] = stats.get("recoveredCoordLines", 0) + 1
+        stats.setdefault("recoveredCoordSamples", []).append(
+            {"page": page_no, "coord": raw_lines[index], "row": target}
+        )
+
+
 def iter_data_rows(doc: fitz.Document, stats: dict):
-    """逐頁 find_tables,過濾 furniture 列,產出 (page_no, c0, c1lines, c2lines)。"""
+    """逐頁 find_tables,過濾 furniture 列,產出 (page_no, c0, c1lines, c2lines)。
+
+    中欄在產出前經過三道修復,順序有意義:
+    1. repair_middle_line —— 字元層級的假粗體殘影。
+    2. unmerge_interleaved —— 上一列的最後座標被逐字交錯併進本列場域名;拆開後
+       座標先從本列移除,交給第 3 步依原始行序歸位(它屬於上一列,不是本列)。
+    3. reconcile_page_rows —— 把表格擷取在列邊界漏掉的座標行補回正確的列。
+    """
     for page_index in range(doc.page_count):
-        tables = doc[page_index].find_tables().tables
+        page = doc[page_index]
+        page_no = page_index + 1
+        tables = page.find_tables().tables
         if len(tables) != 1:
-            raise StructuralError(f"第 {page_index + 1} 頁偵測到 {len(tables)} 個表格(預期 1)")
+            raise StructuralError(f"第 {page_no} 頁偵測到 {len(tables)} 個表格(預期 1)")
         table = tables[0]
         if table.col_count != 3:
-            raise StructuralError(f"第 {page_index + 1} 頁表格欄數 {table.col_count}(預期 3)")
+            raise StructuralError(f"第 {page_no} 頁表格欄數 {table.col_count}(預期 3)")
+
+        raw_lines = page_content_lines(page)
+        rows: list[list] = []
         for row in table.extract():
             c0 = (row[0] or "").strip()
             c1 = [repair_middle_line(line, stats) for line in cell_lines(row[1])]
@@ -114,7 +267,19 @@ def iter_data_rows(doc: fitz.Document, stats: dict):
                 continue
             if c0.startswith(FURNITURE_PREFIXES):
                 continue
-            yield page_index + 1, c0, c1, c2
+            repaired: list[str] = []
+            for line in c1:
+                if not is_middle_token(line) and NAME_CONTAMINATED_RE.search(line):
+                    pair = unmerge_interleaved(line, raw_lines, stats)
+                    if pair is not None:
+                        repaired.append(pair[1])  # 只留名稱;座標由 reconcile 歸位
+                        continue
+                repaired.append(line)
+            rows.append([c0, repaired, c2])
+
+        reconcile_page_rows(rows, raw_lines, page_no, stats)
+        for c0, c1, c2 in rows:
+            yield page_no, c0, c1, c2
 
 
 class ZoneBuilder:
@@ -169,6 +334,13 @@ class ZoneBuilder:
         if not self.mgmt_lines:
             raise StructuralError(f"項次 {self.seq} 沒有管理事項文字")
         raw_name = "".join(self.name_lines)
+        if NAME_CONTAMINATED_RE.search(raw_name):
+            raise StructuralError(
+                f"項次 {self.seq} 的場域名含座標特徵 {raw_name!r}——"
+                "極可能是表格擷取把上一列的座標行與本列的場域名逐字交錯合併,"
+                "而 unmerge_interleaved 未能在同頁原始文字中證明如何還原。"
+                "不得以此名稱產出資料(接手時它就這樣進了交付檔)。"
+            )
         id_match = re.match(r"^(中\d+)\s*(.*)$", raw_name)
         zone_id, name = (
             (id_match.group(1), id_match.group(2) or raw_name) if id_match else (raw_name, raw_name)
