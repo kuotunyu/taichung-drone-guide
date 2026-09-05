@@ -8,16 +8,21 @@ export function afterFirstPaint(): Promise<void> {
       setTimeout(resolve, 0);
       return;
     }
-    // 背景分頁不會觸發 rAF。只等 rAF 的話,使用者用「在新分頁開啟」點進來時會一直卡在
-    // 「資料載完、地圖沒掛」,切過去才開始掛(實測:隱藏分頁的標記停在 map:data-loaded)。
-    // 加一道保險:可見分頁兩次 rAF 約 32 ms 就回來,走不到這條;隱藏分頁則照常完成初始化,
-    // 只是「等第一幀」在那裡本來就沒有意義。
-    const fallback = setTimeout(resolve, 200);
-    raf(() =>
-      raf(() => {
-        clearTimeout(fallback);
-        resolve();
-      }),
-    );
+    let settled = false;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    // 隱藏分頁不會觸發 rAF。只等 rAF 的話,使用者用「在新分頁開啟」點進來會一直卡在
+    // 「資料載完、地圖沒掛」(實測:隱藏分頁的標記停在 map:data-loaded、#map 沒有子節點)。
+    //
+    // 但保險**只在一開始就隱藏時**才裝。可見分頁維持純 rAF 等待:行動版 CPU 節流下
+    // 兩次 rAF 可能超過 200 ms,若無條件裝計時器,保險會先放行而抵銷「等第一幀」的效益
+    // ——線上實測這樣做讓行動版 LCP 多了約 1.2 秒、分數從 56 掉到 51。
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+      setTimeout(finish, 200);
+    }
+    raf(() => raf(finish));
   });
 }

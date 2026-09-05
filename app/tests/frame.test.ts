@@ -26,6 +26,7 @@ describe("afterFirstPaint", () => {
 
   it("rAF 一直不觸發時(背景分頁)200 ms 後仍然 resolve", async () => {
     // 這條擋的是真的踩過的狀況:隱藏分頁不觸發 rAF,地圖就永遠停在資料載完但沒掛載。
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     vi.stubGlobal("requestAnimationFrame", () => 1);
     // 只假造 setTimeout:vi.useFakeTimers() 預設連 requestAnimationFrame 一起假造,
     // 會蓋掉上面那個「永遠不回呼」的 stub,測試就測不到背景分頁的情境了。
@@ -40,6 +41,22 @@ describe("afterFirstPaint", () => {
     expect(resolved).toBe(true);
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("可見分頁不裝計時器保險(裝了會在 CPU 節流下提前放行,抵銷等第一幀的效益)", async () => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    vi.stubGlobal("requestAnimationFrame", () => 1);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let resolved = false;
+    void afterFirstPaint().then(() => {
+      resolved = true;
+    });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(resolved).toBe(false);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("沒有 requestAnimationFrame 時退回 setTimeout", async () => {

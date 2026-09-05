@@ -140,12 +140,6 @@ import {
   renderWeightChart,
 } from "./charts/renderers.ts";
 
-// engine chunk(MapLibre,約 1 MB)是啟動路徑最大的下載,在模組解析時就開始抓,
-// 不等 init() 跑到地圖那一步。下載本身不佔主執行緒;真正掛載仍在第一幀之後(見 init)。
-const engineModulePromise = import("./map/engine.ts");
-// 錯誤由 loadMapData 那條鏈處理,這裡只是避免在它被 await 之前被視為 unhandled rejection。
-engineModulePromise.catch(() => {});
-
 const state: AppState = createInitialState();
 
 // 版次資料一律來自 public/data/*-manifest.json,不從 content.ts 讀寫死的數字。
@@ -402,7 +396,7 @@ interface MapData {
 /** 只做網路與驗證,不碰 DOM、不碰 MapLibre。可以在首屏之前就開始。 */
 async function loadMapData(): Promise<MapData> {
   const [{ createMapEngine }, districtCollection, pointCollection, zoneCollection] = await Promise.all([
-    engineModulePromise,
+    import("./map/engine.ts"),
     loadValidatedGeoJson("./data/districts.geojson", districtCollectionSchema),
     loadValidatedGeoJson("./data/risk-points.geojson", riskPointCollectionSchema),
     loadValidatedGeoJson("./data/no-fly-zones.geojson", officialZoneCollectionSchema),
