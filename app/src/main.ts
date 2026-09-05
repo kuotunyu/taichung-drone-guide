@@ -27,6 +27,7 @@ import { createMapDataIndex } from "./map/dataIndex.ts";
 import { createSelectionCoordinator } from "./map/selectionCoordinator.ts";
 import { buildMapLegendGroups } from "./map/controllers/legend.ts";
 import { createLayerToggleController } from "./map/controllers/layerToggles.ts";
+import { createViewControls } from "./map/controllers/viewControls.ts";
 import { loadValidatedGeoJson } from "./data/loader.ts";
 import {
   assessStaleness,
@@ -70,7 +71,7 @@ import {
   createMarkerSelection,
   createOfficialZoneSelection,
 } from "./map/interactions.ts";
-import { computeViewBounds, type ViewKey } from "./map/views.ts";
+import { computeViewBounds } from "./map/views.ts";
 import { geolocationErrorMessage, getCurrentPosition } from "./map/geolocate.ts";
 import { searchPlace, type SearchResult } from "./map/search.ts";
 import {
@@ -79,7 +80,6 @@ import {
   buildGpsErrorHtml,
   buildGpsPromptHtml,
   buildGpsResultHtml,
-  buildLevelFilterButtonsHtml,
   buildCaaAirspacePanel,
   buildLegendHtml,
   buildNoSelectionPanel,
@@ -87,7 +87,6 @@ import {
   buildRiskPointPanel,
   buildSearchConfirmationHtml,
   buildSearchResultsHtml,
-  buildViewButtonsHtml,
 } from "./map/panel.ts";
 import { loadMapState, saveMapState } from "./map/mapState.ts";
 
@@ -374,8 +373,6 @@ function renderInsightsSection(): void {
 
 // ---- 地圖(A5:MapLibre 底圖 + 29 區界;A6:20 個風險標記 + 篩選 + 帶入檢查器;
 // A7:官方 515 處圖層;A8:GPS 即時判定)----
-let currentMapView: ViewKey | "custom" = "all";
-let currentQueryLevel = "all";
 
 async function initMap(): Promise<void> {
   const [{ createMapEngine }, districtCollection, pointCollection, zoneCollection] = await Promise.all([
@@ -461,6 +458,21 @@ async function initMap(): Promise<void> {
     if (districtSelect) districtSelect.value = name;
   }
 
+  // ---- 視角 / 等級篩選 / 重設 ----
+  // onViewChosen 在點擊時才求值,此時同一作用域的 coordinator 已初始化
+  const viewControls = createViewControls({
+    viewContainer: byId("mapViewFilter"),
+    levelContainer: byId("mapLevelFilter"),
+    resetButton: byId("mapResetView"),
+    fitView: (view) => {
+      const bounds = computeViewBounds(districtCollection.features, view);
+      if (bounds) map.fitBounds(bounds, { padding: 24, duration: 600 });
+    },
+    applyLevel: (level) => applyLevelFilter(map, level),
+    onViewChosen: () => coordinator.clearAll(),
+    persist: (patch) => saveMapState({ ...loadMapState(), ...patch }),
+  });
+
   const coordinator = createSelectionCoordinator({
     layers: { district: districtSelection, point: pointSelection, zone: zoneSelection },
     render: {
@@ -494,8 +506,7 @@ async function initMap(): Promise<void> {
     setPanel: (html) => setHtml("mapDetailPanel", html),
     persist: (patch) => saveMapState({ ...loadMapState(), ...patch }),
     onDistrictChosen: (name) => {
-      currentMapView = "custom";
-      updateViewButtonsActiveState();
+      viewControls.markCustom();
       setDistrictSelectValue(name);
     },
   });
@@ -517,52 +528,6 @@ async function initMap(): Promise<void> {
     caaAvailable: caaCollection !== null,
     saved: loadMapState().visibleLayers ?? {},
     persist: (visibleLayers) => saveMapState({ ...loadMapState(), visibleLayers }),
-  });
-
-  // ---- 視角按鈕 ----
-  setHtml("mapViewFilter", '<span>視角</span>' + buildViewButtonsHtml());
-  function updateViewButtonsActiveState(): void {
-    document.querySelectorAll<HTMLElement>("[data-map-view]").forEach((button) => {
-      button.classList.toggle("active", button.getAttribute("data-map-view") === currentMapView);
-    });
-  }
-  function flyToView(view: ViewKey): void {
-    const bounds = computeViewBounds(districtCollection.features, view);
-    if (bounds) map.fitBounds(bounds, { padding: 24, duration: 600 });
-  }
-  byId("mapViewFilter").addEventListener("click", (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLElement>("[data-map-view]");
-    if (!button) return;
-    const view = button.getAttribute("data-map-view") as ViewKey;
-    flyToView(view);
-    currentMapView = view;
-    coordinator.clearAll();
-    updateViewButtonsActiveState();
-    saveMapState({ ...loadMapState(), view, selectedDistrict: "", selectedPointId: null, selectedZoneId: null });
-  });
-
-  byId("mapResetView").addEventListener("click", () => {
-    flyToView("all");
-    currentMapView = "all";
-    coordinator.clearAll();
-    updateViewButtonsActiveState();
-    saveMapState({ ...loadMapState(), view: "all", selectedDistrict: "", selectedPointId: null, selectedZoneId: null });
-  });
-
-  // ---- 等級篩選 ----
-  setHtml("mapLevelFilter", buildLevelFilterButtonsHtml());
-  function updateLevelButtonsActiveState(): void {
-    document.querySelectorAll<HTMLElement>("[data-map-level]").forEach((button) => {
-      button.classList.toggle("active", button.getAttribute("data-map-level") === currentQueryLevel);
-    });
-  }
-  byId("mapLevelFilter").addEventListener("click", (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLElement>("[data-map-level]");
-    if (!button) return;
-    currentQueryLevel = button.getAttribute("data-map-level") ?? "all";
-    applyLevelFilter(map, currentQueryLevel);
-    updateLevelButtonsActiveState();
-    saveMapState({ ...loadMapState(), queryLevel: currentQueryLevel });
   });
 
   // ---- 3D 地形(A11)----
@@ -625,8 +590,7 @@ async function initMap(): Promise<void> {
       map.flyTo({ center: [result.lon, result.lat], zoom: Math.max(map.getZoom(), 13), duration: 600 });
     }
     setHtml("mapSearchResults", buildSearchConfirmationHtml(result));
-    currentMapView = "custom";
-    updateViewButtonsActiveState();
+    viewControls.markCustom();
     // 搜尋不算選取行政區/場域/標記三者之一,必須明確清掉舊的 selected*Id,
     // 否則會殘留上一次選取的紀錄,重新整理後跑出跟搜尋結果無關的舊面板。
     saveMapState({
@@ -780,17 +744,10 @@ async function initMap(): Promise<void> {
   });
 
   // ---- 還原上次狀態 ----
-  if (savedMapState.center && savedMapState.zoom != null) {
-    map.jumpTo({ center: savedMapState.center, zoom: savedMapState.zoom });
-    currentMapView = savedMapState.view;
-  } else {
-    flyToView("all");
-  }
-  currentQueryLevel = savedMapState.queryLevel;
-  applyLevelFilter(map, currentQueryLevel);
+  const hasSavedCamera = savedMapState.center !== null && savedMapState.zoom != null;
+  if (hasSavedCamera) map.jumpTo({ center: savedMapState.center!, zoom: savedMapState.zoom! });
+  viewControls.restore(savedMapState, { fitDefault: !hasSavedCamera });
   coordinator.restore(savedMapState);
-  updateViewButtonsActiveState();
-  updateLevelButtonsActiveState();
 }
 
 // ---- 事件綁定 ----
