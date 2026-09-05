@@ -47,5 +47,8 @@ test("外部底圖全 mock 下,shell 完整渲染且零 console error", async ({
   expect((await page.locator("#kpiGrid").innerHTML()).length).toBeGreaterThan(0);
   await expect(page.locator("#gpsResult")).toContainText("尚未查詢");
 
+  // footer 免責聲明改由 content.ts 單一來源渲染(原本 HTML 與 content.ts 各寫一份)
+  await expect(page.locator("#footerDisclaimer")).toContainText("不代表正式核准");
+
   expect(errors).toEqual([]);
 });

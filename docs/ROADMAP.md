@@ -10,8 +10,8 @@
 
 - 這是一個**純靜態站**(Vite + TypeScript + MapLibre GL)+ 一條 **Python 資料 pipeline**,把臺中市政府公告的無人機禁限飛區 PDF 解析成 GeoJSON 上圖,並提供 GPS「我能在這裡飛嗎」查詢。定位是求職作品集 demo,所以「資料誠實 + 工程品質」和「效果」同等重要。
 - 資料**目前是最新的**(2026-09-05 實測:市府 115 年度第 2 次修正、517 處;民航局圖資 2026-09-04 快照)。以後問這個問題只要跑 `cd pipeline && python check_freshness.py`。
-- 所有品質關卡目前全綠:`tsc` / `eslint` / 344 前端單元測試 / 59 pipeline 測試 / 19 E2E / `validate.py` / `crosscheck.py`。
-- **最值得先做的三件事**(依序):~~① pipeline 補單元測試~~(✅ 2026-09-05,59 個)→ ② 修 3 個小但真的正確性問題(計畫 02)→ ③ 把 `main.ts` 的 554 行 `initMap()` 拆掉(計畫 03)。之後才是無障礙、資訊架構、CSS、部署。
+- 所有品質關卡目前全綠:`tsc` / `eslint` / 347 前端單元測試 / 59 pipeline 測試 / 20 E2E / `validate.py` / `crosscheck.py`。
+- **最值得先做的三件事**(依序):~~① pipeline 補單元測試~~(✅)→ ~~② 修 3 個小但真的正確性問題~~(✅)→ ③ 把 `main.ts` 的 `initMap()` 拆掉(計畫 03)。之後才是無障礙、資訊架構、CSS、部署。
 - 每件事都有一份可按圖施工的計畫檔在 `docs/superpowers/plans/`,見第 5 節。
 
 ---
@@ -35,9 +35,9 @@ cd pipeline && .venv/Scripts/python check_freshness.py        # 資料是否最�
 .venv/Scripts/python crosscheck.py                            # 與民航局圖資對帳
 .venv/Scripts/python -m pytest -q                             # pipeline 單元測試(59 個,離線)
 cd ../app && npm run typecheck && npm run typecheck:e2e && npm run lint
-npm run test                                                  # 344 單元測試(Vitest)
+npm run test                                                  # 347 單元測試(Vitest)
 npm run build                                                 # 型別檢查 + 產物
-npm run test:e2e                                              # 19 E2E(Playwright,外部網路全 mock)
+npm run test:e2e                                              # 20 E2E(Playwright,外部網路全 mock)
 ```
 
 Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。首次跑 E2E 要先 `npx playwright install chromium`。
@@ -86,19 +86,19 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 
 | # | 問題 | 證據 | 計畫 |
 |---|---|---|---|
-| P0-1 | **manifest 與地圖初始化的 race**:`loadDataVersions()` 完成後只重繪 KPI/洞察,**沒有**重繪資料橫幅;`renderDataStatus()` 在 `initMap` 內只跑一次。若 manifest 晚於地圖到,鮮度提示永遠不出現;`zoneCountPhrase` 也是一次性 const。 | `app/src/main.ts:176-185`、`:389-412` | 02 |
+| P0-1 | ~~manifest 與地圖初始化的 race~~ | `refreshMapDataStatus` 掛勾 + `zoneCountPhrase()` 改函式;`e2e/dataStatus.spec.ts` 以延遲 manifest 的 route 鎖住 | ✅ 02 已完成(2026-09-05) |
 | P0-2 | ~~**pipeline 零單元測試**~~ | 已補 59 個 pytest(`pipeline/tests/`),全離線、用兩期官方快照當測資 | ✅ 01 已完成(2026-09-05) |
-| P0-3 | `scripts/extract-legacy-content.mjs` 重跑會把 `content.ts` 已移除的寫死版次倒灌回來(檔頭雖有警語,但沒有程式擋) | `app/scripts/extract-legacy-content.mjs`、`app/src/data/content.ts:1-5` | 02 |
+| P0-3 | ~~`extract-legacy-content.mjs` 重跑會倒灌寫死版次~~ | 已加 ACK_FLAG 護欄,未帶旗標 exit 2;`tests/scripts-guard.test.ts` 驗證 | ✅ 02 已完成(2026-09-05) |
 
 ### P1 — 工程債
 
 | # | 問題 | 證據 | 計畫 |
 |---|---|---|---|
 | P1-1 | **`main.ts` 1,037 行,`initMap()` 373–926 行共 554 行**(本輪把圖例/開關/CAA/重繪也塞進去,比接手時的 382 行更糟)。內含第二套與 `store.ts` 平行的狀態、`Array.find` 線性掃描當 click handler、逐字重複的 reset 區塊、手刻 debounce。因此 `vite.config.ts:79` 必須把 `main.ts` 排除在 coverage 外——「95% 覆蓋率」結構性地不含地圖一半的行為。 | `app/src/main.ts:373-926`、`vite.config.ts:79` | 03 |
-| P1-2 | 主題重繪用**字串字面值**指層 id(`"districts-fill"` 等),而各層模組都有匯出的常數;改名就靜默失效 | `app/src/main.ts:434-452` | 02 |
+| P1-2 | ~~主題重繪用字串字面值指層 id~~ | 抽成 `map/layers/repaint.ts`,層 id 全用匯出常數;`tests/repaint.test.ts` 驗證 | ✅ 02 已完成(2026-09-05) |
 | P1-3 | `base.css` 2,717 行是 9 次設計 pass 的堆疊:`.kpi-card` 6 份規則、`h1` 9 份字級、`html` font-size 3 份互相覆蓋;死選擇器 `.map-heading` `.map-placeholder-card` | `app/src/styles/base.css:277,300,1135,1607,1725,1929`(kpi-card);`:16,1456,1658`(html);`:229,1116,1465,1588,1696`+mobile(h1) | 06 |
 | P1-4 | 沒有 CI、沒有 remote。所有關卡靠人記得跑 | `git remote -v` 為空 | 07(部署時一併) |
-| P1-5 | `DEMO_ZONES_PROVENANCE` 死碼(只有測試引用);`metadata.disclaimer` 在 `content.ts` 與 `index.html` footer 各寫一份 | `app/src/data/demoZones.ts:8`、`index.html:376` | 02 |
+| P1-5 | ~~`DEMO_ZONES_PROVENANCE` 死碼;免責聲明兩份~~ | 死碼已刪;footer 改由 `content.ts` 單一來源渲染(`#footerDisclaimer`) | ✅ 02 已完成(2026-09-05) |
 
 ### P2 — 產品與可用性
 
@@ -134,7 +134,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 | 順序 | 計畫檔 | 目標 | 估時 | 相依 |
 |---|---|---|---|---|
 | ✅ 01 | `2026-09-05-01-pipeline-tests.md` | pipeline 補 pytest(geo_utils / pdf_kind / fetch / parse_delta / merge / validate / crosscheck / 交付一致性) | **已完成 2026-09-05,59 個測試** | 無 |
-| 02 | `2026-09-05-02-frontend-correctness-fixes.md` | 修 P0-1 race、P1-2 重繪常數化、P0-3 腳本護欄、P1-5 死碼與重複 | 0.5 天 | 無 |
+| ✅ 02 | `2026-09-05-02-frontend-correctness-fixes.md` | 修 P0-1 race、P1-2 重繪常數化、P0-3 腳本護欄、P1-5 死碼與重複 | **已完成 2026-09-05** | 無 |
 | 03 | `2026-09-05-03-main-ts-decomposition.md` | 把 `initMap()` 拆成 8 個可單測的模組,`main.ts` 回到薄編排層 | 1.5–2 天 | 02 |
 | 04 | `2026-09-05-04-aria-keyboard-zone-browser.md` | 場域下拉(鍵盤可選 514 處 + 民航局 4 處)、修 ARIA、加 axe E2E | 1 天 | 03 |
 | 05 | `2026-09-05-05-information-architecture.md` | 刪 §charts 重複區塊、重量圖搬進法規區、導覽補齊 | 0.5 天 | 03(同檔衝突,不可平行) |

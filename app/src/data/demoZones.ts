@@ -1,11 +1,8 @@
 // ⚠️ 本檔由 scripts/extract-legacy-content.mjs 自 legacy js/data.js 機械抽取產生,請勿手改。
-// 重生方式(於 app/ 目錄):node scripts/extract-legacy-content.mjs
+// 重生方式:見 scripts/extract-legacy-content.mjs 的 ACK_FLAG 護欄——不可直接重跑。
 // 42 筆課堂教學 demo 場域 —— 非官方禁限飛區資料,不得在 UI 上呈現為正式圖層。
-// 官方 515 處正式資料由 pipeline 產出的 no-fly-zones.geojson 提供(Phase A7/Track B)。
+// 官方正式資料由 pipeline 產出的 no-fly-zones.geojson 提供(筆數見 zones-manifest.json)。
 import type { DemoZone } from "../types.ts";
-
-/** 資料出處標記:demo(課堂示意),對應 metadata.demoDataNotice 的免責描述。 */
-export const DEMO_ZONES_PROVENANCE = "demo" as const;
 
 export const demoZones: DemoZone[] = [
   {

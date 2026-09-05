@@ -226,6 +226,8 @@ function renderStaticContent(): void {
   setText("checklistCount", values.checklistCount);
   setText("zoneCount", values.zoneCount);
   setHtml("sourceList", values.sourceListHtml);
+  // 免責聲明原本在 index.html 與 content.ts 各寫一份,改一邊另一邊會靜默走樣
+  setText("footerDisclaimer", metadata.disclaimer);
 }
 
 function renderAll(): void {

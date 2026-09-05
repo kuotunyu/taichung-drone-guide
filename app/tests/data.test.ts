@@ -10,7 +10,7 @@ import {
   purposes,
   quizQuestions,
 } from "../src/data/content.ts";
-import { DEMO_ZONES_PROVENANCE, demoZones } from "../src/data/demoZones.ts";
+import { demoZones } from "../src/data/demoZones.ts";
 import {
   appMetadataSchema,
   checklistItemSchema,
@@ -100,7 +100,6 @@ describe("與 legacy fixture 交叉比對(抽取零轉寫誤差)", () => {
   });
 
   it("demo 資料標示存在", () => {
-    expect(DEMO_ZONES_PROVENANCE).toBe("demo");
     expect(metadata.demoDataNotice).toContain("demo");
   });
 });
