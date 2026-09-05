@@ -1,0 +1,135 @@
+// computed-style 快照:對代表性選擇器在三個寬度抓 getComputedStyle,存 JSON。
+// 存在的理由:base.css 是九次設計 pass 的堆疊,同一個選擇器有多份規則靠 cascade
+// 後蓋前生效。合併它們時「有沒有改到外觀」不該靠肉眼判斷——這支腳本把它變成
+// 可機器驗證的 diff。
+//
+// 用法(需先另開終端 `npm run dev -- --port 5180 --strictPort`):
+//   node scripts/css-snapshot.mjs .css-snapshot/before.json
+//   node scripts/css-snapshot.mjs .css-snapshot/after.json
+//   node scripts/css-snapshot.mjs --diff .css-snapshot/before.json .css-snapshot/after.json
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { chromium } from "@playwright/test";
+
+const WIDTHS = [1440, 820, 375];
+const SELECTORS = [
+  "html",
+  "body",
+  "h1",
+  "h2",
+  "h3",
+  ".kpi-card",
+  ".kpi-card span",
+  ".kpi-card strong",
+  ".kpi-card:nth-child(2)",
+  ".card",
+  ".notice",
+  ".tab",
+  ".panel-grid",
+  ".section-shell",
+  ".section-heading",
+  ".map-detail-panel",
+  ".map-command-stats",
+  ".map-command-stats span",
+  ".quick-nav",
+  ".site-header",
+  ".score-ring",
+  ".primary-action",
+  ".ghost-action",
+  ".table-card",
+  ".checklist-summary",
+];
+const PSEUDO = { ".kpi-card": ["::before", "::after"] };
+const PROPS = [
+  "display",
+  "position",
+  "font-size",
+  "font-weight",
+  "font-family",
+  "line-height",
+  "color",
+  "background-color",
+  "margin-top",
+  "margin-bottom",
+  "padding-top",
+  "padding-right",
+  "padding-bottom",
+  "padding-left",
+  "max-width",
+  "min-height",
+  "width",
+  "height",
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "border-top-width",
+  "border-top-color",
+  "border-bottom-width",
+  "opacity",
+  "transform",
+  "grid-template-columns",
+  "gap",
+  "isolation",
+  "content",
+  "text-wrap",
+  "letter-spacing",
+];
+
+const args = process.argv.slice(2);
+if (args[0] === "--diff") {
+  const before = JSON.parse(readFileSync(args[1], "utf8"));
+  const after = JSON.parse(readFileSync(args[2], "utf8"));
+  const diffs = [];
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
+      diffs.push({ key, before: before[key], after: after[key] });
+    }
+  }
+  if (diffs.length === 0) {
+    console.log("快照一致:零視覺回歸");
+    process.exit(0);
+  }
+  for (const d of diffs) {
+    console.log(d.key, "\n  before:", JSON.stringify(d.before), "\n  after: ", JSON.stringify(d.after));
+  }
+  console.log(`共 ${diffs.length} 處差異`);
+  process.exit(1);
+}
+
+const out = args[0];
+if (!out) {
+  console.error("用法:node scripts/css-snapshot.mjs <out.json> 或 --diff <before> <after>");
+  process.exit(2);
+}
+const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
+const snapshot = {};
+for (const width of WIDTHS) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  await page.goto("http://localhost:5180/", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#kpiGrid .kpi-card");
+  await page.waitForTimeout(800);
+  const result = await page.evaluate(
+    ({ selectors, pseudo, props }) => {
+      const pick = (style) => Object.fromEntries(props.map((p) => [p, style.getPropertyValue(p)]));
+      const acc = {};
+      for (const selector of selectors) {
+        const el = document.querySelector(selector);
+        if (!el) {
+          acc[selector] = null;
+          continue;
+        }
+        acc[selector] = pick(getComputedStyle(el));
+        for (const ps of pseudo[selector] ?? []) acc[selector + ps] = pick(getComputedStyle(el, ps));
+      }
+      return acc;
+    },
+    { selectors: SELECTORS, pseudo: PSEUDO, props: PROPS },
+  );
+  for (const [selector, style] of Object.entries(result)) snapshot[`${width}px ${selector}`] = style;
+  await page.close();
+}
+await browser.close();
+mkdirSync(dirname(out), { recursive: true });
+writeFileSync(out, JSON.stringify(snapshot, null, 1));
+console.log(`寫入 ${out}${Object.keys(snapshot).length} 筆`);

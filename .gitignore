@@ -26,3 +26,6 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# CSS 整併時的 computed-style 快照(見 app/scripts/css-snapshot.mjs),是過程證據不是產物
+app/.css-snapshot/
