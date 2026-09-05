@@ -98,7 +98,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 |---|---|---|---|
 | P1-1 | ~~`main.ts` 1,037 行、`initMap()` 554 行~~ | 已拆為 `dataIndex` / `selectionCoordinator` / 10 個 `controllers/*`;main.ts 728 行、initMap 243 行且只剩接線,控制器單元覆蓋 83–100% | ✅ 03 已完成(2026-09-05) |
 | P1-2 | ~~主題重繪用字串字面值指層 id~~ | 抽成 `map/layers/repaint.ts`,層 id 全用匯出常數;`tests/repaint.test.ts` 驗證 | ✅ 02 已完成(2026-09-05) |
-| P1-3 | `base.css` 2,717 行是 9 次設計 pass 的堆疊:`.kpi-card` 6 份規則、`h1` 9 份字級、`html` font-size 3 份互相覆蓋;死選擇器 `.map-heading` `.map-placeholder-card` | `app/src/styles/base.css:277,300,1135,1607,1725,1929`(kpi-card);`:16,1456,1658`(html);`:229,1116,1465,1588,1696`+mobile(h1) | 06 |
+| P1-3 | ~~`base.css` 2,717 行是 9 次設計 pass 的堆疊~~ | `html` 6 份 → 2、`h1` 9 份 → 2、`.kpi-card` 家族 20 個區塊 → 7(含 4 個純死碼),死選擇器已刪;**2,717 → 2,560 行**。零回歸由 `scripts/css-snapshot.mjs` 的 computed-style diff 證明 | ✅ 06 已完成(2026-09-05) |
 | P1-4 | 沒有 CI、沒有 remote。所有關卡靠人記得跑 | `git remote -v` 為空 | 07(部署時一併) |
 | P1-5 | ~~`DEMO_ZONES_PROVENANCE` 死碼;免責聲明兩份~~ | 死碼已刪;footer 改由 `content.ts` 單一來源渲染(`#footerDisclaimer`) | ✅ 02 已完成(2026-09-05) |
 
@@ -110,7 +110,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 | P2-2 | ~~ARIA 實際錯誤(listbox 夾 `<li>`、缺 `aria-pressed`、tabs 缺 `aria-controls`/`tabpanel`/方向鍵)~~ | 三項全修:搜尋結果改純清單語意、視角/等級按鈕加 `aria-pressed`、tabs 補 `#dataTablePanel` 與 roving tabindex + 方向鍵 | ✅ 04 已完成(2026-09-05) |
 | P2-3 | ~~沒有自動化 a11y 檢測~~ | `e2e/a11y.spec.ts`:axe wcag2a/2aa/21a/21aa,critical/serious 零容忍且 `KNOWN_VIOLATIONS` 為空;首次執行即抓到深色主題 `.tab.active` 白字 1.85:1,已以 `--on-accent` token 修正 | ✅ 04 已完成(2026-09-05) |
 | P2-4 | ~~頁面 12 個區塊、導覽只連 4 個;`#charts` 是 §5+§6+§7 的重複~~ | `#charts` 與 `chartsSection.ts` 已刪,重量級距圖搬進 `#rule-brief`;導覽補到 7 個連結,`#gps-check` 補 `scroll-margin-top` | ✅ 05 已完成(2026-09-05) |
-| P2-5 | 沒有 375px 斷點;`.panel-grid` 最小 1,060px 才被 1180px 查詢救回 | `base.css` 只有 1180/820/720 | 06 |
+| P2-5 | ~~沒有 375px 斷點~~ | 實測 375 與 820 的 `scrollWidth` 皆等於 `innerWidth`,現況即無溢出,故未加 CSS;改以 `e2e/responsive.spec.ts` 守門 | ✅ 06 已完成(2026-09-05,未改 CSS) |
 | P2-6 | 尚未部署;使用者要雙擊 .bat 開黑窗 | `如何開啟網站.md` | 07 |
 | P2-7 | 民航局的**臨時管制區 / 緊急管制區**未納入(`Temporary_Area` 查詢回非 JSON,`EMG_Area` 屬性在 geojson 輸出全空)。這是安全上真正的缺口,UI 目前只以文字聲明 | `pipeline/fetch_caa.py` LAYER_NOTES | 08(spike) |
 
@@ -140,7 +140,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 | ✅ 03 | `2026-09-05-03-main-ts-decomposition.md` | 把 `initMap()` 拆成 8 個可單測的模組,`main.ts` 回到薄編排層 | **已完成 2026-09-05** | 02 |
 | ✅ 04 | `2026-09-05-04-aria-keyboard-zone-browser.md` | 場域下拉(鍵盤可選 514 處 + 民航局 4 處)、修 ARIA、加 axe E2E | **已完成 2026-09-05** | 03 |
 | ✅ 05 | `2026-09-05-05-information-architecture.md` | 刪 §charts 重複區塊、重量圖搬進法規區、導覽補齊 | **已完成 2026-09-05** | 03(同檔衝突,不可平行) |
-| 06 | `2026-09-05-06-css-consolidation.md` | 合併 `.kpi-card`/`h1`/`html` 重複規則、刪死選擇器、加 375px;以 computed-style 快照證明零視覺回歸 | 1 天 | 05 |
+| ✅ 06 | `2026-09-05-06-css-consolidation.md` | 合併 `.kpi-card`/`h1`/`html` 重複規則、刪死選擇器、加 375px;以 computed-style 快照證明零視覺回歸 | **已完成 2026-09-05** | 05 |
 | 07 | `2026-09-05-07-deployment.md` | Cloudflare Pages 部署 + 快取標頭 + PWA 離線驗證 + 公開網址回填文件 | 0.5 天(含人工登入) | 無,可隨時做 |
 | 08 | `2026-09-05-08-caa-temporary-areas-spike.md` | 2 小時 spike:民航局臨時/緊急管制區能不能可靠取得 | 0.25 天 | 無 |
 

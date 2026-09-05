@@ -267,7 +267,7 @@ python crosscheck.py        # 以民航局圖資對帳市府解析結果,產出 
 
 ## 測試
 
-**344 個 Vitest 單元測試**涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、11 個 UI
+**392 個 Vitest 單元測試**涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、11 個 UI
 區塊的渲染邏輯、官方 GeoJSON 的 zod schema 與硬斷言(seq 覆蓋、bbox、環閉合)、地圖互動邏輯
 (假 Map 物件)、GPS point-in-polygon 比對(用真實 512 筆官方資料驗證,含凹多邊形與
 MultiPolygon 邊界案例)、Geolocation 錯誤處理、地點搜尋(本地比對 + mock Nominatim)、
@@ -276,6 +276,10 @@ MultiPolygon 邊界案例)、Geolocation 錯誤處理、地點搜尋(本地比�
 地圖色票與 tokens.css 圖例色塊的同步(並斷言法律圖層與教學標記絕不同色)、
 民航局空域交付檔與雙來源 GPS 判定。`npm run coverage` 可產出 v8 覆蓋率報表
 (src 語句覆蓋約 95%;`main.ts` bootstrap 由 E2E 覆蓋,不計入單元覆蓋率)。
+
+CSS 整併時用 `scripts/css-snapshot.mjs` 抓 computed-style 快照做零回歸證據:對 25 個代表性
+選擇器(含 `.kpi-card` 的 `::before`/`::after`,以及臨時注入的裸 h1/h2/h3/p 探針)在
+1440/1024/820/375 四個寬度抓 33 個屬性存成 JSON,改動前後各一份再 `--diff`。用法見該檔檔頭。
 
 **59 個 pytest 測試(pipeline)**,全部離線,用 repo 內兩期官方快照(115-1 完整公告、
 115-2 增修公告)當測資:
@@ -290,12 +294,14 @@ cd pipeline
 PDF 角色以內容判別(檔名每期都變)、官網列表排序與版次推導、1150724 提報表 4 筆逐欄解析、
 merge 的圓形展開與聯合幾何重編號,以及交付檔與 manifest 的 hash/筆數/分類統計一致性。
 
-**19 個 Playwright E2E 測試**(`npm run test:e2e`,約 35 秒)在真 Chromium 中驗證整條使用者
+**27 個 Playwright E2E 測試**(`npm run test:e2e`,約 1 分鐘)在真 Chromium 中驗證整條使用者
 流程:smoke(外部底圖全 mock 下 shell 完整渲染且零 console error)、風險檢查表單、測驗評分、
 檢查清單跨 reload 持久化、資料表分頁/排序/搜尋、主題切換持久化、地圖放大燈箱(對話框語意 +
 焦點鎖定)、地點搜尋(本地優先,以請求計數證明不打 Nominatim;fallback 一律 mock)、GPS 判定
 (Playwright 假定位打真實幾何,含拒絕權限分支,以及**定位在清泉崗跑道旁必須命中民航局紅區
-並顯示 30 萬–150 萬罰則**——這是雙來源判定最重要的驗收點)。另有 `npm run test:e2e:pwa` 離線驗證:
+並顯示 30 萬–150 萬罰則**——這是雙來源判定最重要的驗收點)。另有 a11y(axe wcag2a/2aa/21a/21aa,淺色與深色各一,critical/serious 零容忍)、
+官方場域下拉的鍵盤路徑(Tab 到得了 + 方向鍵選得到),以及 375/820px 的水平溢出保護。
+另有 `npm run test:e2e:pwa` 離線驗證:
 連網首載 → 斷網 → reload,app shell 與官方資料橫幅必須照常渲染(需連網與完整 build,手動選跑)。
 
 ## 致謝與資料來源
