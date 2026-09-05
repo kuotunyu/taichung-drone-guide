@@ -111,7 +111,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P1-3 | `initMap()` 又長回 **271 行**(計畫 03 拆完是 243,之後場域下拉與 GPS 接線都塞回去了);`main.ts` 775 行 | `app/src/main.ts:372-643` | 14 |
 | R2-P1-4 | 文件過度宣稱:`app/README.md` 寫覆蓋率「約 95%」,實測 **89.9%**(`palette.ts` 40%、`engine.ts` 52%、`sortHelpers.ts` 67%、`markers.ts` 71%);測試數寫 344/19,實際 408/27 | `npm run coverage`;`app/README.md:46,48,104,323` | 14 |
 | R2-P1-5 | pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py:55` 的 `COLUMN_SEQS = [[1],[2],[3],[4],[5],[6,7,8,9],[131],[267]]`——欄與項次的對應寫死,新公告只要項次重編就錯,而且錯了不一定會被抓到(`assemble.py:210-226` 直接信它) | `parse_overflow.py:44-55`;完整重新公告的路徑自 115-1 之後從未在「新快照名稱」下演練過 | 15 |
-| R2-P1-6 | **`e2e/a11y.spec.ts` 深色主題那條測試有競態:單獨跑會失敗、全套跑會過**。點 `#themeToggle` 之後沒等過場就掃 axe,而 `.map-filter-group button` 帶 `transition: ... color 0.16s ease`——機器夠快時 axe 量到的是過場中途的顏色,報 `button[data-map-level="all"]` 色彩對比 serious。後果:`npm run verify` 會隨機失敗,而它是 `npm run deploy` 的前置關卡,等於部署閘門本身不穩 | 2026-09-05 實測:單獨跑 `npx playwright test e2e/a11y.spec.ts` 連三次失敗(約 7 秒完成),全套 27 個跑則通過(該條耗時 46 秒);把當時的改動 `git stash` 掉、在乾淨樹上一樣失敗,確認與計畫 09 無關;在 click 之後加 400 ms 等待即穩定通過(實驗後已還原) | 無計畫。修法二選一:等過場結束,或 `page.emulateMedia({ reducedMotion: "reduce" })` (base.css 已有 `prefers-reduced-motion` 把 transition 降到 0.001ms) |
+| R2-P1-6 | **`e2e/a11y.spec.ts` 深色主題那條測試有競態:單獨跑會失敗、全套跑會過**。點 `#themeToggle` 之後沒等過場就掃 axe,而 `.map-filter-group button` 帶 `transition: ... color 0.16s ease`——機器夠快時 axe 量到的是過場中途的顏色,報 `button[data-map-level="all"]` 色彩對比 serious。後果:`npm run verify` 會隨機失敗,而它是 `npm run deploy` 的前置關卡,等於部署閘門本身不穩 | 2026-09-05 實測:單獨跑 `npx playwright test e2e/a11y.spec.ts` 連三次失敗(約 7 秒完成),全套 27 個跑則通過(該條耗時 46 秒);把當時的改動 `git stash` 掉、在乾淨樹上一樣失敗,確認與計畫 09 無關;在 click 之後加 400 ms 等待即穩定通過(實驗後已還原) | ✅ **已修**(2026-09-05)。`e2e/a11y.spec.ts` 加 `test.beforeEach` 呼叫 `page.emulateMedia({ reducedMotion: "reduce" })`——axe 量的是靜止狀態,不是動畫途中的每一格。**注意:必須用指令式的 `page.emulateMedia`**,在該檔用 `test.use({ reducedMotion: "reduce" })` 實測不生效(頁面內 `matchMedia` 仍回 false),原因未深究,別改回去。驗證:關掉動畫後實測 3ms 就已是最終色(未關時 84ms 還在中間色 rgb(141,149,147));單獨跑 `--repeat-each=5` 十次全過;另做變異測試——注入一條真的低對比規則,兩條測試都如預期失敗並報出 `color-contrast`,證明修正沒有讓測試失去偵測能力 |
 
 ### P2 — 產品與可用性
 
@@ -179,7 +179,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | `heading-order` / `robots-txt` | 0 / 0 | **1 / 1** |
 | 前端單元測試 | 399 | **408** |
 
-施工中撞到、記進第 4 節但**沒有順手做**的兩件事:R2-P1-6(a11y 測試競態,會讓部署閘門隨機失敗,建議在計畫 10 之前處理)、R2-P3-7(計畫 13 檔案裡的 NUL 位元組)。
+施工中撞到、另外記進第 4 節的兩件事:**R2-P1-6(a11y 測試競態)已於同日修掉**(部署閘門不再隨機失敗);**R2-P3-7(計畫 13 檔案裡的 NUL 位元組)仍開著**,開始做計畫 13 時順手處理。
 
 **建議執行順序**:09 → 10 → 11 → 12 → 13 → 14 → 15。09 先做是因為它是 P0 且最小;10/11/12/14 都動 `main.ts`,**必須依序、不可平行**;13 與 15 不碰 `main.ts`,可以插在任何空檔(例如 10 量測跑很久的時候)。
 

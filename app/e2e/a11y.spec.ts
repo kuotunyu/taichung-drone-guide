@@ -12,6 +12,24 @@ const KNOWN_VIOLATIONS: string[] = [];
 // 是這類檢測的固有成本——調高本檔 timeout,不縮減檢測範圍。
 test.describe.configure({ timeout: 120_000 });
 
+// axe 量的是「靜止狀態」的可及性,不是動畫途中的每一格——所以先關掉過場動畫。
+// 不關的話掃描會跟 CSS transition 賽跑:.map-filter-group button 帶
+// `transition: ... color 0.16s ease`,而測試點完 #themeToggle 就立刻掃,
+// 機器夠快時量到的是深淺主題之間的中間色。實測那條軌跡:1ms 還是深色字、
+// 84ms 變成 rgb(141,149,147) 疊在同樣中間調的背景上、124ms 才到淺色字;
+// axe 若落在中段就報 button[data-map-level="all"] 色彩對比 serious。
+// 那不是任何使用者會停留的狀態,是量測時機的問題(docs/ROADMAP.md R2-P1-6)。
+//
+// base.css 的 prefers-reduced-motion 區塊只壓 scroll-behavior 與 animation /
+// transition-duration,不碰顏色、版面與可見性,所以關掉動畫不會遮蔽真的違規。
+// 開了之後實測 3ms 就已經是最終色,中間色完全消失。
+//
+// 必須用指令式的 page.emulateMedia:在本檔用 test.use({ reducedMotion: "reduce" })
+// 實測不生效(頁面內 matchMedia 仍回 false),別改回去。
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+});
+
 async function seriousViolations(page: Page) {
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
