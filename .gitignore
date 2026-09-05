@@ -11,6 +11,7 @@ app/playwright-report/
 # Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
 
 # 編輯器 / 系統
 .vscode/*
