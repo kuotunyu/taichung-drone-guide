@@ -1,0 +1,115 @@
+// 接手時「選一個就清另外兩個 + 面板 + localStorage」的規則分散在三個 on*Selected 與
+// 視角/重設按鈕裡,還原優先序(標記 > 場域 > 行政區)是一串 if-else。這裡把它們釘住。
+import { describe, expect, it, vi } from "vitest";
+import { createSelectionCoordinator, type SelectionCoordinatorDeps } from "../src/map/selectionCoordinator.ts";
+
+function layer() {
+  return { select: vi.fn(), clear: vi.fn() };
+}
+
+function setup(overrides: Partial<SelectionCoordinatorDeps> = {}) {
+  const layers = { district: layer(), point: layer(), zone: layer() };
+  const setPanel = vi.fn();
+  const persist = vi.fn();
+  const onDistrictChosen = vi.fn();
+  const coordinator = createSelectionCoordinator({
+    layers,
+    render: {
+      district: (name) => (name === "西屯區" ? "<p>西屯</p>" : null),
+      point: (id) => (id === "map-001" ? "<p>清泉崗標記</p>" : null),
+      zone: (id) => (id === "中1" ? "<p>歌劇院</p>" : null),
+      airspace: (name) => (name === "紅區A" ? "<p>紅區</p>" : null),
+      none: () => "<p>none</p>",
+    },
+    setPanel,
+    persist,
+    onDistrictChosen,
+    ...overrides,
+  });
+  return { coordinator, layers, setPanel, persist, onDistrictChosen };
+}
+
+describe("selectionCoordinator", () => {
+  it("選行政區:清標記與場域、寫面板、標記為自訂視角、持久化", () => {
+    const { coordinator, layers, setPanel, persist, onDistrictChosen } = setup();
+    coordinator.selectDistrict("西屯區");
+    expect(layers.point.clear).toHaveBeenCalled();
+    expect(layers.zone.clear).toHaveBeenCalled();
+    expect(layers.district.clear).not.toHaveBeenCalled();
+    expect(setPanel).toHaveBeenCalledWith("<p>西屯</p>");
+    expect(onDistrictChosen).toHaveBeenCalledWith("西屯區");
+    expect(persist).toHaveBeenCalledWith({
+      selectedDistrict: "西屯區",
+      selectedPointId: null,
+      selectedZoneId: null,
+      view: "custom",
+    });
+  });
+
+  it("選標記與場域:各自清另外兩層並持久化正確欄位", () => {
+    const { coordinator, layers, persist } = setup();
+    coordinator.selectPoint("map-001");
+    expect(layers.district.clear).toHaveBeenCalled();
+    expect(layers.zone.clear).toHaveBeenCalled();
+    expect(persist).toHaveBeenLastCalledWith({
+      selectedPointId: "map-001",
+      selectedDistrict: "",
+      selectedZoneId: null,
+    });
+    coordinator.selectZone("中1");
+    expect(persist).toHaveBeenLastCalledWith({
+      selectedZoneId: "中1",
+      selectedDistrict: "",
+      selectedPointId: null,
+    });
+  });
+
+  it("persist=false 時不寫 localStorage(還原時用)", () => {
+    const { coordinator, persist } = setup();
+    coordinator.selectZone("中1", false);
+    expect(persist).not.toHaveBeenCalled();
+  });
+
+  it("查無的 id:不動面板、不持久化", () => {
+    const { coordinator, setPanel, persist } = setup();
+    coordinator.selectZone("中999");
+    expect(setPanel).not.toHaveBeenCalled();
+    expect(persist).not.toHaveBeenCalled();
+  });
+
+  it("民航局空域:清三層、寫面板,但不持久化(與接手時行為一致)", () => {
+    const { coordinator, layers, setPanel, persist } = setup();
+    coordinator.selectAirspace("紅區A");
+    expect(layers.district.clear).toHaveBeenCalled();
+    expect(layers.point.clear).toHaveBeenCalled();
+    expect(layers.zone.clear).toHaveBeenCalled();
+    expect(setPanel).toHaveBeenCalledWith("<p>紅區</p>");
+    expect(persist).not.toHaveBeenCalled();
+  });
+
+  it("clearAll:清三層 + 面板回 none,不持久化(由呼叫端決定要存什麼)", () => {
+    const { coordinator, layers, setPanel, persist } = setup();
+    coordinator.clearAll();
+    expect(layers.district.clear).toHaveBeenCalled();
+    expect(setPanel).toHaveBeenCalledWith("<p>none</p>");
+    expect(persist).not.toHaveBeenCalled();
+  });
+
+  it("restore 優先序:標記 > 場域 > 行政區 > none,且以 fly:false 選取、不持久化", () => {
+    const a = setup();
+    a.coordinator.restore({ selectedPointId: "map-001", selectedZoneId: "中1", selectedDistrict: "西屯區" });
+    expect(a.layers.point.select).toHaveBeenCalledWith("map-001", { fly: false });
+    expect(a.layers.zone.select).not.toHaveBeenCalled();
+    expect(a.setPanel).toHaveBeenLastCalledWith("<p>清泉崗標記</p>");
+    expect(a.persist).not.toHaveBeenCalled();
+
+    const b = setup();
+    b.coordinator.restore({ selectedPointId: null, selectedZoneId: "中1", selectedDistrict: "西屯區" });
+    expect(b.layers.zone.select).toHaveBeenCalledWith("中1", { fly: false });
+    expect(b.setPanel).toHaveBeenLastCalledWith("<p>歌劇院</p>");
+
+    const c = setup();
+    c.coordinator.restore({ selectedPointId: null, selectedZoneId: null, selectedDistrict: "" });
+    expect(c.setPanel).toHaveBeenLastCalledWith("<p>none</p>");
+  });
+});

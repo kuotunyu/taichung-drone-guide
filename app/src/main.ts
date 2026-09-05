@@ -24,6 +24,7 @@ import {
 } from "./data/content.ts";
 import { demoZones } from "./data/demoZones.ts";
 import { createMapDataIndex } from "./map/dataIndex.ts";
+import { createSelectionCoordinator } from "./map/selectionCoordinator.ts";
 import { loadValidatedGeoJson } from "./data/loader.ts";
 import {
   assessStaleness,
@@ -460,74 +461,53 @@ async function initMap(): Promise<void> {
     if (districtSelect) districtSelect.value = name;
   }
 
-  function onDistrictSelected(name: string, persist = true): void {
-    pointSelection.clear();
-    zoneSelection.clear();
-    const group = index.district(name)?.group;
-    const relatedZones = filterZones(demoZones, { district: name, zoneType: "", riskLevel: "" });
-    setHtml("mapDetailPanel", group ? buildDistrictPanel(name, group, relatedZones) : buildNoSelectionPanel());
-    currentMapView = "custom";
-    updateViewButtonsActiveState();
-    setDistrictSelectValue(name);
-    if (persist) {
-      saveMapState({
-        ...loadMapState(),
-        selectedDistrict: name,
-        selectedPointId: null,
-        selectedZoneId: null,
-        view: "custom",
-      });
-    }
-  }
-
-  function onPointSelected(id: string, persist = true): void {
-    districtSelection.clear();
-    zoneSelection.clear();
-    const point = index.point(id);
-    if (!point) return;
-    setHtml("mapDetailPanel", buildRiskPointPanel(point));
-    if (persist) {
-      saveMapState({ ...loadMapState(), selectedPointId: id, selectedDistrict: "", selectedZoneId: null });
-    }
-  }
-
-  function onZoneSelected(id: string, persist = true): void {
-    districtSelection.clear();
-    pointSelection.clear();
-    const zone = index.zone(id);
-    if (!zone) return;
-    setHtml(
-      "mapDetailPanel",
-      buildOfficialZonePanel(
-        zone,
-        zoneCollection.metadata.sourceUrl,
-        metadata.officialSnapshot.officialMapUrl,
-        zoneCountPhrase(),
-      ),
-    );
-    if (persist) {
-      saveMapState({ ...loadMapState(), selectedZoneId: id, selectedDistrict: "", selectedPointId: null });
-    }
-  }
+  const coordinator = createSelectionCoordinator({
+    layers: { district: districtSelection, point: pointSelection, zone: zoneSelection },
+    render: {
+      district: (name) => {
+        const district = index.district(name);
+        if (!district) return null;
+        const relatedZones = filterZones(demoZones, { district: name, zoneType: "", riskLevel: "" });
+        return buildDistrictPanel(name, district.group, relatedZones);
+      },
+      point: (id) => {
+        const point = index.point(id);
+        return point ? buildRiskPointPanel(point) : null;
+      },
+      zone: (id) => {
+        const zone = index.zone(id);
+        return zone
+          ? buildOfficialZonePanel(
+              zone,
+              zoneCollection.metadata.sourceUrl,
+              metadata.officialSnapshot.officialMapUrl,
+              zoneCountPhrase(),
+            )
+          : null;
+      },
+      airspace: (name) => {
+        const airspace = index.airspace(name);
+        return airspace ? buildCaaAirspacePanel(airspace, metadata.officialSnapshot.officialMapUrl) : null;
+      },
+      none: buildNoSelectionPanel,
+    },
+    setPanel: (html) => setHtml("mapDetailPanel", html),
+    persist: (patch) => saveMapState({ ...loadMapState(), ...patch }),
+    onDistrictChosen: (name) => {
+      currentMapView = "custom";
+      updateViewButtonsActiveState();
+      setDistrictSelectValue(name);
+    },
+  });
 
   // 註冊順序刻意為 district → zone → marker:三層在地理上互相重疊(見 interactions.ts
   // bindOfficialZoneClickAndHover 註解),同一次點擊可能三個 click handler 都觸發,
   // MapLibre 依註冊順序依序呼叫,故越具體的圖層越晚註冊,讓它的面板內容覆寫掉籠統的那層。
-  bindDistrictClickAndHover(map, districtSelection, (name) => onDistrictSelected(name));
-  bindOfficialZoneClickAndHover(map, zoneSelection, (id) => onZoneSelected(id));
-  bindMarkerClickAndHover(map, pointSelection, (id) => onPointSelected(id));
+  bindDistrictClickAndHover(map, districtSelection, (name) => coordinator.selectDistrict(name));
+  bindOfficialZoneClickAndHover(map, zoneSelection, (id) => coordinator.selectZone(id));
+  bindMarkerClickAndHover(map, pointSelection, (id) => coordinator.selectPoint(id));
   if (caaCollection) {
-    bindCaaAirspaceClick(map, CAA_AIRSPACE_FILL_LAYER_ID, (name) => {
-      const airspace = index.airspace(name);
-      if (!airspace) return;
-      districtSelection.clear();
-      pointSelection.clear();
-      zoneSelection.clear();
-      setHtml(
-        "mapDetailPanel",
-        buildCaaAirspacePanel(airspace, metadata.officialSnapshot.officialMapUrl),
-      );
-    });
+    bindCaaAirspaceClick(map, CAA_AIRSPACE_FILL_LAYER_ID, (name) => coordinator.selectAirspace(name));
   }
 
   // ---- 圖例 ----
@@ -636,10 +616,7 @@ async function initMap(): Promise<void> {
     const view = button.getAttribute("data-map-view") as ViewKey;
     flyToView(view);
     currentMapView = view;
-    districtSelection.clear();
-    pointSelection.clear();
-    zoneSelection.clear();
-    setHtml("mapDetailPanel", buildNoSelectionPanel());
+    coordinator.clearAll();
     updateViewButtonsActiveState();
     saveMapState({ ...loadMapState(), view, selectedDistrict: "", selectedPointId: null, selectedZoneId: null });
   });
@@ -647,10 +624,7 @@ async function initMap(): Promise<void> {
   byId("mapResetView").addEventListener("click", () => {
     flyToView("all");
     currentMapView = "all";
-    districtSelection.clear();
-    pointSelection.clear();
-    zoneSelection.clear();
-    setHtml("mapDetailPanel", buildNoSelectionPanel());
+    coordinator.clearAll();
     updateViewButtonsActiveState();
     saveMapState({ ...loadMapState(), view: "all", selectedDistrict: "", selectedPointId: null, selectedZoneId: null });
   });
@@ -717,16 +691,14 @@ async function initMap(): Promise<void> {
   pointSelect.addEventListener("change", () => {
     if (!pointSelect.value) return;
     pointSelection.select(pointSelect.value);
-    onPointSelected(pointSelect.value);
+    coordinator.selectPoint(pointSelect.value);
   });
 
   // ---- 地點搜尋(A10:本地 29 區+10 地標優先,找不到才 fallback Nominatim)----
   let lastSearchResults: SearchResult[] = [];
 
   function flyToSearchResult(result: SearchResult): void {
-    districtSelection.clear();
-    zoneSelection.clear();
-    pointSelection.clear();
+    coordinator.clearAll();
     if (result.bounds) {
       map.fitBounds(result.bounds, { padding: 32, duration: 600 });
     } else {
@@ -735,7 +707,6 @@ async function initMap(): Promise<void> {
     setHtml("mapSearchResults", buildSearchConfirmationHtml(result));
     currentMapView = "custom";
     updateViewButtonsActiveState();
-    setHtml("mapDetailPanel", buildNoSelectionPanel());
     // 搜尋不算選取行政區/場域/標記三者之一,必須明確清掉舊的 selected*Id,
     // 否則會殘留上一次選取的紀錄,重新整理後跑出跟搜尋結果無關的舊面板。
     saveMapState({
@@ -897,19 +868,7 @@ async function initMap(): Promise<void> {
   }
   currentQueryLevel = savedMapState.queryLevel;
   applyLevelFilter(map, currentQueryLevel);
-  // 還原優先序與點擊優先序一致(標記 > 官方場域 > 行政區,見 bindOfficialZoneClickAndHover 註解)。
-  if (savedMapState.selectedPointId) {
-    pointSelection.select(savedMapState.selectedPointId, { fly: false });
-    onPointSelected(savedMapState.selectedPointId, false);
-  } else if (savedMapState.selectedZoneId) {
-    zoneSelection.select(savedMapState.selectedZoneId, { fly: false });
-    onZoneSelected(savedMapState.selectedZoneId, false);
-  } else if (savedMapState.selectedDistrict) {
-    districtSelection.select(savedMapState.selectedDistrict, { fly: false });
-    onDistrictSelected(savedMapState.selectedDistrict, false);
-  } else {
-    setHtml("mapDetailPanel", buildNoSelectionPanel());
-  }
+  coordinator.restore(savedMapState);
   updateViewButtonsActiveState();
   updateLevelButtonsActiveState();
 }
