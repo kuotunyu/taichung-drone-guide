@@ -8,6 +8,16 @@ export function afterFirstPaint(): Promise<void> {
       setTimeout(resolve, 0);
       return;
     }
-    raf(() => raf(() => resolve()));
+    // 背景分頁不會觸發 rAF。只等 rAF 的話,使用者用「在新分頁開啟」點進來時會一直卡在
+    // 「資料載完、地圖沒掛」,切過去才開始掛(實測:隱藏分頁的標記停在 map:data-loaded)。
+    // 加一道保險:可見分頁兩次 rAF 約 32 ms 就回來,走不到這條;隱藏分頁則照常完成初始化,
+    // 只是「等第一幀」在那裡本來就沒有意義。
+    const fallback = setTimeout(resolve, 200);
+    raf(() =>
+      raf(() => {
+        clearTimeout(fallback);
+        resolve();
+      }),
+    );
   });
 }
