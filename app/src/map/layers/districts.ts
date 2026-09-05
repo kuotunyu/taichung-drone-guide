@@ -12,6 +12,18 @@ export const DISTRICTS_LABEL_LAYER_ID = "districts-label";
 /** feature-state 依 code(properties.code)識別,而非 GeoJSON 頂層 id(pipeline 輸出未附加 id)。 */
 export const DISTRICTS_PROMOTE_ID = "code";
 
+/** 行政區填色:selected / hover / 平常三態。抽出來讓主題重繪與初始化用同一份。 */
+export function districtFillColorExpression(palette: MapPalette): unknown {
+  return [
+    "case",
+    ["boolean", ["feature-state", "selected"], false],
+    palette.district.selected,
+    ["boolean", ["feature-state", "hover"], false],
+    palette.district.hover,
+    palette.district.hover,
+  ];
+}
+
 export function addDistrictsLayers(
   map: maplibregl.Map,
   data: DistrictCollection,
@@ -28,14 +40,7 @@ export function addDistrictsLayers(
     type: "fill",
     source: DISTRICTS_SOURCE_ID,
     paint: {
-      "fill-color": [
-        "case",
-        ["boolean", ["feature-state", "selected"], false],
-        palette.district.selected,
-        ["boolean", ["feature-state", "hover"], false],
-        palette.district.hover,
-        palette.district.hover,
-      ],
+      "fill-color": districtFillColorExpression(palette) as never,
       "fill-opacity": [
         "case",
         ["boolean", ["feature-state", "selected"], false],

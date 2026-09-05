@@ -47,14 +47,14 @@ import {
 // 動態載入讓 maplibre-gl(~1MB)獨立成一個 chunk,不拖慢首屏其餘 10 個 section 的載入。
 import { addDistrictsLayers } from "./map/layers/districts.ts";
 import { addGpsMarkerLayer, setGpsMarkerPoint } from "./map/layers/gpsMarker.ts";
-import { addMarkersLayer, applyLevelFilter, markerColorExpression } from "./map/layers/markers.ts";
-import { addOfficialZonesLayers, zoneColorExpression } from "./map/layers/officialZones.ts";
+import { addMarkersLayer, applyLevelFilter } from "./map/layers/markers.ts";
+import { addOfficialZonesLayers } from "./map/layers/officialZones.ts";
 import {
   CAA_AIRSPACE_FILL_LAYER_ID,
   CAA_AIRSPACE_LINE_LAYER_ID,
   addCaaAirspaceLayers,
-  repaintCaaAirspaceLayers,
 } from "./map/layers/caaAirspace.ts";
+import { repaintAllLayers } from "./map/layers/repaint.ts";
 import { currentMapTheme, paletteFor, type MapTheme } from "./map/palette.ts";
 import { addTerrainSource, disableTerrain, enableTerrain, TERRAIN_SOURCE_ID } from "./map/layers/terrain.ts";
 import { createMapEnlargeController } from "./map/enlarge.ts";
@@ -438,23 +438,7 @@ async function initMap(): Promise<void> {
   // 主題切換時重繪:MapLibre 的 paint 屬性不吃 CSS 變數,必須主動更新。
   repaintMapLayers = (theme) => {
     palette = paletteFor(theme);
-    map.setPaintProperty("districts-fill", "fill-color", [
-      "case",
-      ["boolean", ["feature-state", "selected"], false],
-      palette.district.selected,
-      ["boolean", ["feature-state", "hover"], false],
-      palette.district.hover,
-      palette.district.hover,
-    ] as never);
-    map.setPaintProperty("districts-label", "text-color", palette.district.label);
-    map.setPaintProperty("districts-label", "text-halo-color", palette.district.labelHalo);
-    map.setPaintProperty("official-zones-fill", "fill-color", zoneColorExpression(palette) as never);
-    map.setPaintProperty("official-zones-line", "line-color", zoneColorExpression(palette) as never);
-    map.setPaintProperty("risk-points-circle", "circle-color", markerColorExpression(palette) as never);
-    map.setPaintProperty("risk-points-circle", "circle-stroke-color", palette.marker.stroke);
-    map.setPaintProperty("gps-query-point-circle", "circle-color", palette.gps.fill);
-    map.setPaintProperty("gps-query-point-circle", "circle-stroke-color", palette.gps.stroke);
-    repaintCaaAirspaceLayers(map, palette);
+    repaintAllLayers(map, palette);
   };
 
   const districtSelection = createDistrictSelection(map, districtCollection.features);
