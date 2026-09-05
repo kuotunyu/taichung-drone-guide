@@ -11,7 +11,7 @@
 - 這是一個**純靜態站**(Vite + TypeScript + MapLibre GL)+ 一條 **Python 資料 pipeline**,把臺中市政府公告的無人機禁限飛區 PDF 解析成 GeoJSON 上圖,並提供 GPS「我能在這裡飛嗎」查詢。定位是求職作品集 demo,所以「資料誠實 + 工程品質」和「效果」同等重要。
 - 資料**目前是最新的**(2026-09-05 實測:市府 115 年度第 2 次修正、517 處;民航局圖資 2026-09-04 快照)。以後問這個問題只要跑 `cd pipeline && python check_freshness.py`。
 - 所有品質關卡目前全綠:`tsc` / `eslint` / 389 前端單元測試 / 59 pipeline 測試 / 20 E2E / `validate.py` / `crosscheck.py`。
-- **最值得先做的三件事**(依序):~~① pipeline 補單元測試~~(✅)→ ~~② 修 3 個小但真的正確性問題~~(✅)→ ~~③ 把 `initMap()` 拆掉~~(✅)。接下來是無障礙(04)、資訊架構(05)、CSS(06)、部署(07)。
+- **八份計畫全部完成**(01 pipeline 測試 / 02 前端正確性 / 03 main.ts 拆解 / 04 無障礙 / 05 資訊架構 / 06 CSS 整併 / 07 部署 / 08 臨時管制區 spike:NO-GO)。網站已上線:**https://taichung-drone-guide.pages.dev**。下一個最值得做的是 CI(見 P1-4)。
 - 每件事都有一份可按圖施工的計畫檔在 `docs/superpowers/plans/`,見第 5 節。
 
 ---
@@ -25,7 +25,7 @@
 | 資料 | Python 3.9.13(`pipeline/.venv`)+ PyMuPDF + shapely + pyshp + requests |
 | 版控 | git,分支 `master`(2026-09-05 初始化;6 個 commit,見 `git log`)。**沒有 remote、沒有 CI**。 |
 | 開網站 | 雙擊根目錄 `打開新版網站.bat`,或 `cd app && npm run dev`;說明見 `如何開啟網站.md` |
-| 部署 | **尚未部署**。`npm run build` 產出 `app/dist/` 可直接上傳 Netlify / Cloudflare Pages(見計畫 07) |
+| 部署 | **已上線:https://taichung-drone-guide.pages.dev**(Cloudflare Pages Direct Upload)。更新資料後 `cd app && npm run deploy && npm run deploy:verify` |
 
 **一次跑完所有關卡**(接手時、每次改完都跑):
 
@@ -99,7 +99,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 | P1-1 | ~~`main.ts` 1,037 行、`initMap()` 554 行~~ | 已拆為 `dataIndex` / `selectionCoordinator` / 10 個 `controllers/*`;main.ts 728 行、initMap 243 行且只剩接線,控制器單元覆蓋 83–100% | ✅ 03 已完成(2026-09-05) |
 | P1-2 | ~~主題重繪用字串字面值指層 id~~ | 抽成 `map/layers/repaint.ts`,層 id 全用匯出常數;`tests/repaint.test.ts` 驗證 | ✅ 02 已完成(2026-09-05) |
 | P1-3 | ~~`base.css` 2,717 行是 9 次設計 pass 的堆疊~~ | `html` 6 份 → 2、`h1` 9 份 → 2、`.kpi-card` 家族 20 個區塊 → 7(含 4 個純死碼),死選擇器已刪;**2,717 → 2,560 行**。零回歸由 `scripts/css-snapshot.mjs` 的 computed-style diff 證明 | ✅ 06 已完成(2026-09-05) |
-| P1-4 | 沒有 CI、沒有 remote。所有關卡靠人記得跑 | `git remote -v` 為空 | 07(部署時一併) |
+| P1-4 | 部分解決:已有部署管道與部署後自動驗證(`npm run deploy:verify`,12 項)。**但 CI 仍然沒有**——部署是手動 `npm run deploy`,關卡仍靠人記得跑;`git remote -v` 依然為空 | `app/scripts/verify-deploy.mjs` | ⚠️ 07 部分完成(2026-09-05);CI 待未來加 |
 | P1-5 | ~~`DEMO_ZONES_PROVENANCE` 死碼;免責聲明兩份~~ | 死碼已刪;footer 改由 `content.ts` 單一來源渲染(`#footerDisclaimer`) | ✅ 02 已完成(2026-09-05) |
 
 ### P2 — 產品與可用性
@@ -111,7 +111,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 | P2-3 | ~~沒有自動化 a11y 檢測~~ | `e2e/a11y.spec.ts`:axe wcag2a/2aa/21a/21aa,critical/serious 零容忍且 `KNOWN_VIOLATIONS` 為空;首次執行即抓到深色主題 `.tab.active` 白字 1.85:1,已以 `--on-accent` token 修正 | ✅ 04 已完成(2026-09-05) |
 | P2-4 | ~~頁面 12 個區塊、導覽只連 4 個;`#charts` 是 §5+§6+§7 的重複~~ | `#charts` 與 `chartsSection.ts` 已刪,重量級距圖搬進 `#rule-brief`;導覽補到 7 個連結,`#gps-check` 補 `scroll-margin-top` | ✅ 05 已完成(2026-09-05) |
 | P2-5 | ~~沒有 375px 斷點~~ | 實測 375 與 820 的 `scrollWidth` 皆等於 `innerWidth`,現況即無溢出,故未加 CSS;改以 `e2e/responsive.spec.ts` 守門 | ✅ 06 已完成(2026-09-05,未改 CSS) |
-| P2-6 | 尚未部署;使用者要雙擊 .bat 開黑窗 | `如何開啟網站.md` | 07 |
+| P2-6 | ~~尚未部署;使用者要雙擊 .bat 開黑窗~~ | 已上線,`如何開啟網站.md` 第一段就是網址;.bat 只在要改程式時才需要 | ✅ 07 已完成(2026-09-05) |
 | P2-7 | 民航局的**臨時管制區 / 緊急管制區**未納入。缺口是真的(`UAV_fs_ryg` 沒有任何臨時/緊急類別),但**已評估為 NO-GO**:`Temporary_Area` 全臺 0 筆,`EMG_Area` 全臺 110 筆中仍生效 0 筆、34 筆無名稱、有名稱的多為 `TEST`/`測試空域`、108 筆同為 2024-09-03 批次匯入。維持現狀的文字聲明 | `docs/spikes/2026-09-05-caa-temporary-areas.md`(含日後重新評估的一行檢查指令) | ✅ 08 已評估(2026-09-05,NO-GO) |
 
 ### P3 — 有更好
@@ -125,7 +125,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 | P3-5 | 民航局綠區(試辦開放區)被刻意排除。決定是對的,但應在 UI 上有一行說明,不只在 coverageNote | `pipeline/assemble_caa.py` | 在圖例民航局群組下加一行小字 |
 | P3-6 | `content.ts` 的 `metadata.updatedAt = "2026-06-29"` 已過時且無人渲染 | `app/src/data/content.ts:20` | 刪除或改由 build 時注入 |
 | P3-7 | 分支叫 `master`;無 `.nvmrc` / Python 版本檔 | — | `git branch -m main`;加 `.nvmrc`(22)、`pipeline/.python-version`(3.9) |
-| P3-8 | `npm run test:e2e:pwa`(離線驗證)本輪沒跑 | `playwright.pwa.config.ts` | 部署前跑一次(計畫 07 有列) |
+| P3-8 | ~~`npm run test:e2e:pwa`(離線驗證)本輪沒跑~~ | 部署前已跑,1 passed | ✅ 07 已完成(2026-09-05) |
 
 ---
 
@@ -141,7 +141,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 | ✅ 04 | `2026-09-05-04-aria-keyboard-zone-browser.md` | 場域下拉(鍵盤可選 514 處 + 民航局 4 處)、修 ARIA、加 axe E2E | **已完成 2026-09-05** | 03 |
 | ✅ 05 | `2026-09-05-05-information-architecture.md` | 刪 §charts 重複區塊、重量圖搬進法規區、導覽補齊 | **已完成 2026-09-05** | 03(同檔衝突,不可平行) |
 | ✅ 06 | `2026-09-05-06-css-consolidation.md` | 合併 `.kpi-card`/`h1`/`html` 重複規則、刪死選擇器、加 375px;以 computed-style 快照證明零視覺回歸 | **已完成 2026-09-05** | 05 |
-| 07 | `2026-09-05-07-deployment.md` | Cloudflare Pages 部署 + 快取標頭 + PWA 離線驗證 + 公開網址回填文件 | 0.5 天(含人工登入) | 無,可隨時做 |
+| ✅ 07 | `2026-09-05-07-deployment.md` | Cloudflare Pages 部署 + 快取標頭 + PWA 離線驗證 + 公開網址回填文件 | **已完成 2026-09-05** | 無,可隨時做 |
 | ✅ 08 | `2026-09-05-08-caa-temporary-areas-spike.md` | 2 小時 spike:民航局臨時/緊急管制區能不能可靠取得 | **已完成 2026-09-05(25 分鐘),結論 NO-GO** | 無 |
 
 **建議執行順序**:01 → 02 → 03 → 04 → 05 → 06,07 與 08 可插在任何空檔。01 放最前面是因為資料是這個專案的命脈,而它現在完全沒有回歸保護;03 之前先做 02,因為 02 的三個小修改都落在會被 03 搬動的區塊,先修再搬比較不容易漏。

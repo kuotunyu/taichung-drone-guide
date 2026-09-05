@@ -262,8 +262,23 @@ python crosscheck.py        # 以民航局圖資對帳市府解析結果,產出 
 
 ## 部署
 
-`npm run build` 產出的 `app/dist/` 是完整靜態站,可直接拖拉上傳到 Netlify、Cloudflare Pages
-或任何靜態託管服務,不需要 CI/CD、不需要 git 整合、不需要伺服器端設定。
+正式網址:**https://taichung-drone-guide.pages.dev**(Cloudflare Pages Direct Upload,
+不依賴 git remote 或 CI)。
+
+```bash
+cd app
+npm run test:e2e:pwa     # 部署前跑一次離線驗證(需連網)
+npm run deploy           # build + wrangler pages deploy
+npm run deploy:verify    # 標頭 / 資料版次 / 真瀏覽器三段驗證
+```
+
+首次在新機器上需 `npx wrangler login`。快取策略見 `public/_headers`:資料檔 1 小時 + 重新驗證,
+hash 命名的 assets 永久快取,`/`(入口 HTML)與 `sw.js` 不快取以確保 PWA 更新——
+注意規則要掛在 `/` 而不是只掛 `/index.html`,Pages 會把後者 308 轉址到前者。
+
+**每次跑完 pipeline 更新資料後都要重新 deploy**,否則線上是舊資料——`check_freshness.py`
+只檢查本地 manifest 與官網的落差,不知道線上部署的是哪一版;`deploy:verify` 才會比對
+線上與本地的 `sha256`。
 
 ## 測試
 
