@@ -29,6 +29,10 @@ export default defineConfig({
         // app shell + 自有的 GeoJSON/JSON 資料檔全部預快取(build 時就下載好,保證離線可用,
         // 對應 PROJECT_RECOVERY_PLAN A12「斷網情況下地圖與資料仍可載入」)。
         globPatterns: ["**/*.{js,css,html,svg,png,ico,geojson,json}"],
+        // service worker 的離線導覽 fallback 預設把所有導覽請求都回 index.html——
+        // 這在瀏覽器端重演了 Cloudflare 的 SPA 軟 404。帶副檔名的路徑(robots.txt、
+        // sitemap.xml、任何打錯的檔名)與 /data/ 一律不 fallback。
+        navigateFallbackDenylist: [/^\/data\//, /\.[a-z0-9]{2,5}$/i],
         runtimeCaching: [
           {
             // OpenFreeMap 底圖(style/sprite/glyph/向量圖磚)不是我們的資料,不能整包預先

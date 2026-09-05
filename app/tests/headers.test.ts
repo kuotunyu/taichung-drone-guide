@@ -30,6 +30,10 @@ describe("public/_headers", () => {
     expect(ruleFor("/index.html")).toMatch(/no-cache/);
     expect(ruleFor("/sw.js")).toMatch(/no-cache/);
   });
+  it("robots.txt 與 sitemap.xml 短快取(爬蟲會重抓,不必永久)", () => {
+    expect(ruleFor("/robots.txt")).toMatch(/max-age=3600/);
+    expect(ruleFor("/sitemap.xml")).toMatch(/max-age=3600/);
+  });
   it("基本安全標頭", () => {
     expect(ruleFor("/*")).toMatch(/X-Content-Type-Options: nosniff/);
     expect(ruleFor("/*")).toMatch(/Referrer-Policy/);

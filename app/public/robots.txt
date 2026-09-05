@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://taichung-drone-guide.pages.dev/sitemap.xml
