@@ -36,6 +36,7 @@ import { bindApplyToChecker } from "./map/controllers/applyToChecker.ts";
 import { createGpsController } from "./map/controllers/gps.ts";
 import { createDataStatusController } from "./map/controllers/dataStatus.ts";
 import { loadValidatedGeoJson } from "./data/loader.ts";
+import { perfMark } from "./core/perf.ts";
 import {
   buildCaaSourceRef,
   buildOfficialSourceRef,
@@ -167,11 +168,13 @@ const scenarioRows = getScenarioRows(flightScenarios, demoZones);
 const tableConfigs = buildTableConfigs(droneRules, demoZones, scenarioRows);
 
 function init(): void {
+  perfMark("init:start");
   applyTheme(loadTheme());
   populateFormOptions();
   renderStaticContent();
   bindEvents();
   renderAll();
+  perfMark("sections:sync-done");
   // manifest 是版次的唯一真相來源,但它是非同步的。先以「載入中」渲染一次,
   // 資料一到就重繪受影響的區塊,避免首屏空白,也避免顯示過期的寫死數字。
   loadDataVersions()
@@ -384,6 +387,7 @@ async function initMap(): Promise<void> {
   } catch (error) {
     console.warn("民航局空域圖層載入失敗,本次僅比對市府公告範圍", error);
   }
+  perfMark("map:data-loaded");
 
   // 函式而非 const:manifest 可能在 initMap 之後才到,每次取用都要看當下的值
   function zoneCountPhrase(): string {
@@ -409,6 +413,7 @@ async function initMap(): Promise<void> {
     if (map.isStyleLoaded()) resolve();
     else map.once("style.load", () => resolve());
   });
+  perfMark("map:style-loaded");
   let palette = paletteFor(currentMapTheme());
   addDistrictsLayers(map, districtCollection, palette);
   addOfficialZonesLayers(map, zoneCollection, palette);
@@ -416,6 +421,7 @@ async function initMap(): Promise<void> {
   addMarkersLayer(map, pointCollection, palette);
   addGpsMarkerLayer(map, palette);
   addTerrainSource(map);
+  perfMark("map:layers-added");
 
   // 主題切換時重繪:MapLibre 的 paint 屬性不吃 CSS 變數,必須主動更新。
   repaintMapLayers = (theme) => {
@@ -639,6 +645,7 @@ async function initMap(): Promise<void> {
   const hasSavedCamera = restoreCamera(map, savedMapState);
   viewControls.restore(savedMapState, { fitDefault: !hasSavedCamera });
   coordinator.restore(savedMapState);
+  perfMark("map:ready");
 }
 
 // ---- 事件綁定 ----

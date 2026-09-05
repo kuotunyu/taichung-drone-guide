@@ -18,6 +18,8 @@
     "verify": "node scripts/verify-all.mjs --level=full",
     "verify:fast": "node scripts/verify-all.mjs --level=fast",
     "verify:quick": "node scripts/verify-all.mjs --level=quick",
+    "perf:trace": "node scripts/perf-trace.mjs",
+    "perf:lighthouse": "node scripts/lighthouse.mjs",
     "hooks:install": "git -C .. config core.hooksPath scripts/git-hooks",
     "deploy": "npm run verify && wrangler pages deploy dist --project-name taichung-drone-guide --commit-dirty=true",
     "deploy:only": "npm run build && wrangler pages deploy dist --project-name taichung-drone-guide --commit-dirty=true",
