@@ -20,6 +20,17 @@ globalThis.window = globalThis;
 (0, eval)(readFileSync(resolve(legacyRoot, "js/data.js"), "utf8"));
 const points = globalThis.TAICHUNG_DRONE_DATA.taichungMapPoints;
 
+// legacy 快照把公告月份寫死在建議文字裡(js/data.js:754 的 map-001:
+// 「…與臺中市 2026-06 公告。」),但公告會換期——現行版本是 115年度第2次修正、
+// 2026-07-24 生效,畫面上那個 2026-06 已經是錯的。給使用者的行動建議帶著過期日期,
+// 比不帶日期更糟。日期一律由 zones-manifest.json 供應(docs/ROADMAP.md 第 6 節規則 3),
+// 所以在 legacy 資料進入本專案的這道邊界就正規化掉;根目錄 legacy 是保真度基準線,不能改。
+const STALE_ANNOUNCEMENT_DATE = /臺中市\s*20\d\d[-./]\d{1,2}\s*公告/g;
+
+function normalizeAnnouncementReference(text) {
+  return typeof text === "string" ? text.replace(STALE_ANNOUNCEMENT_DATE, "臺中市政府最新公告") : text;
+}
+
 // 原樣轉錄自 legacy js/app.js 第 33–54 行 mapPointCoordinates(2026-07-03 核對)。
 const COORDINATES = {
   "map-001": { lon: 120.6217, lat: 24.2647 },
@@ -75,8 +86,8 @@ const features = points.map((point) => {
       district: point.district,
       level: point.level,
       category: point.category,
-      reason: point.reason,
-      action: point.action,
+      reason: normalizeAnnouncementReference(point.reason),
+      action: normalizeAnnouncementReference(point.action),
     },
   };
 });
