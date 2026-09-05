@@ -40,6 +40,11 @@ test("外部底圖全 mock 下,shell 完整渲染且零 console error", async ({
   // 圖層開關:四層都要有 checkbox
   await expect(page.locator("#mapLayerToggles input[data-map-layer]")).toHaveCount(4);
 
+  // §charts 已移除(它是 §5/§6/§7 的重複渲染);重量級距圖搬進法規區
+  await expect(page.locator("#charts")).toHaveCount(0);
+  await expect(page.locator("#rule-brief #chartWeights svg, #rule-brief #chartWeights .weight-chart")).toHaveCount(1);
+  await expect(page.locator("#chartChecklistGauge")).toHaveCount(0);
+
   // 各 section 有實際內容
   expect(await page.locator("#checklistGroups .checklist-group").count()).toBeGreaterThan(0);
   await expect(page.locator("#quizForm .quiz-question")).toHaveCount(10);

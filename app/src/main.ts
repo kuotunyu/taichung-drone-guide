@@ -128,11 +128,9 @@ import {
   exportFilename,
 } from "./sections/dataTables.ts";
 import { buildInsightCards, computeInsights } from "./sections/insights.ts";
-import { computeChartsSectionData } from "./sections/chartsSection.ts";
 import { computeStaticContent } from "./sections/staticContent.ts";
 import {
   renderBarChart,
-  renderDistribution,
   renderDonutChart,
   renderGauge,
   renderWeightChart,
@@ -240,7 +238,7 @@ function renderAll(): void {
   renderChecklistSummarySection();
   renderScenariosSection();
   renderQuizSection();
-  renderChartsSection();
+  renderWeightChartSection();
   renderDataTableSection();
   renderInsightsSection();
 }
@@ -300,7 +298,6 @@ function renderChecklistSummarySection(): void {
   setText("checklistPercentText", summary.percentText);
   setText("checklistWarning", summary.warningText);
   renderGauge("checklistGauge", summary.percent, "完成率");
-  renderGauge("chartChecklistGauge", summary.percent, "完成率");
 }
 
 // ---- 情境範例分析 ----
@@ -324,13 +321,11 @@ function submitQuiz(event: SubmitEvent): void {
   setHtml("quizResult", buildQuizResult(gradeQuiz(quizQuestions, answers)));
 }
 
-// ---- 圖表區 ----
-function renderChartsSection(): void {
-  const data = computeChartsSectionData(demoZones, scenarioRows, droneTypes);
-  renderBarChart("chartZoneTypes", data.zoneTypes, { limit: 10 });
-  renderDonutChart("chartRiskLevels", data.riskLevels);
-  renderDistribution("chartScenarioDistribution", data.scenarioDistribution);
-  renderWeightChart("chartWeights", data.droneTypes);
+// ---- 重量級距圖(法規區)----
+// 原 #charts 區塊 5 張圖中唯一不重複的一張:另外 4 張與 §5 場域分析 / §6 checklist /
+// §7 情境是同一份 demo 資料的重畫(zoneAnalysis.ts:60 與 chartsSection.ts:21 是同一個計算)。
+function renderWeightChartSection(): void {
+  renderWeightChart("chartWeights", droneTypes);
 }
 
 // ---- 資料表 ----
@@ -679,7 +674,6 @@ function bindEvents(): void {
     else state.checkedItems.delete(id);
     saveChecklist(state);
     renderChecklistSummarySection();
-    renderChartsSection();
     renderInsightsSection();
   });
 
@@ -688,7 +682,6 @@ function bindEvents(): void {
     saveChecklist(state);
     renderChecklistSection();
     renderChecklistSummarySection();
-    renderChartsSection();
     renderInsightsSection();
   });
 

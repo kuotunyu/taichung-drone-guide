@@ -330,7 +330,7 @@ describe("insights(初始狀態,8 則洞察)", () => {
   });
 });
 
-describe("chartsSection / zoneAnalysis 圖表資料(僅資料準備,渲染字串已由 charts.test.ts 覆蓋)", () => {
+describe("重量級距圖資料來源", () => {
   it("droneTypes 存在且供 renderWeightChart 使用", () => {
     expect(droneTypes.length).toBeGreaterThan(0);
   });
