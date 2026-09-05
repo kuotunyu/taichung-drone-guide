@@ -677,16 +677,39 @@ function bindEvents(): void {
     setHtml("quizResult", QUIZ_EMPTY_RESULT_HTML);
   });
 
-  document.querySelectorAll<HTMLElement>("[data-table-tab]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const key = button.getAttribute("data-table-tab") as AppState["activeTable"];
-      state.activeTable = key;
-      document.querySelectorAll("[data-table-tab]").forEach((tab) => {
-        tab.classList.toggle("active", tab === button);
-        tab.setAttribute("aria-selected", tab === button ? "true" : "false");
-      });
-      byId<HTMLInputElement>("tableSearch").value = state.table[state.activeTable].search;
-      renderDataTableSection();
+  // WAI-ARIA Tabs pattern。接手時只綁 click,但 markup 宣告了 role=tablist——
+  // 宣告了 tablist 語意就必須實作它的鍵盤契約(方向鍵移動 + roving tabindex),
+  // 否則對螢幕報讀使用者比完全不加 role 更糟。
+  const tabButtons = Array.from(document.querySelectorAll<HTMLElement>("[data-table-tab]"));
+
+  function activateTab(button: HTMLElement, focus: boolean): void {
+    const key = button.getAttribute("data-table-tab") as AppState["activeTable"];
+    state.activeTable = key;
+    tabButtons.forEach((tab) => {
+      const active = tab === button;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+      tab.setAttribute("tabindex", active ? "0" : "-1");
+    });
+    byId("dataTablePanel").setAttribute("aria-labelledby", button.id);
+    byId<HTMLInputElement>("tableSearch").value = state.table[state.activeTable].search;
+    renderDataTableSection();
+    if (focus) button.focus();
+  }
+
+  tabButtons.forEach((button, position) => {
+    button.addEventListener("click", () => activateTab(button, false));
+    button.addEventListener("keydown", (event) => {
+      const last = tabButtons.length - 1;
+      let next: number | null = null;
+      if (event.key === "ArrowRight") next = position === last ? 0 : position + 1;
+      else if (event.key === "ArrowLeft") next = position === 0 ? last : position - 1;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = last;
+      if (next === null) return;
+      event.preventDefault();
+      // 自動啟用模式:方向鍵同時移動焦點與切換分頁(內容切換成本低,符合 WAI-ARIA 建議)
+      activateTab(tabButtons[next]!, true);
     });
   });
 

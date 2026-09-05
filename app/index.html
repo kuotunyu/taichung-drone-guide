@@ -314,24 +314,26 @@
         </div>
         <div class="card table-card">
           <div class="tabs" role="tablist" aria-label="資料表分類">
-            <button type="button" class="tab active" role="tab" aria-selected="true" data-table-tab="rules">法規提醒</button>
-            <button type="button" class="tab" role="tab" aria-selected="false" data-table-tab="zones">臺中風險場域</button>
-            <button type="button" class="tab" role="tab" aria-selected="false" data-table-tab="scenarios">飛行情境範例</button>
+            <button type="button" class="tab active" role="tab" id="tab-rules" aria-selected="true" aria-controls="dataTablePanel" tabindex="0" data-table-tab="rules">法規提醒</button>
+            <button type="button" class="tab" role="tab" id="tab-zones" aria-selected="false" aria-controls="dataTablePanel" tabindex="-1" data-table-tab="zones">臺中風險場域</button>
+            <button type="button" class="tab" role="tab" id="tab-scenarios" aria-selected="false" aria-controls="dataTablePanel" tabindex="-1" data-table-tab="scenarios">飛行情境範例</button>
           </div>
-          <div class="table-toolbar">
-            <input id="tableSearch" type="search" placeholder="搜尋目前資料表" />
-            <button type="button" class="ghost-action" id="exportTable">匯出 CSV</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead id="dataTableHead"></thead>
-              <tbody id="dataTableBody"></tbody>
-            </table>
-          </div>
-          <div class="pagination">
-            <button type="button" id="prevPage">上一頁</button>
-            <span id="pageInfo">第 1 頁</span>
-            <button type="button" id="nextPage">下一頁</button>
+          <div id="dataTablePanel" role="tabpanel" aria-labelledby="tab-rules">
+            <div class="table-toolbar">
+              <input id="tableSearch" type="search" placeholder="搜尋目前資料表" />
+              <button type="button" class="ghost-action" id="exportTable">匯出 CSV</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead id="dataTableHead"></thead>
+                <tbody id="dataTableBody"></tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <button type="button" id="prevPage">上一頁</button>
+              <span id="pageInfo">第 1 頁</span>
+              <button type="button" id="nextPage">下一頁</button>
+            </div>
           </div>
         </div>
       </section>

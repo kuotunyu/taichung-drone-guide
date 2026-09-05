@@ -64,3 +64,32 @@ test("搜尋過濾列數並重置頁碼", async ({ page }) => {
   expect(rows).toBeGreaterThan(0);
   expect(rows).toBeLessThan(10);
 });
+
+// WAI-ARIA Tabs pattern:接手時只有 role=tab/tablist 與 aria-selected,缺 aria-controls、
+// 缺 tabpanel、缺 roving tabindex、缺方向鍵——宣告了 tablist 語意卻沒實作它的鍵盤契約,
+// 對螢幕報讀使用者比完全不加 role 更糟。
+test("tabs 符合 WAI-ARIA pattern:aria-controls / tabpanel / 方向鍵切換", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+
+  const tabs = page.locator('[role="tab"]');
+  await expect(tabs).toHaveCount(3);
+  await expect(tabs.first()).toHaveAttribute("aria-controls", "dataTablePanel");
+  const panel = page.locator("#dataTablePanel");
+  await expect(panel).toHaveAttribute("role", "tabpanel");
+  await expect(panel).toHaveAttribute("aria-labelledby", "tab-rules");
+
+  // 只有目前分頁在 Tab 序列裡(roving tabindex)
+  await expect(tabs.nth(0)).toHaveAttribute("tabindex", "0");
+  await expect(tabs.nth(1)).toHaveAttribute("tabindex", "-1");
+
+  await tabs.first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(panel).toHaveAttribute("aria-labelledby", "tab-zones");
+  await page.keyboard.press("End");
+  await expect(tabs.nth(2)).toBeFocused();
+  await page.keyboard.press("ArrowRight"); // 循環回第一個
+  await expect(tabs.nth(0)).toBeFocused();
+});
