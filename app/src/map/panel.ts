@@ -297,7 +297,7 @@ export function buildLegendHtml(groups: LegendGroup[]): string {
     .filter((group) => group.items.length > 0)
     .map(
       (group) =>
-        `<div class="map-legend-group"><h4>${escapeHtml(group.title)}</h4><ul>` +
+        `<div class="map-legend-group"><h3>${escapeHtml(group.title)}</h3><ul>` +
         group.items
           .map(
             (item) =>

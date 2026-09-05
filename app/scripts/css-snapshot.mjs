@@ -41,6 +41,10 @@ const SELECTORS = [
   ".ghost-action",
   ".table-card",
   ".checklist-summary",
+  // 圖例群組標題(計畫 09 Task 4 把它從 h4 改成 h3 修 heading-order)。裸 h3 帶
+  // line-height: 1.34、裸 h4 沒有任何規則,所以換標籤會連帶換行高——這條選擇器
+  // 留著,下次動這一帶的 CSS 時 diff 會直接告訴你有沒有再踩到。
+  ".map-legend-group h3",
 ];
 const PSEUDO = { ".kpi-card": ["::before", "::after"] };
 // 探針:頁面上唯一的 <h1> 在 .map-command-header 裡,那條規則(0,1,1)蓋掉了所有

@@ -2458,10 +2458,14 @@ td {
   background: color-mix(in srgb, var(--surface) 78%, transparent);
 }
 
-.map-legend-group h4 {
+.map-legend-group h3 {
   margin: 0 0 5px;
   font-size: 0.74rem;
   font-weight: 900;
+  /* 標籤從 h4 換成 h3 是為了修 Lighthouse heading-order(前一個標題是 h2,跳過了 h3)。
+     h4 沒有任何裸標籤規則,h3 有——裸 h3 帶 line-height: 1.34,會把這行標題的行高從
+     繼承來的 1.78 壓掉。inherit 明確要回原本的行為,換標籤不連帶換外觀。 */
+  line-height: inherit;
   letter-spacing: 0.02em;
   color: var(--muted);
 }
