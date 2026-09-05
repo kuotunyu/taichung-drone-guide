@@ -18,3 +18,20 @@ test("官方場域下拉:選中1 → 面板顯示歌劇院;選民航局 → 面�
   await expect(page.locator("#mapDetailPanel")).toContainText("罰款30萬-150萬");
   await expect(page.locator("#mapDetailPanel")).toContainText("紅區");
 });
+
+test("純鍵盤路徑:Tab 從地標下拉走到場域下拉,方向鍵即可選到官方場域", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  // WCAG 2.1.1 的兩個半:先「到得了」(Tab 序列裡),再「選得到」(方向鍵能改值)。
+  // 上一條測試用 selectOption 驗語意結果,這條用真實按鍵驗這兩件事,不碰滑鼠。
+  await page.locator("#mapPointSelect").focus();
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe("mapZoneSelect");
+
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator("#mapZoneSelect")).not.toHaveValue("");
+  await expect(page.locator("#mapDetailPanel")).toContainText("時間及其他管理事項");
+});
