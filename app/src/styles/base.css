@@ -1836,11 +1836,6 @@ td {
   padding-top: 22px;
 }
 
-.map-heading {
-  max-width: 980px;
-  margin-bottom: 14px;
-}
-
 .official-map-board {
   display: grid;
   grid-template-columns: minmax(720px, 1.25fr) minmax(360px, 0.75fr);
@@ -2311,11 +2306,6 @@ td {
   width: 100%;
   aspect-ratio: 16 / 9;
   min-height: 320px;
-}
-
-.map-placeholder-card {
-  text-align: center;
-  padding: 32px 24px;
 }
 
 .map-detail-panel h3 {
