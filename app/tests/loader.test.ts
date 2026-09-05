@@ -12,8 +12,15 @@ function stubFetch(impl: () => Promise<unknown>): void {
   vi.stubGlobal("fetch", vi.fn(impl));
 }
 
-function fakeResponse(status: number, body: unknown) {
-  return { ok: status >= 200 && status < 300, status, json: async () => body };
+function fakeResponse(status: number, body: unknown, contentType = "application/json") {
+  // headers 是 Response 契約的一部分:loader 讀 content-type 擋軟 404(HTML 混進 JSON 端點),
+  // 替身少了它就會在 headers.get 炸 TypeError——那是替身不忠實,不是實作有錯。
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: new Headers({ "content-type": contentType }),
+    json: async () => body,
+  };
 }
 
 afterEach(() => {
@@ -60,6 +67,7 @@ describe("loadValidatedGeoJson", () => {
     stubFetch(async () => ({
       ok: true,
       status: 200,
+      headers: new Headers({ "content-type": "application/json" }),
       json: async () => {
         throw parseError;
       },
@@ -67,5 +75,24 @@ describe("loadValidatedGeoJson", () => {
     const error = await loadValidatedGeoJson(URL_UNDER_TEST, schema).catch((e: unknown) => e);
     expect(error).toBe(parseError);
     expect(error).not.toBeInstanceOf(DataLoadError);
+  });
+});
+
+describe("loadValidatedGeoJson 對軟 404 的防線", () => {
+  it("回應是 HTML 時明確拋錯,不嘗試當 JSON 解析", async () => {
+    // 用真的 Response(而非 fakeResponse)才會走到真的 Headers.get,
+    // 這條防線本來就是在讀 content-type。
+    stubFetch(
+      async () =>
+        new Response("<!doctype html><html></html>", {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+    );
+    const error = await loadValidatedGeoJson("./data/nope.json", schema).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(DataLoadError);
+    // DataLoadError 的 message 固定是「載入資料失敗:url」,原因一律在 cause(見上方既有測試)
+    expect(((error as DataLoadError).cause as Error).message).toMatch(/收到 HTML/);
+    expect(((error as DataLoadError).cause as Error).message).toContain("text/html");
   });
 });
