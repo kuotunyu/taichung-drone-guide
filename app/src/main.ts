@@ -25,6 +25,8 @@ import {
 import { demoZones } from "./data/demoZones.ts";
 import { createMapDataIndex } from "./map/dataIndex.ts";
 import { createSelectionCoordinator } from "./map/selectionCoordinator.ts";
+import { buildMapLegendGroups } from "./map/controllers/legend.ts";
+import { createLayerToggleController } from "./map/controllers/layerToggles.ts";
 import { loadValidatedGeoJson } from "./data/loader.ts";
 import {
   assessStaleness,
@@ -53,7 +55,6 @@ import { addMarkersLayer, applyLevelFilter } from "./map/layers/markers.ts";
 import { addOfficialZonesLayers } from "./map/layers/officialZones.ts";
 import {
   CAA_AIRSPACE_FILL_LAYER_ID,
-  CAA_AIRSPACE_LINE_LAYER_ID,
   addCaaAirspaceLayers,
 } from "./map/layers/caaAirspace.ts";
 import { repaintAllLayers } from "./map/layers/repaint.ts";
@@ -80,7 +81,6 @@ import {
   buildGpsResultHtml,
   buildLevelFilterButtonsHtml,
   buildCaaAirspacePanel,
-  buildLayerTogglesHtml,
   buildLegendHtml,
   buildNoSelectionPanel,
   buildOfficialZonePanel,
@@ -510,93 +510,13 @@ async function initMap(): Promise<void> {
     bindCaaAirspaceClick(map, CAA_AIRSPACE_FILL_LAYER_ID, (name) => coordinator.selectAirspace(name));
   }
 
-  // ---- 圖例 ----
-  // 接手前完全沒有圖例:官方層 506/512 都是紅色,而「限高」與「有條件」用同一個 hex,
-  // 使用者無從判讀。現在有市府 5 類 + 民航局 2 色 + 教學標記 4 級,圖例是必要的。
-  const restrictionCounts = zoneCollection.features.reduce<Record<string, number>>((acc, feature) => {
-    const key = feature.properties.restriction;
-    acc[key] = (acc[key] ?? 0) + 1;
-    return acc;
-  }, {});
-  const caaColorCounts = (caaCollection?.features ?? []).reduce<Record<string, number>>((acc, feature) => {
-    const key = feature.properties.color;
-    acc[key] = (acc[key] ?? 0) + 1;
-    return acc;
-  }, {});
-  setHtml(
-    "mapLegend",
-    buildLegendHtml([
-      {
-        title: "臺中市政府公告(罰則 3 萬–15 萬)",
-        items: [
-          { swatchClass: "swatch-official-prohibited", label: "禁止飛航", count: restrictionCounts["prohibited"] ?? 0 },
-          { swatchClass: "swatch-official-altitude", label: "限高", count: restrictionCounts["altitude"] ?? 0 },
-          { swatchClass: "swatch-official-conditional", label: "有條件許可", count: restrictionCounts["conditional"] ?? 0 },
-          {
-            swatchClass: "swatch-official-event",
-            label: "演習/重大事件期間限制",
-            count: restrictionCounts["event-restricted"] ?? 0,
-          },
-        ].filter((item) => item.count > 0),
-      },
-      {
-        title: "交通部民航局空域(罰則 30 萬–150 萬,虛線)",
-        items: caaCollection
-          ? [
-              { swatchClass: "swatch-caa-prohibited", label: "紅區:禁止施放", count: caaColorCounts["紅區"] ?? 0 },
-              { swatchClass: "swatch-caa-altitude", label: "黃區:200 呎以上禁止", count: caaColorCounts["黃區"] ?? 0 },
-            ].filter((item) => item.count > 0)
-          : [{ swatchClass: "swatch-caa-prohibited", label: "圖層未載入", count: null }],
-      },
-      {
-        title: "風險標記(教學示意,非官方)",
-        items: [
-          { swatchClass: "swatch-marker-extreme", label: "極高", count: null },
-          { swatchClass: "swatch-marker-high", label: "高", count: null },
-          { swatchClass: "swatch-marker-medium", label: "中", count: null },
-        ],
-      },
-    ]),
-  );
-
-  // ---- 圖層開關 ----
-  // base.css 早就寫好 .map-layer-toggles 的樣式(2045–2156 行),卻從來沒有對應的 markup。
-  // 三層填色永遠全開,使用者無法關掉行政區填色去看底下的範圍。
-  const LAYER_GROUPS: Record<string, string[]> = {
-    districts: ["districts-fill", "districts-line", "districts-label"],
-    official: ["official-zones-fill", "official-zones-line"],
-    caa: [CAA_AIRSPACE_FILL_LAYER_ID, CAA_AIRSPACE_LINE_LAYER_ID],
-    markers: ["risk-points-circle"],
-  };
-  const savedLayers = loadMapState().visibleLayers ?? {};
-  function applyLayerVisibility(key: string, visible: boolean): void {
-    (LAYER_GROUPS[key] ?? []).forEach((layerId) => {
-      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", visible ? "visible" : "none");
-    });
-  }
-  const layerToggles = [
-    { key: "districts", label: "行政區界", checked: savedLayers["districts"] !== false },
-    { key: "official", label: "市府公告禁限區", checked: savedLayers["official"] !== false },
-    {
-      key: "caa",
-      label: "民航局空域",
-      checked: caaCollection ? savedLayers["caa"] !== false : false,
-      disabled: !caaCollection,
-      hint: caaCollection ? undefined : "未載入",
-    },
-    { key: "markers", label: "風險標記(教學)", checked: savedLayers["markers"] !== false },
-  ];
-  setHtml("mapLayerToggles", buildLayerTogglesHtml(layerToggles));
-  layerToggles.forEach((toggle) => applyLayerVisibility(toggle.key, toggle.checked));
-  byId("mapLayerToggles").addEventListener("change", (event) => {
-    const input = event.target as HTMLInputElement | null;
-    const key = input?.getAttribute("data-map-layer");
-    if (!input || !key) return;
-    applyLayerVisibility(key, input.checked);
-    saveMapState({
-      ...loadMapState(),
-      visibleLayers: { ...(loadMapState().visibleLayers ?? {}), [key]: input.checked },
-    });
+  // ---- 圖例與圖層開關 ----
+  setHtml("mapLegend", buildLegendHtml(buildMapLegendGroups(zoneCollection, caaCollection)));
+  createLayerToggleController(map, {
+    container: byId("mapLayerToggles"),
+    caaAvailable: caaCollection !== null,
+    saved: loadMapState().visibleLayers ?? {},
+    persist: (visibleLayers) => saveMapState({ ...loadMapState(), visibleLayers }),
   });
 
   // ---- 視角按鈕 ----
