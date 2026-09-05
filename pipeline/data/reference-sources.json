@@ -1,0 +1,20 @@
+{
+  "_note": "check_freshness.py --all 用的參考來源基準。這兩個來源半年到數年才動一次,平常不查(免得每次跑都打擾政府站台),但也不能永遠不查——接手稽核時就是靠人工開網頁比對的。有更新時請一併更新這裡的 expected 與 lastVerifiedAt,並在 commit 訊息寫明是哪個來源動了。",
+  "moiDistricts": {
+    "name": "內政部國土測繪中心 鄉鎮市區界線(TWD97經緯度)",
+    "datasetUrl": "https://data.gov.tw/dataset/7441",
+    "apiUrl": "https://data.gov.tw/api/v2/rest/dataset/7441",
+    "expected": "1140318",
+    "expectedFrom": "版本號同時記在這裡與本地檔名 data/raw/moi/moi-districts-1140318.zip;檢查時兩邊都會比對,不一致代表有人只改了一邊。",
+    "lastVerifiedAt": "2026-09-05"
+  },
+  "droneRegulation": {
+    "name": "遙控無人機管理規則",
+    "pcode": "K0090083",
+    "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=K0090083",
+    "expected": "民國 113 年 11 月 14 日",
+    "expectedFrom": "法規頁面的「修正日期」欄。本地沒有對應的資料產出物,所以基準只能記在這裡。",
+    "effectiveNote": "113/11/14 修正的條文並非同時生效:多數條文 113/12/01 施行、第 17 條 114/12/01 施行(已生效)、第 12 條第 2 項由交通部另定(至今未定)。因此法規頁面長期掛著「部分或全部條文尚未生效,最後生效日期:未定」,那是指第 12 條第 2 項,不是新版未上路。第 17 條是製造/輸入業者的售前登錄與標示義務,與本站的飛行限制內容無關。",
+    "lastVerifiedAt": "2026-09-05"
+  }
+}

@@ -9,7 +9,7 @@
 ## 0. 三十秒版本
 
 - 這是一個**純靜態站**(Vite + TypeScript + MapLibre GL)+ 一條 **Python 資料 pipeline**,把臺中市政府公告的無人機禁限飛區 PDF 解析成 GeoJSON 上圖,並提供 GPS「我能在這裡飛嗎」查詢。定位是求職作品集 demo,所以「資料誠實 + 工程品質」和「效果」同等重要。
-- 資料**目前是最新的**(2026-09-05 實測:市府 115 年度第 2 次修正、517 處;民航局圖資 2026-09-04 快照)。以後問這個問題只要跑 `cd pipeline && python check_freshness.py`。
+- 資料**目前是最新的**(2026-09-05 實測四個來源:市府 115 年度第 2 次修正 517 處、民航局圖資 2026-09-04 快照、內政部界線 1140318、遙控無人機管理規則 113/11/14 修正)。以後問這個問題只要跑 `cd pipeline && python check_freshness.py --all`。
 - 所有品質關卡目前全綠:`tsc` / `eslint` / 389 前端單元測試 / 59 pipeline 測試 / 20 E2E / `validate.py` / `crosscheck.py`。
 - **八份計畫全部完成**(01 pipeline 測試 / 02 前端正確性 / 03 main.ts 拆解 / 04 無障礙 / 05 資訊架構 / 06 CSS 整併 / 07 部署 / 08 臨時管制區 spike:NO-GO)。網站已上線:**https://taichung-drone-guide.pages.dev**。關卡已本機強制(`npm run verify` 三層 + pre-commit hook + deploy 前置),但**仍沒有 git remote 與雲端 CI**——想要的話見 P1-4。
 - 每件事都有一份可按圖施工的計畫檔在 `docs/superpowers/plans/`,見第 5 節。
@@ -30,7 +30,7 @@
 **一次跑完所有關卡**(接手時、每次改完都跑):
 
 ```bash
-cd pipeline && .venv/Scripts/python check_freshness.py        # 資料是否最新;exit 0/1/2
+cd pipeline && .venv/Scripts/python check_freshness.py --all  # 四個來源是否最新;exit 0/1/2
 .venv/Scripts/python validate.py                              # 交付資料硬斷言
 .venv/Scripts/python crosscheck.py                            # 與民航局圖資對帳
 .venv/Scripts/python -m pytest -q                             # pipeline 單元測試(59 個,離線)
@@ -50,7 +50,8 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 |---|---|---|---|
 | 臺中市府禁限飛區 | 115 年度第 2 次修正(1150724 生效),**517 處 / 514 圖徵** | 市府公告 PDF → `pipeline/` 解析 | ✅ 最新 |
 | 民航局空域(機場周邊/限航) | 2026-09-04 快照,4 筆(清泉崗紅/黃區、中國醫藥大學五權院區、童綜合醫院直昇機場) | `dronegis.caa.gov.tw` 公開 ArcGIS FeatureServer | ✅ 30 天內 |
-| 內政部 29 區界線 | 1140318 | data.gov.tw/dataset/7441 | ✅ 仍為最新版 |
+| 內政部 29 區界線 | 1140318 | data.gov.tw/dataset/7441 | ✅ 仍為最新版(`--all` 會查) |
+| 遙控無人機管理規則 | 113/11/14 修正,113/12/01 施行 | 全國法規資料庫 K0090083 | ✅ 現行有效(`--all` 會查) |
 | 20 個風險標記、42 筆 demo 場域 | — | legacy 教學資料 | 教學示意,UI 有標示 |
 
 **兩個必須記得的資料事實**:
@@ -73,7 +74,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 | 2 | pipeline 換期韌性 + **增修公告路徑**(fetch 改取最新、內容判別 PDF、parse_delta / merge、圓形半徑、event-restricted、validate 反向斷言) | `pipeline/fetch.py` `pdf_kind.py` `parse_delta.py` `geo_utils.py` `merge.py` `validate.py` `simplify.py` |
 | 3 | **民航局空域圖層**(fetch_caa / assemble_caa)+ **自動對帳**(crosscheck) | `pipeline/fetch_caa.py` `assemble_caa.py` `crosscheck.py` |
 | 4 | 前端:刪 `.max(515)`、manifest 為唯一真相、CAA 圖層、圖例、圖層開關、色票集中(含深色)、雙來源 GPS | `app/src/data/manifest.ts` `map/palette.ts` `map/layers/caaAirspace.ts` `map/panel.ts` `main.ts` |
-| 5 | `check_freshness.py` | `pipeline/check_freshness.py` |
+| 5 | `check_freshness.py`(2026-09-05 起 `--all` 另查界線與法規) | `pipeline/check_freshness.py`、`pipeline/data/reference-sources.json` |
 | 6 | 文件更正(民航局「無開放資料」結論已推翻等) | `app/README.md` `docs/*.md` 根目錄 `README.md` |
 
 計畫 01–04 完成後另加:pipeline 59 個 pytest、`main.ts` 拆成 12 個模組、a11y(場域下拉 / ARIA / axe)。
@@ -172,7 +173,7 @@ Windows 下 Python 腳本若印出亂碼,前面加 `PYTHONIOENCODING=utf-8`。�
 ```bash
 cd "<專案根目錄>"
 git status --short && git log --oneline | head -3      # 應為乾淨、最新 commit 是你預期的
-cd pipeline && PYTHONIOENCODING=utf-8 .venv/Scripts/python check_freshness.py   # 看結論那一行
+cd pipeline && PYTHONIOENCODING=utf-8 .venv/Scripts/python check_freshness.py --all   # 看結論那一行
 cd ../app && npm run typecheck && npm run test 2>&1 | tail -3 && npm run test:e2e 2>&1 | tail -3
 ```
 

@@ -197,6 +197,9 @@ MVP(A0–A9)完成後追加的三項效果升級,設計上與核心功能解耦,
   查詢結果會常駐聲明這些缺口,不會讓「兩份資料都沒命中」被誤讀成「這裡可以飛」。
 - 民航局圖層是**抓取當下的快照**,不是即時查詢。dronegis 沒有版次概念,只能以鮮度把關
   (`check_freshness.py` 會提醒快照過舊)。
+- **`check_freshness.py` 預設只查兩個來源**(市府公告、民航局圖資),因為只有它們會頻繁變動。
+  行政區界線與遙控無人機管理規則要加 `--all` 才查——它們半年到數年才動一次,每次跑都查
+  只是白白打擾政府站台,但也不能永遠不查。基準記在 `pipeline/data/reference-sources.json`。
 - 民航局圖層刻意**排除綠區(試辦開放區)**:本工具的立場是標示限制、不核發許可,把一塊區域
   畫成綠色等同暗示「這裡可以飛」。此決定寫在 `caa-airspace.geojson` 的 `coverageNote` 裡,
   不是靜默丟棄。
@@ -218,7 +221,8 @@ MVP(A0–A9)完成後追加的三項效果升級,設計上與核心功能解耦,
 
 ```bash
 cd pipeline
-python check_freshness.py   # 比對官網最新公告 vs 本地 manifest;exit 1 表示需要更新
+python check_freshness.py         # 市府公告 + 民航局圖資;exit 1 表示需要更新
+python check_freshness.py --all   # 再加行政區界線與遙控無人機管理規則
 ```
 
 **需要更新時**(先建好環境):
