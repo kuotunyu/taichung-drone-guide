@@ -40,6 +40,10 @@ const SELECTORS = [
   ".checklist-summary",
 ];
 const PSEUDO = { ".kpi-card": ["::before", "::after"] };
+// 探針:頁面上唯一的 <h1> 在 .map-command-header 裡,那條規則(0,1,1)蓋掉了所有
+// 裸 h1 規則——所以光量頁面元素,量不到本計畫要合併的那 9 份 h1 宣告。這裡臨時
+// 注入一個裸元素到 body 末端量完就移除,讓裸元素的 cascade 也進快照。
+const PROBES = ["h1", "h2", "h3", "p"];
 const PROPS = [
   "display",
   "position",
@@ -119,7 +123,7 @@ for (const width of WIDTHS) {
   });
   await page.waitForTimeout(1200);
   const result = await page.evaluate(
-    ({ selectors, pseudo, props }) => {
+    ({ selectors, pseudo, props, probes }) => {
       const pick = (style) => Object.fromEntries(props.map((p) => [p, style.getPropertyValue(p)]));
       const acc = {};
       for (const selector of selectors) {
@@ -131,9 +135,16 @@ for (const width of WIDTHS) {
         acc[selector] = pick(getComputedStyle(el));
         for (const ps of pseudo[selector] ?? []) acc[selector + ps] = pick(getComputedStyle(el, ps));
       }
+      for (const tag of probes) {
+        const el = document.createElement(tag);
+        el.textContent = "探針";
+        document.body.appendChild(el);
+        acc[`probe:${tag}`] = pick(getComputedStyle(el));
+        el.remove();
+      }
       return acc;
     },
-    { selectors: SELECTORS, pseudo: PSEUDO, props: PROPS },
+    { selectors: SELECTORS, pseudo: PSEUDO, props: PROPS, probes: PROBES },
   );
   for (const [selector, style] of Object.entries(result)) snapshot[`${width}px ${selector}`] = style;
   await page.close();
