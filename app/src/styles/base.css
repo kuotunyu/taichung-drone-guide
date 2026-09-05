@@ -276,58 +276,6 @@ p {
   font-weight: 700;
 }
 
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.kpi-card {
-  position: relative;
-  min-height: 168px;
-  padding: 26px;
-  overflow: hidden;
-}
-
-.kpi-card::before {
-  content: "0" counter(kpi);
-  position: absolute;
-  right: 20px;
-  bottom: 14px;
-  color: color-mix(in srgb, var(--accent) 13%, transparent);
-  font-family: var(--mono);
-  font-size: 4.5rem;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.kpi-grid {
-  counter-reset: kpi;
-}
-
-.kpi-card {
-  counter-increment: kpi;
-}
-
-.kpi-card span {
-  position: relative;
-  z-index: 1;
-  color: var(--muted);
-  font-size: 1.05rem;
-  font-weight: 800;
-}
-
-.kpi-card strong {
-  position: relative;
-  z-index: 1;
-  display: block;
-  margin-top: 14px;
-  color: var(--ink);
-  font-family: var(--mono);
-  font-size: 3.7rem;
-  line-height: 1;
-}
-
 .panel-grid {
   display: grid;
   grid-template-columns: minmax(260px, 0.65fr) minmax(420px, 1.2fr) minmax(330px, 0.9fr);
@@ -947,10 +895,6 @@ summary {
     grid-template-columns: 1fr;
   }
 
-  .kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .checklist-groups,
   .wide-card {
     grid-column: auto;
@@ -965,10 +909,6 @@ summary {
 
   h2 {
     font-size: 2.1rem;
-  }
-
-  .kpi-card strong {
-    font-size: 2.65rem;
   }
 
   .site-header {
@@ -1132,11 +1072,6 @@ h2 {
   box-shadow: var(--shadow-soft);
 }
 
-.kpi-card {
-  isolation: isolate;
-  border-top: 6px solid var(--accent);
-}
-
 .kpi-card:nth-child(2) {
   border-top-color: var(--accent-2);
 }
@@ -1155,18 +1090,6 @@ h2 {
 
 .kpi-card:nth-child(6) {
   border-top-color: #427c93;
-}
-
-.kpi-card::after {
-  content: "";
-  position: absolute;
-  inset: auto 22px 20px auto;
-  width: 78px;
-  height: 28px;
-  border-top: 3px solid currentColor;
-  border-bottom: 3px solid currentColor;
-  color: color-mix(in srgb, var(--accent) 22%, transparent);
-  transform: skewX(-22deg);
 }
 
 .panel-grid {
@@ -1502,10 +1425,6 @@ label span,
   font-size: 1.12rem;
 }
 
-.kpi-card strong {
-  font-size: 3.05rem;
-}
-
 input,
 select {
   min-height: 60px;
@@ -1569,22 +1488,26 @@ summary {
 }
 
 /* Numeric hierarchy correction: numbers should support the UI, not dominate it. */
-.kpi-card {
-  min-height: 136px;
-  padding: 24px 26px;
+/* ---- KPI 卡片家族 ----
+   接手時這一家人散在檔案六處、共 20 個區塊,靠 cascade 後蓋前生效
+   (min-height 168 → 136 → 104 → 112px、strong 字級 3.7 → 3.05 → 2.05 → 1.32 → 1.58rem)。
+   以下是合併後的單一份效果值,由 scripts/css-snapshot.mjs 的 diff 證明零回歸。
+
+   位置刻意放在 `.kpi-card, .card`(共用邊框/陰影)與
+   `.kpi-card span, label span, .filters span`(共用字級)這兩條之後——它們同時服務
+   其他選擇器不能刪,而與本區塊同特異度,順序決定勝負。
+   nth-child 的邊框色(特異度較高)與 `@media (max-width: 1180px)` 內的覆寫
+   (.kpi-card span 的 max-width、.kpi-grid 的欄數)都維持原本的覆寫關係。 */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  counter-reset: kpi;
 }
 
-.kpi-card strong {
-  margin-top: 12px;
-  font-size: 2.05rem;
-  line-height: 1.08;
-}
-
-.kpi-card::before {
-  right: 24px;
-  bottom: 18px;
-  color: color-mix(in srgb, var(--accent) 8%, transparent);
-  font-size: 2.85rem;
+.kpi-grid.section-shell {
+  padding-top: 18px;
+  padding-bottom: 24px;
 }
 
 .score-ring {
@@ -1606,14 +1529,6 @@ summary {
 }
 
 @media (max-width: 820px) {
-  .kpi-card strong {
-    font-size: 1.85rem;
-  }
-
-  .kpi-card::before {
-    font-size: 2.35rem;
-  }
-
   .score-ring strong {
     font-size: 2.25rem;
   }
@@ -1670,45 +1585,6 @@ summary {
   padding: 12px 15px;
   font-size: 1rem;
   line-height: 1.58;
-}
-
-.kpi-grid.section-shell {
-  padding-top: 18px;
-  padding-bottom: 24px;
-}
-
-.kpi-grid {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.kpi-card {
-  min-height: 104px;
-  padding: 16px 17px;
-  border-top-width: 4px;
-}
-
-.kpi-card span {
-  font-size: 0.88rem;
-  line-height: 1.35;
-}
-
-.kpi-card strong {
-  margin-top: 8px;
-  font-size: 1.32rem;
-}
-
-.kpi-card::before {
-  right: 14px;
-  bottom: 10px;
-  font-size: 1.72rem;
-}
-
-.kpi-card::after {
-  width: 46px;
-  height: 9px;
-  right: 16px;
-  bottom: 14px;
 }
 
 .panel-grid {
@@ -1882,15 +1758,26 @@ td {
   }
 }
 
-/* KPI hierarchy fix: real content must be stronger than decorative indices. */
+/* .kpi-card 家族合併後放這裡,不跟上面的 .kpi-grid 放一起——位置是有意義的:
+   KPI 卡片的 markup 是 class="card kpi-card",所以 820px 內的 `.card { padding: 16px }`
+   與同特異度的本區塊會比順序;接手時最後一組 .kpi-card 就在這個位置,搬前面會讓
+   padding 被 .card 蓋掉(第一次合併就踩到,快照抓出 22 處差異)。
+   而下面 1180px 的 .kpi-card span 覆寫則必須留在本區塊之後。 */
 .kpi-card {
+  position: relative;
   display: grid;
   align-content: center;
+  isolation: isolate;
   min-height: 112px;
   padding: 18px 18px 16px;
+  overflow: hidden;
+  border-top: 4px solid var(--accent);
+  counter-increment: kpi;
 }
 
 .kpi-card span {
+  position: relative;
+  z-index: 1;
   max-width: 78%;
   color: color-mix(in srgb, var(--text) 76%, var(--muted));
   font-size: 1rem;
@@ -1899,30 +1786,43 @@ td {
 }
 
 .kpi-card strong {
-  color: var(--ink);
+  position: relative;
+  z-index: 1;
+  display: block;
   margin-top: 9px;
+  color: var(--ink);
+  font-family: var(--mono);
   font-size: 1.58rem;
   font-weight: 900;
+  line-height: 1.08;
 }
 
 .kpi-card::before {
+  content: "0" counter(kpi);
+  position: absolute;
   right: 15px;
   bottom: 13px;
   color: color-mix(in srgb, var(--accent) 5%, transparent);
+  font-family: var(--mono);
   font-size: 1.18rem;
   font-weight: 800;
+  line-height: 1;
 }
 
 .kpi-card::after {
+  content: "";
+  position: absolute;
+  inset: auto 15px 12px auto;
   width: 28px;
   height: 6px;
-  right: 15px;
-  bottom: 12px;
-  border-top-width: 1px;
-  border-bottom-width: 1px;
+  border-top: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  color: color-mix(in srgb, var(--accent) 22%, transparent);
+  transform: skewX(-22deg);
   opacity: 0.42;
 }
 
+/* KPI hierarchy fix: real content must be stronger than decorative indices. */
 @media (max-width: 1180px) {
   .kpi-card span {
     max-width: none;
@@ -2334,10 +2234,6 @@ td {
   padding: 18px;
   display: grid;
   gap: 14px;
-}
-
-.kpi-grid.section-shell {
-  padding-top: 18px;
 }
 
 @media (max-width: 1180px) {

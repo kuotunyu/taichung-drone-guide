@@ -11,13 +11,16 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { chromium } from "@playwright/test";
 
-const WIDTHS = [1440, 820, 375];
+// 1024 是為了覆蓋 1180px 斷點:.kpi-grid 在該區間是 3 欄,只量 1440/820/375 會漏掉。
+const WIDTHS = [1440, 1024, 820, 375];
 const SELECTORS = [
   "html",
   "body",
   "h1",
   "h2",
   "h3",
+  ".kpi-grid",
+  ".kpi-grid.section-shell",
   ".kpi-card",
   ".kpi-card span",
   ".kpi-card strong",
