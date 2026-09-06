@@ -1,7 +1,7 @@
 // zod runtime 驗證 schema:
 // 1) 內容資料(content.ts / demoZones.ts)—— 防止重生腳本或上游變動悄悄改壞形狀。
 // 2) OfficialZone GeoJSON —— 前端載入層(A7 loader)與 Track B pipeline 共用的
-//    輸出合約(PROJECT_RECOVERY_PLAN §3.4)。pipeline validate.py 另有更嚴的資料級斷言;
+//    輸出合約(PROJECT_RECOVERY_PLAN §3.4,已歸檔為 docs/history/2026-07-03-PROJECT_RECOVERY_PLAN.md)。pipeline validate.py 另有更嚴的資料級斷言;
 //    此處是「進得了前端」的最低門檻。
 import { z } from "zod";
 
@@ -103,7 +103,8 @@ export const demoZoneSchema = z.object({
 
 // ---- OfficialZone GeoJSON(前端 ↔ pipeline 共用合約)----
 
-/** 臺中市 bbox(含少量緩衝;PROJECT_RECOVERY_PLAN §9 reviewer 檢查值)。 */
+/** 臺中市 bbox(含少量緩衝;PROJECT_RECOVERY_PLAN §9 reviewer 檢查值,
+ *  已歸檔為 docs/history/2026-07-03-PROJECT_RECOVERY_PLAN.md)。 */
 export const TAICHUNG_BBOX = { minLon: 120.4, maxLon: 121.5, minLat: 23.9, maxLat: 24.5 } as const;
 
 const positionSchema = z

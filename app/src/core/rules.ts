@@ -1,5 +1,6 @@
 // 自 legacy js/rules.js 原樣移植的風險計分引擎。
-// 唯一的結構性改動(依 PROJECT_RECOVERY_PLAN TASK-02):
+// 唯一的結構性改動(依 PROJECT_RECOVERY_PLAN TASK-02,已歸檔為
+// docs/history/2026-07-03-PROJECT_RECOVERY_PLAN.md):
 //   zones 與 droneTypes 由參數注入,取代讀取 window.TAICHUNG_DRONE_DATA 全域。
 // 計分邏輯、文案、旗標、排序與截斷行為逐位保留,由 tests/rules.test.ts 的
 // legacy fixture 鎖定(fixture 產生自實際執行舊版 js)。

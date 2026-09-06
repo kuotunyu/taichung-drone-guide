@@ -65,7 +65,7 @@ Windows 下 Python 印中文要 `PYTHONIOENCODING=utf-8`。首次跑 E2E 要 `np
 ## 3. 已完成的事(用來判斷什麼不必再做)
 
 ### 接手前(2026-07-03,GPT-5.3 規劃 / Sonnet 4.6 執行)
-MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline 解析 515 處、GPS point-in-polygon、地點搜尋、3D 地形、PWA、放大燈箱、294 單元 + 18 E2E。原始規劃 `docs/PROJECT_RECOVERY_PLAN.md`(**歷史文件**,計畫 14 會歸檔)。
+MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline 解析 515 處、GPS point-in-polygon、地點搜尋、3D 地形、PWA、放大燈箱、294 單元 + 18 E2E。原始規劃已歸檔到 `docs/history/2026-07-03-PROJECT_RECOVERY_PLAN.md`,當時的驗收紀錄在 `docs/history/ACCEPTANCE-2026-07.md`。
 
 ### 第一輪(2026-09-05,Claude Opus 5;46 個 commit)
 
@@ -128,7 +128,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 
 | # | 問題 | 證據 | 建議 / 計畫 |
 |---|---|---|---|
-| R2-P3-1 | `PROJECT_RECOVERY_PLAN.md`(503 行,2026-07-03)是歷史文件卻仍被 `ROADMAP` §9、`ACCEPTANCE`、三個 `.ts` 檔註解當現行文件引用;`ACCEPTANCE.md` 866 行、24 個章節,接手前的 9 輪紀錄與本輪混在一起 | `docs/` | 14:歸檔到 `docs/history/`,`ACCEPTANCE.md` 只留本輪 |
+| R2-P3-1 | `docs/history/2026-07-03-PROJECT_RECOVERY_PLAN.md`(503 行,2026-07-03)是歷史文件卻仍被 `ROADMAP` §9、`ACCEPTANCE`、三個 `.ts` 檔註解當現行文件引用;`ACCEPTANCE.md` 866 行、24 個章節,接手前的 9 輪紀錄與本輪混在一起 | `docs/` | 14:歸檔到 `docs/history/`,`ACCEPTANCE.md` 只留本輪 |
 | R2-P3-2 | `content.ts` 的 `metadata.updatedAt = "2026-06-29"` 已過時且無人渲染(第一輪 P3-6) | `app/src/data/content.ts:20`、`schema.ts:27`、`types.ts:113` | 14 |
 | R2-P3-3 | CAA 原始快照每次 3 MB(gzip)進 repo,每月抓一次一年 36 MB(第一輪 P3-4) | `pipeline/data/raw/caa/` | ✅ **15 已完成**(2026-09-06)。`prune_caa_snapshots.py` 保留最近 3 份的 gzip,舊的留 `source.json`(sha256 與抓取時間仍在);`fetch_caa.py` 抓完自動呼叫 |
 | R2-P3-4 | `wrangler` 是 `^4.129.0` 浮動版本;其餘 dev 依賴也是 caret。部署工具鏈飄移不會被任何測試抓到 | `app/package.json:35` | 14:wrangler 釘死;其餘維持(有 lockfile) |
@@ -280,4 +280,4 @@ cd ../app && npm run verify:fast 2>&1 | tail -8         # 型別 x2 / lint / 399
 - `app/README.md` — 前端架構、資料溯源、更新流程、關卡、部署
 - `pipeline/data/processed/*/VERIFICATION.md` `CROSSCHECK.md` — 資料驗證證據
 - `pipeline/data/reference-sources.json` — 界線與法規的基準與人工確認日期
-- `docs/PROJECT_RECOVERY_PLAN.md` — 2026-07-03 的原始重建規劃(歷史文件)
+- `docs/history/2026-07-03-PROJECT_RECOVERY_PLAN.md` — 2026-07-03 的原始重建規劃(歷史文件)

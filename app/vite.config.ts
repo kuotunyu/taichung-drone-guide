@@ -27,7 +27,8 @@ export default defineConfig({
       },
       workbox: {
         // app shell + 自有的 GeoJSON/JSON 資料檔全部預快取(build 時就下載好,保證離線可用,
-        // 對應 PROJECT_RECOVERY_PLAN A12「斷網情況下地圖與資料仍可載入」)。
+        // 對應 PROJECT_RECOVERY_PLAN A12「斷網情況下地圖與資料仍可載入」,
+        // 已歸檔為 docs/history/2026-07-03-PROJECT_RECOVERY_PLAN.md)。
         globPatterns: ["**/*.{js,css,html,svg,png,ico,geojson,json}"],
         // service worker 的離線導覽 fallback 預設把所有導覽請求都回 index.html——
         // 這在瀏覽器端重演了 Cloudflare 的 SPA 軟 404。帶副檔名的路徑(robots.txt、
