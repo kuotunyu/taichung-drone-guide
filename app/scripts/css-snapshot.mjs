@@ -41,6 +41,18 @@ const SELECTORS = [
   ".ghost-action",
   ".table-card",
   ".checklist-summary",
+  // 計畫 13 要合併的 selector 都要在快照裡,否則 diff 為空不代表沒有視覺回歸。
+  "body",
+  ".brand-mark",
+  ".brand div > span",
+  ".eyebrow",
+  ".risk-form",
+  ".filters",
+  ".filters span",
+  ".official-map-board",
+  ".map-control-panel",
+  ".map-layer-toggles",
+  ".maplibre-container",
   // 圖例群組標題(計畫 09 Task 4 把它從 h4 改成 h3 修 heading-order)。裸 h3 帶
   // line-height: 1.34、裸 h4 沒有任何規則,所以換標籤會連帶換行高——這條選擇器
   // 留著,下次動這一帶的 CSS 時 diff 會直接告訴你有沒有再踩到。
