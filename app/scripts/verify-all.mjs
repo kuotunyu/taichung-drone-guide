@@ -9,7 +9,7 @@
 //
 // 每一關各自是獨立子行程,一關失敗就停,並印出是哪一關、怎麼單獨重跑。
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -72,6 +72,29 @@ if (needsPython && !existsSync(pythonPath)) {
   console.error("       pipeline 測試是資料正確性的唯一防線,不允許靜默略過。");
   console.error("       建立方式見 pipeline/README 或 app/README.md〈測試〉。");
   process.exit(2);
+}
+
+// venv 存在不代表版本對,而版本錯了不會有任何錯誤訊息:`python -m venv` 用的是當下
+// 手邊那支 python,新機器上那支未必是 3.9(2026-09-06 換機器時實際遇到 Anaconda 3.11),
+// pip install 也會照樣成功。但 pipeline 是照 3.9 的限制寫的(第 6 節規則 9:不用 match、
+// 不用執行期 X | Y),requirements 釘死的 PyMuPDF / shapely 也是 3.9 年代的輪子。
+// 少了這道,七道關卡會在版本錯的 venv 上全綠,問題拖到執行期才爆(ROADMAP R2-P3-8)。
+if (needsPython) {
+  const pinned = readFileSync(resolve(repoRoot, "pipeline", ".python-version"), "utf-8").trim();
+  const probe = spawnSync(pythonPath, ["--version"], { encoding: "utf8" });
+  // 版本字串用 split 取,刻意不用正規表示式:這個檔案曾經被 heredoc 吃掉一層反斜線
+  // 而讓斷言假性通過(第 6 節規則 15)。沒有反斜線就沒有那個風險。
+  const reported = `${probe.stdout ?? ""}${probe.stderr ?? ""}`.trim();
+  const actual = reported.split(" ").pop() ?? "";
+  if (!actual || (actual !== pinned && !actual.startsWith(`${pinned}.`))) {
+    console.error(`[stop] pipeline 的 venv 是「${reported || "無法取得版本"}」,但 pipeline/.python-version 釘的是 ${pinned}。`);
+    console.error("       版本不符時 pytest 可能照樣全過,問題會拖到執行期才爆。");
+    console.error(`       重建:rm -rf pipeline/.venv && uv python install ${pinned}`);
+    console.error(`             cd pipeline && "$(uv python find ${pinned})" -m venv .venv`);
+    console.error("             .venv/Scripts/python -m pip install -r requirements.txt -r requirements-dev.txt");
+    console.error("       詳見 docs/ROADMAP.md §1.5 注意事項 7。");
+    process.exit(2);
+  }
 }
 
 console.log(`關卡 ${selected.length} 道(層級 ${requested})

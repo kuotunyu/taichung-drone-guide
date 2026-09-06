@@ -209,7 +209,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P3-5 | `mapEnlarge.spec.ts` 焦點循環測試曾在全套並行時失敗一次,未重現、產物已覆蓋,現以 `test.slow()` 處理。**若再發生一次就是真 bug** | `app/e2e/mapEnlarge.spec.ts:40` | 無計畫;記在這裡 |
 | R2-P3-6 | Lighthouse `unused-javascript` 148 KiB(MapLibre 內未用到的功能)、`valid-source-maps`(engine chunk 無 source map) | Lighthouse | ✅ **已評估(2026-09-06,計畫 11)**:`unused-javascript` 是 MapLibre 內部未用到的功能,要處理只能換掉或自訂建置 MapLibre,不成比例;source map 對正式站非必需。**兩項都不處理** |
 | R2-P3-7 | 計畫 13 的檔案 `2026-09-05-13-css-round2-mobile-map.md` 內含 **3 個真正的 NUL 位元組**,git 因此把它判定為二進位檔(commit d0b58d9 顯示 `Bin 0 -> 15973 bytes`),diff 看不到內容,之後修訂這份計畫時無法審查改了什麼 | 第 46、66、76 行,都在內嵌的 JS 片段裡當 key 分隔字元用(原意應是跳脫序列,卻寫成了實際位元組) | ✅ **已修**(2026-09-06,commit 9f1bd5d)。改成 `\u0000` 跳脫寫法,`file` 從 data 變回 UTF-8 text,之後的 diff 是純文字 |
-| R2-P3-8 | `verify-all.mjs` 只檢查 `pipeline/.venv` 存不存在、**不檢查 Python 版本**。venv 若建成錯的版本(例如新機器只有 3.11),七道關卡照樣全綠,版本不符會拖到執行期才爆 | `app/scripts/verify-all.mjs:70` 的 `existsSync`;2026-09-06 換機器時實際踩到,見 §1.5 注意事項 7 | 未做,範圍外先記著。作法:讀 `pipeline/.python-version`,跟 `.venv/Scripts/python --version` 比對,不符就比照現有寫法印 `[stop]` 中止 |
+| R2-P3-8 | `verify-all.mjs` 只檢查 `pipeline/.venv` 存不存在、**不檢查 Python 版本**。venv 若建成錯的版本(例如新機器只有 3.11),七道關卡照樣全綠,版本不符會拖到執行期才爆 | `app/scripts/verify-all.mjs:70` 的 `existsSync`;2026-09-06 換機器時實際踩到,見 §1.5 注意事項 7 | ✅ **已修(2026-09-06)**。`verify-all.mjs` 在 `existsSync` 之後加一道版本比對,不符就 `[stop]` 並印出重建指令。兩條路徑都實測過:3.9.25 對 3.9 正常放行;把 `.python-version` 暫時改成 3.11 後如實擋下(exit 2)。版本字串刻意用 `split` 取而不是正規表示式——這個檔要經 heredoc 寫入,少一個反斜線就會變成假性通過(規則 15) |
 
 ### 已重新評估、關閉的舊項目
 
