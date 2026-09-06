@@ -12,7 +12,7 @@
 - 這是一個**純靜態站**(Vite + TypeScript + MapLibre GL)+ 一條 **Python 資料 pipeline**,把臺中市政府公告的無人機禁限飛區 PDF 解析成 GeoJSON 上圖,並提供 GPS「我能在這裡飛嗎」查詢。定位(2026-09-05 使用者再次確認):**求職作品集 demo 為主**——「資料誠實 + 工程品質」與「效果」同等重要;不是要做給飛手在戶外拿手機用的產品。
 - **網站已上線**:https://taichung-drone-guide.pages.dev(Cloudflare Pages,免費方案,純靜態零計費)。
 - 資料**四個來源都是最新的**(2026-09-05 逐一對官方端點實測),以後只要跑 `cd pipeline && python check_freshness.py --all`。
-- 關卡全綠:前端單元 / 82 pipeline pytest / **30 E2E** / axe 零 critical/serious / `validate.py` / `crosscheck.py`;`npm run deploy` 會強制跑完整關卡才上傳。
+- 關卡全綠:前端單元 / **98 pipeline pytest** / **30 E2E** / axe 零 critical/serious / `validate.py` / `crosscheck.py`;`npm run deploy` 會強制跑完整關卡才上傳。
 - **第二輪進度**:**計畫 09 已完成並上線**(2026-09-05)——軟 404 修掉(不存在的路徑現在回真正的 404)、Lighthouse accessibility 與 seo 皆 **100**。**還沒做的**(第 4 節有證據、第 5 節有計畫檔):效能(計畫 10 把線上行動版從 42 拉到 **56**、桌機 **85** 達標,但行動版離目標 70 還有 14 分,續由計畫 11 處理)、CSS 仍有 24 個 selector 各有 ≥3 份規則、`initMap()` 又長回 271 行、覆蓋率實測 89.9% 但文件寫 95%、pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py` 的寫死欄對應。
 - 有一件事**只有你能決定,計畫裡刻意不做**:42 筆 demo 場域與 20 個教學標記要不要保留(第 4 節末尾)。
 
@@ -110,7 +110,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P1-2 | CSS 整併第一輪只做了 3 組;仍有 **24 個 selector 在同一情境下有 ≥3 份規則**(`select` 5 份、`.tab`/`.card`/`h2`/`.notice` 各 4 份、`.map-detail-panel` 在 ≤1180 內 5 份…)、**52 個有 2 份**。快照工具已就位,剩下是體力活 | `base.css` 2,560 行;第二輪盤點腳本(計畫 13 Task 0 會把它放進 repo) | 13 |
 | R2-P1-3 | ~~`initMap()` 又長回 **271 行**~~ **描述已過時**:計畫 10 Task 3 把 `initMap()` 拆成 `loadMapData()`(只做網路與驗證)與 `mountMap()`(掛 MapLibre、加圖層、接線),`initMap` 這個名字已不存在。`mountMap` 仍然很長、`main.ts` 仍在 800 行上下。**做計畫 14 之前要先重新盤點行數**,不要照抄這一列的數字 | `app/src/main.ts` 的 `mountMap` | 14 |
 | R2-P1-4 | 文件過度宣稱:`app/README.md` 寫覆蓋率「約 95%」,實測 **89.9%**(`palette.ts` 40%、`engine.ts` 52%、`sortHelpers.ts` 67%、`markers.ts` 71%);測試數寫 344/19,實際 408/27 | `npm run coverage`;`app/README.md:46,48,104,323` | 14 |
-| R2-P1-5 | pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py:55` 的 `COLUMN_SEQS = [[1],[2],[3],[4],[5],[6,7,8,9],[131],[267]]`——欄與項次的對應寫死,新公告只要項次重編就錯,而且錯了不一定會被抓到(`assemble.py:210-226` 直接信它) | `parse_overflow.py:44-55`;完整重新公告的路徑自 115-1 之後從未在「新快照名稱」下演練過 | 15 |
+| R2-P1-5 | pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py:55` 的 `COLUMN_SEQS = [[1],[2],[3],[4],[5],[6,7,8,9],[131],[267]]`——欄與項次的對應寫死,新公告只要項次重編就錯,而且錯了不一定會被抓到(`assemble.py:210-226` 直接信它) | `parse_overflow.py:44-55`;完整重新公告的路徑自 115-1 之後從未在「新快照名稱」下演練過 | ✅ **15 已完成**(2026-09-06)。`derive_column_seqs()` 由欄頭與主表推導,寫死的常數改名 `COLUMN_SEQS_115_1` 並降級為回歸斷言;`rehearse_reissue.py` 用未來日期的快照名跑完整條鏈,演練第一次跑就抓到 `validate.py` 的版次閘門是從目錄名推的 |
 | R2-P1-6 | **`e2e/a11y.spec.ts` 深色主題那條測試有競態:單獨跑會失敗、全套跑會過**。點 `#themeToggle` 之後沒等過場就掃 axe,而 `.map-filter-group button` 帶 `transition: ... color 0.16s ease`——機器夠快時 axe 量到的是過場中途的顏色,報 `button[data-map-level="all"]` 色彩對比 serious。後果:`npm run verify` 會隨機失敗,而它是 `npm run deploy` 的前置關卡,等於部署閘門本身不穩 | 2026-09-05 實測:單獨跑 `npx playwright test e2e/a11y.spec.ts` 連三次失敗(約 7 秒完成),全套 27 個跑則通過(該條耗時 46 秒);把當時的改動 `git stash` 掉、在乾淨樹上一樣失敗,確認與計畫 09 無關;在 click 之後加 400 ms 等待即穩定通過(實驗後已還原) | ✅ **已修**(2026-09-05)。`e2e/a11y.spec.ts` 加 `test.beforeEach` 呼叫 `page.emulateMedia({ reducedMotion: "reduce" })`——axe 量的是靜止狀態,不是動畫途中的每一格。**注意:必須用指令式的 `page.emulateMedia`**,在該檔用 `test.use({ reducedMotion: "reduce" })` 實測不生效(頁面內 `matchMedia` 仍回 false),原因未深究,別改回去。驗證:關掉動畫後實測 3ms 就已是最終色(未關時 84ms 還在中間色 rgb(141,149,147));單獨跑 `--repeat-each=5` 十次全過;另做變異測試——注入一條真的低對比規則,兩條測試都如預期失敗並報出 `color-contrast`,證明修正沒有讓測試失去偵測能力 |
 
 ### P2 — 產品與可用性
@@ -130,7 +130,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 |---|---|---|---|
 | R2-P3-1 | `PROJECT_RECOVERY_PLAN.md`(503 行,2026-07-03)是歷史文件卻仍被 `ROADMAP` §9、`ACCEPTANCE`、三個 `.ts` 檔註解當現行文件引用;`ACCEPTANCE.md` 866 行、24 個章節,接手前的 9 輪紀錄與本輪混在一起 | `docs/` | 14:歸檔到 `docs/history/`,`ACCEPTANCE.md` 只留本輪 |
 | R2-P3-2 | `content.ts` 的 `metadata.updatedAt = "2026-06-29"` 已過時且無人渲染(第一輪 P3-6) | `app/src/data/content.ts:20`、`schema.ts:27`、`types.ts:113` | 14 |
-| R2-P3-3 | CAA 原始快照每次 3 MB(gzip)進 repo,每月抓一次一年 36 MB(第一輪 P3-4) | `pipeline/data/raw/caa/` | 15:保留最近 3 份的清理腳本 |
+| R2-P3-3 | CAA 原始快照每次 3 MB(gzip)進 repo,每月抓一次一年 36 MB(第一輪 P3-4) | `pipeline/data/raw/caa/` | ✅ **15 已完成**(2026-09-06)。`prune_caa_snapshots.py` 保留最近 3 份的 gzip,舊的留 `source.json`(sha256 與抓取時間仍在);`fetch_caa.py` 抓完自動呼叫 |
 | R2-P3-4 | `wrangler` 是 `^4.129.0` 浮動版本;其餘 dev 依賴也是 caret。部署工具鏈飄移不會被任何測試抓到 | `app/package.json:35` | 14:wrangler 釘死;其餘維持(有 lockfile) |
 | R2-P3-5 | `mapEnlarge.spec.ts` 焦點循環測試曾在全套並行時失敗一次,未重現、產物已覆蓋,現以 `test.slow()` 處理。**若再發生一次就是真 bug** | `app/e2e/mapEnlarge.spec.ts:40` | 無計畫;記在這裡 |
 | R2-P3-6 | Lighthouse `unused-javascript` 148 KiB(MapLibre 內未用到的功能)、`valid-source-maps`(engine chunk 無 source map) | Lighthouse | ✅ **已評估(2026-09-06,計畫 11)**:`unused-javascript` 是 MapLibre 內部未用到的功能,要處理只能換掉或自訂建置 MapLibre,不成比例;source map 對正式站非必需。**兩項都不處理** |
@@ -167,7 +167,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | 12 ✅ | `2026-09-05-12-map-interaction-correctness.md` | 單一 click resolver(`queryRenderedFeatures`)列出全部命中;底圖失敗 GPS 與場域下拉照常可用(style.load 逾時) | 1 天 | 10(同動 `main.ts`,不可平行) |
 | 13 | `2026-09-05-13-css-round2-mobile-map.md` | 重複度盤點腳本進 repo;24 個 ≥3 份 + 52 個 2 份合併(快照零回歸);375px 地圖高度 | 1 天 | 無(只動 CSS) |
 | 14 | `2026-09-05-14-project-hygiene.md` | `initMap` 再抽成 wiring 模組(≤ 150 行)、覆蓋率補到 ≥ 93%、README 去寫死數字、歷史文件歸檔、`updatedAt` 刪除、wrangler 釘版、.bat 定位 | 1 天 | 12(同動 `main.ts`) |
-| 15 | `2026-09-05-15-pipeline-reissue-rehearsal.md` | `COLUMN_SEQS` 改由欄頭與主表推導、完整重新公告 dry-run 腳本、CAA 快照保留策略、`docs/RUNBOOK-資料換期.md` | 1 天 | 無 |
+| 15 ✅ | `2026-09-05-15-pipeline-reissue-rehearsal.md` | `COLUMN_SEQS` 改由欄頭與主表推導、完整重新公告 dry-run 腳本、CAA 快照保留策略、`docs/RUNBOOK-資料換期.md` | 1 天 | 無 |
 
 **09 已完成並上線(2026-09-05)**。Task 1–5 各自 commit:`b1bf421` 三個靜態檔與 SW 排除清單、`06e6394` loader 拒收 HTML、`c08b946` og/canonical meta、`fa76827` 圖例標題 h4 → h3、`a09f583` 部署驗證加 4 項。部署後實測:
 
@@ -194,6 +194,12 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 **12 已完成並上線(2026-09-06)。** 這是第二輪到目前為止唯一「修掉會誤導使用者的行為」的計畫,不是效能或整理。Task 0 的 `scripts/find-overlaps.mjs`(`c9a9835`)、Task 1 純函式 `resolveClickHits`(`0d62d7d`)、Task 2 單一 click resolver 與面板清單(`a29513a`)、Task 3 底圖掛掉時 A/B 分段(`87ed102`)。E2E 27 → 30。
 
 兩個順帶要知道的事:(a) `waitForAppReady` 補等 `#mapLayerToggles input`——原本等的兩個信號現在都在 A 段就出現,只等它們會讓測試在 B 段還在插 DOM 時開始點;(b) 寫點擊 canvas 的 E2E 要先 `scrollIntoViewIfNeeded`,地圖在頁面約 y=1138,`page.mouse.click` 用視窗座標,不捲進來會點在畫面外而且只表現為斷言逾時。
+
+**15 已完成(2026-09-06)。** `7851564` 欄對應改由主表推導、`acb5f9e` 換期演練腳本、`ca37dcf` CAA 快照保留策略、`4056a62` RUNBOOK。pipeline 測試 82 → 98。
+
+**換期當天請照 `docs/RUNBOOK-資料換期.md` 做,不要照這份 ROADMAP。** RUNBOOK 的讀者是負責人本人,每一步都有「應該看到什麼」。
+
+演練腳本抓到的那個坑值得記住:`validate.py` 的版次閘門是 `version_tag = snapshot.split("_", 1)[-1]`,直接從**目錄名**推。演練用的假快照若編一個未來版次,等於宣稱「這是 115-2 之後的公告」卻餵它 115-1 的資料,中509/中249 那兩個官方巨圈錯誤就會被反向斷言如實抓到。所以假快照沿用來源版次、只改日期。
 
 **建議執行順序**:09 → 10 → 11 → 12 → 13 → 14 → 15。09 先做是因為它是 P0 且最小;10/11/12/14 都動 `main.ts`,**必須依序、不可平行**;13 與 15 不碰 `main.ts`,可以插在任何空檔(例如 10 量測跑很久的時候)。
 
