@@ -2474,7 +2474,6 @@ td {
 .swatch-official-altitude { background: var(--swatch-official-altitude); }
 .swatch-official-conditional { background: var(--swatch-official-conditional); }
 .swatch-official-event { background: var(--swatch-official-event); }
-.swatch-official-other { background: var(--swatch-official-other); }
 /* 民航局圖層在地圖上用虛線外框,圖例色塊也用虛線邊呼應 */
 .swatch-caa-prohibited {
   background: var(--swatch-caa-prohibited);
@@ -2487,14 +2486,12 @@ td {
 /* 教學標記在地圖上是圓點,圖例也用圓形,與法律圖層的方塊區隔 */
 .swatch-marker-extreme,
 .swatch-marker-high,
-.swatch-marker-medium,
-.swatch-marker-low {
+.swatch-marker-medium {
   border-radius: 50%;
 }
 .swatch-marker-extreme { background: var(--swatch-marker-extreme); }
 .swatch-marker-high { background: var(--swatch-marker-high); }
 .swatch-marker-medium { background: var(--swatch-marker-medium); }
-.swatch-marker-low { background: var(--swatch-marker-low); }
 
 /* 資料狀態橫幅:版次 / 民航局圖層狀態 / 資料鮮度,各佔一行 */
 .data-status-line {
