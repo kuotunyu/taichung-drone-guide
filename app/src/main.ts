@@ -61,10 +61,10 @@ import {
 // createMapEngine 動態載入(見 loadMapData):它是唯一實際引入 maplibre-gl 執行期程式碼的模組
 // (其餘 map/* 檔案只以 `import type` 引用 maplibregl 型別,建置時會被消除),
 // 動態載入讓 maplibre-gl(~1MB)獨立成一個 chunk,不拖慢首屏其餘 10 個 section 的載入。
-import { addDistrictsLayers } from "./map/layers/districts.ts";
+import { DISTRICTS_FILL_LAYER_ID, addDistrictsLayers } from "./map/layers/districts.ts";
 import { addGpsMarkerLayer, setGpsMarkerPoint } from "./map/layers/gpsMarker.ts";
-import { addMarkersLayer, applyLevelFilter } from "./map/layers/markers.ts";
-import { addOfficialZonesLayers } from "./map/layers/officialZones.ts";
+import { MARKERS_LAYER_ID, addMarkersLayer, applyLevelFilter } from "./map/layers/markers.ts";
+import { OFFICIAL_ZONES_FILL_LAYER_ID, addOfficialZonesLayers } from "./map/layers/officialZones.ts";
 import {
   CAA_AIRSPACE_FILL_LAYER_ID,
   addCaaAirspaceLayers,
@@ -73,14 +73,15 @@ import { repaintAllLayers } from "./map/layers/repaint.ts";
 import { currentMapTheme, paletteFor, type MapTheme } from "./map/palette.ts";
 import { createMapEnlargeController } from "./map/enlarge.ts";
 import {
-  bindCaaAirspaceClick,
-  bindDistrictClickAndHover,
-  bindMarkerClickAndHover,
-  bindOfficialZoneClickAndHover,
+  bindCaaAirspaceHover,
+  bindDistrictHover,
+  bindMarkerHover,
+  bindOfficialZoneHover,
   createDistrictSelection,
   createMarkerSelection,
   createOfficialZoneSelection,
 } from "./map/interactions.ts";
+import { otherLegalHits, resolveClickHits, type ClickHit } from "./map/clickResolver.ts";
 import { computeViewBounds } from "./map/views.ts";
 import { featureBbox } from "./core/geo.ts";
 import {
@@ -89,6 +90,7 @@ import {
   buildLegendHtml,
   buildNoSelectionPanel,
   buildOfficialZonePanel,
+  buildOtherHitsHtml,
   buildRiskPointPanel,
   buildZoneSelectOptionsHtml,
 } from "./map/panel.ts";
@@ -525,14 +527,77 @@ async function mountMap(data: MapData): Promise<void> {
     },
   });
 
-  // 註冊順序刻意為 district → zone → marker:三層在地理上互相重疊(見 interactions.ts
-  // bindOfficialZoneClickAndHover 註解),同一次點擊可能三個 click handler 都觸發,
-  // MapLibre 依註冊順序依序呼叫,故越具體的圖層越晚註冊,讓它的面板內容覆寫掉籠統的那層。
-  bindDistrictClickAndHover(map, districtSelection, (name) => coordinator.selectDistrict(name));
-  bindOfficialZoneClickAndHover(map, zoneSelection, (id) => coordinator.selectZone(id));
-  bindMarkerClickAndHover(map, pointSelection, (id) => coordinator.selectPoint(id));
-  if (caaCollection) {
-    bindCaaAirspaceClick(map, CAA_AIRSPACE_FILL_LAYER_ID, (name) => coordinator.selectAirspace(name));
+  // hover 高亮仍是 per-layer;click 改成**一個** handler 看全部命中。
+  // 舊做法是三個 per-layer click handler 靠註冊順序「最後贏」,同一點落在兩個法律範圍
+  // 只看得到一個——實測交付資料有 586 對重疊、其中 250 對是市府場域 × 民航局空域,
+  // 罰則差一個量級,被吃掉的可能正好是重的那個(R2-P2-3)。
+  bindDistrictHover(map);
+  bindOfficialZoneHover(map);
+  bindMarkerHover(map);
+  if (caaCollection) bindCaaAirspaceHover(map, CAA_AIRSPACE_FILL_LAYER_ID);
+
+  const clickLayerIds = {
+    markers: MARKERS_LAYER_ID,
+    airspace: caaCollection ? CAA_AIRSPACE_FILL_LAYER_ID : null,
+    zones: OFFICIAL_ZONES_FILL_LAYER_ID,
+    districts: DISTRICTS_FILL_LAYER_ID,
+  };
+
+  function applyHit(hit: ClickHit): void {
+    if (hit.kind === "marker") {
+      pointSelection.select(hit.id, { fly: false });
+      coordinator.selectPoint(hit.id);
+    } else if (hit.kind === "airspace") {
+      coordinator.selectAirspace(hit.id);
+    } else if (hit.kind === "zone") {
+      zoneSelection.select(hit.id, { fly: false });
+      coordinator.selectZone(hit.id);
+    } else {
+      districtSelection.select(hit.id);
+      coordinator.selectDistrict(hit.id);
+    }
+  }
+
+  function hitLabel(hit: ClickHit): string {
+    if (hit.kind === "zone") {
+      const zone = index.zone(hit.id);
+      return zone ? `${zone.id} ${zone.name}` : hit.id;
+    }
+    const airspace = index.airspace(hit.id);
+    return airspace ? `${airspace.color} ${airspace.name}` : hit.id;
+  }
+
+  map.on("click", (event) => {
+    const layers = Object.values(clickLayerIds).filter(
+      (id): id is string => id !== null && map.getLayer(id) !== undefined,
+    );
+    const hits = resolveClickHits(
+      map.queryRenderedFeatures(event.point, { layers }) as never,
+      clickLayerIds,
+    );
+    const primary = hits[0];
+    if (!primary) return;
+    applyHit(primary);
+    const others = otherLegalHits(hits).map((hit) => ({
+      kind: hit.kind as "zone" | "airspace",
+      id: hit.id,
+      label: hitLabel(hit),
+    }));
+    if (others.length) byId("mapDetailPanel").insertAdjacentHTML("afterbegin", buildOtherHitsHtml(others));
+  });
+
+  // 清單裡的按鈕:切換主選取。用事件委派,因為面板內容每次選取都會被整個換掉。
+  byId("mapDetailPanel").addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>("[data-map-hit]");
+    if (!button) return;
+    const [kind, ...rest] = (button.getAttribute("data-map-hit") ?? "").split(":");
+    const id = rest.join(":");
+    if ((kind === "zone" || kind === "airspace") && id) applyHit({ kind, id });
+  });
+
+  if (import.meta.env.DEV) {
+    // 只給 E2E 用:把經緯度換成 canvas 像素要 map.project()。production build 不會有這行。
+    (window as unknown as { __taichungMap?: unknown }).__taichungMap = map;
   }
 
   // ---- 圖例與圖層開關 ----

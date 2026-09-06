@@ -220,3 +220,28 @@ export function bindCaaAirspaceClick(
     map.getCanvas().style.cursor = "";
   });
 }
+
+// ---- 只綁 hover 的版本 ----
+// 計畫 12 起 click 改由 main.ts 的單一 resolver 處理(一次點擊要看到全部命中,
+// 不能被註冊順序吃掉);hover 高亮仍是 per-layer,這裡匯出給它用。
+// 上面的 bind*ClickAndHover 保留不動:單元測試還在驗它們的行為契約。
+export function bindDistrictHover(map: maplibregl.Map): void {
+  bindHoverHighlight(map, "districts", DISTRICTS_FILL_LAYER_ID);
+}
+
+export function bindMarkerHover(map: maplibregl.Map): void {
+  bindHoverHighlight(map, "risk-points", MARKERS_LAYER_ID);
+}
+
+export function bindOfficialZoneHover(map: maplibregl.Map): void {
+  bindHoverHighlight(map, "official-zones", OFFICIAL_ZONES_FILL_LAYER_ID);
+}
+
+export function bindCaaAirspaceHover(map: maplibregl.Map, layerId: string): void {
+  map.on("mouseenter", layerId, () => {
+    map.getCanvas().style.cursor = "pointer";
+  });
+  map.on("mouseleave", layerId, () => {
+    map.getCanvas().style.cursor = "";
+  });
+}

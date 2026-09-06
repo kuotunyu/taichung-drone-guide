@@ -571,3 +571,22 @@ describe("buildZoneSelectOptionsHtml", () => {
     expect(html).not.toContain("<b>x</b>");
   });
 });
+
+describe("buildOtherHitsHtml", () => {
+  it("列出主選取以外的法律範圍,每項一顆可切換的按鈕", async () => {
+    const { buildOtherHitsHtml } = await import("../src/map/panel.ts");
+    const html = buildOtherHitsHtml([
+      { kind: "zone", id: "中2", label: "中2 乙場域" },
+      { kind: "airspace", id: "臺中清泉崗機場禁止施放範圍", label: "紅區 臺中清泉崗機場禁止施放範圍" },
+    ]);
+    expect(html).toContain("此點另有 2 項");
+    expect(html).toContain('data-map-hit="zone:中2"');
+    expect(html).toContain('data-map-hit="airspace:臺中清泉崗機場禁止施放範圍"');
+    expect(html).not.toMatch(/可以飛|合法/);
+  });
+
+  it("空陣列回空字串", async () => {
+    const { buildOtherHitsHtml } = await import("../src/map/panel.ts");
+    expect(buildOtherHitsHtml([])).toBe("");
+  });
+});

@@ -277,6 +277,32 @@ export function buildZoneSelectOptionsHtml(
   return districtGroups + airspaceGroup;
 }
 
+// ---- 一次點擊命中多個法律範圍 ----
+// 法規適用是聯集不是擇一:同一點落在市府場域與民航局紅區時,兩者的限制都適用,
+// 而且罰則差一個量級(3-15 萬 vs 30-150 萬)。主選取顯示在面板本體,其餘命中列在這裡
+// 讓使用者切換——不能像接手時那樣被註冊順序吃掉(docs/ROADMAP.md R2-P2-3)。
+export interface OtherHit {
+  kind: "zone" | "airspace";
+  id: string;
+  label: string;
+}
+
+export function buildOtherHitsHtml(hits: OtherHit[]): string {
+  if (hits.length === 0) return "";
+  return (
+    `<div class="map-other-hits notice" role="group" aria-label="此點命中的其他範圍">` +
+    `<p>此點另有 ${hits.length} 項法律範圍同時適用:</p><ul class="reason-list">` +
+    hits
+      .map(
+        (hit) =>
+          `<li><button type="button" class="ghost-action" data-map-hit="${escapeHtml(`${hit.kind}:${hit.id}`)}">` +
+          `${escapeHtml(hit.label)}</button></li>`,
+      )
+      .join("") +
+    "</ul></div>"
+  );
+}
+
 // ---- 圖例與圖層開關 ----
 // 接手前完全沒有圖例:官方層 506/512 是同一個紅色,而「限高」與「有條件」用的是
 // 同一個 hex,使用者無從判讀。現在有市府與民航局兩套分類體系,圖例是必要的。
