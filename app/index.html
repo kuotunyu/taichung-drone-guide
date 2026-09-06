@@ -81,12 +81,12 @@
                 <h2>臺中行政區界線地圖</h2>
                 <p>點擊行政區查看摘要,或用上方搜尋定位地標與行政區。</p>
               </div>
+              <form class="map-point-jump" id="mapSearchForm" role="search" aria-label="搜尋地標或行政區">
+                <label for="mapSearchInput"><span>搜尋</span></label>
+                <input type="search" id="mapSearchInput" placeholder="逢甲夜市、東海大學、清泉崗…" autocomplete="off" />
+                <button type="submit" class="ghost-action">搜尋</button>
+              </form>
             </div>
-            <form class="map-point-jump" id="mapSearchForm" role="search" aria-label="搜尋地標或行政區">
-              <label for="mapSearchInput"><span>搜尋</span></label>
-              <input type="search" id="mapSearchInput" placeholder="逢甲夜市、東海大學、清泉崗…" autocomplete="off" />
-              <button type="submit" class="ghost-action">搜尋</button>
-            </form>
             <div id="mapSearchResults" aria-live="polite"></div>
             <div class="map-control-panel" aria-label="地圖篩選與視角">
               <label class="map-point-jump" for="mapPointSelect">

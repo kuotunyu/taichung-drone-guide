@@ -2756,3 +2756,24 @@ td {
     max-width: 78ch;
   }
 }
+
+/* ---- 搜尋列併進標題列(2026-09-06)----
+   .map-topbar 原本是 `justify-content: space-between` 卻只有一個子元素,右半邊整片空著;
+   而搜尋表單自己佔一整列 118px,因為 .map-point-jump 是兩欄 grid(auto + 1fr),
+   第三個子元素(送出鈕)被擠到第二列。兩件事合起來解決:表單搬進標題列右半邊,
+   並給它第三欄讓按鈕回到同一行。
+
+   關在 >=821px:.map-topbar 與 .map-point-jump 在 @media (max-width: 820px) 內都被
+   改成單欄堆疊,而 #mapSearchForm 的 id 特異度會蓋掉那條 class 規則——
+   這是本輪第三次遇到同一個陷阱(前兩次:#mapBoard 欄寬、#taichung-map 區塊寬),
+   一律用 min-width 關範圍,不比特異度。 */
+@media (min-width: 821px) {
+  .map-topbar {
+    align-items: center;
+  }
+
+  #mapSearchForm {
+    flex: 0 1 560px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
