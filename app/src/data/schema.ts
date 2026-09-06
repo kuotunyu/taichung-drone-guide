@@ -24,7 +24,6 @@ export const officialSnapshotSchema = z.object({
 export const appMetadataSchema = z.object({
   projectTitle: z.string().min(1),
   version: z.string(),
-  updatedAt: z.string(),
   disclaimer: z.string().min(1),
   demoDataNotice: z.string().min(1),
   officialSnapshot: officialSnapshotSchema,

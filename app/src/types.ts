@@ -110,7 +110,6 @@ export interface OfficialSnapshot {
 export interface AppMetadata {
   projectTitle: string;
   version: string;
-  updatedAt: string;
   disclaimer: string;
   demoDataNotice: string;
   officialSnapshot: OfficialSnapshot;

@@ -17,7 +17,6 @@ import type {
 export const metadata: AppMetadata = {
   "projectTitle": "臺中無人機飛行指南與風險檢查工具",
   "version": "1.0.0",
-  "updatedAt": "2026-06-29",
   "disclaimer": "本工具僅供飛行前自我檢查與教學展示，不代表正式核准；實際飛行前仍應查詢交通部民航局遙控無人機管理資訊系統與臺中市政府最新公告。",
   "demoDataNotice": "臺中風險場域為可替換 demo data，並非真實完整禁航區、限制區或即時公告。",
   "officialSnapshot": {
