@@ -9,7 +9,6 @@ import {
   buildLayerTogglesHtml,
   buildLegendHtml,
   buildLevelFilterButtonsHtml,
-  buildNoSelectionPanel,
   buildOfficialZonePanel,
   buildRiskPointPanel,
   buildSearchConfirmationHtml,
@@ -21,7 +20,8 @@ import type { DemoZone } from "../src/types.ts";
 import type { CaaAirspaceFeature, OfficialZoneCollection, RiskPointFeature } from "../src/data/schema.ts";
 
 // 官方處數已改為由 manifest 注入,面板不再自行拼「515 處」這種寫死字串。
-const ZONE_COUNT_PHRASE = "臺中市政府公告的 517 處禁限飛區";
+// 計畫 18 起連場域面板都不需要處數了(免責搬到側欄 foot),只剩 GPS 提示還用它——
+// 那個常數在下面的 GPS 段落自己宣告(ZONE_PHRASE)。
 import type { SearchResult } from "../src/map/search.ts";
 
 const zone: DemoZone = {
@@ -35,13 +35,6 @@ const zone: DemoZone = {
   needOfficialCheck: true,
 };
 
-describe("buildNoSelectionPanel", () => {
-  it("包含提示文字與地圖限制聲明", () => {
-    const html = buildNoSelectionPanel();
-    expect(html).toContain("尚未選取行政區");
-    expect(html).toContain("不代表完整禁限區圖層");
-  });
-});
 
 describe("buildDistrictPanel", () => {
   it("有相關場域時列出清單", () => {
@@ -111,7 +104,7 @@ const zoneProperties: OfficialZoneCollection["features"][number]["properties"] =
 
 describe("buildOfficialZonePanel", () => {
   it("含名稱/限制類別徽章/官方原文/兩個外部連結/帶入按鈕", () => {
-    const html = buildOfficialZonePanel(zoneProperties, "https://example.com/announce", "https://drone.caa.gov.tw/", ZONE_COUNT_PHRASE);
+    const html = buildOfficialZonePanel(zoneProperties, "https://example.com/announce", "https://drone.caa.gov.tw/");
     expect(html).toContain("<h3>測試場域</h3>");
     expect(html).toContain("badge danger"); // prohibited
     expect(html).toContain("禁止飛航");
@@ -126,7 +119,6 @@ describe("buildOfficialZonePanel", () => {
       { ...zoneProperties, restriction: "altitude", altitudeLimitFt: 300 },
       "https://example.com",
       "https://drone.caa.gov.tw/",
-      ZONE_COUNT_PHRASE,
     );
     expect(withAltitude).toContain("限高 300 呎");
     expect(withAltitude).toContain("badge high");
@@ -135,7 +127,6 @@ describe("buildOfficialZonePanel", () => {
       zoneProperties,
       "https://example.com",
       "https://drone.caa.gov.tw/",
-      ZONE_COUNT_PHRASE,
     );
     expect(withoutAltitude).not.toContain("限高");
   });
@@ -145,7 +136,6 @@ describe("buildOfficialZonePanel", () => {
       { ...zoneProperties, seqs: [6, 7, 8, 9] },
       "https://example.com",
       "https://drone.caa.gov.tw/",
-      ZONE_COUNT_PHRASE,
     );
     expect(html).toContain("公告項次 6、7、8、9");
   });
@@ -155,7 +145,6 @@ describe("buildOfficialZonePanel", () => {
       { ...zoneProperties, degenerate: true },
       "https://example.com",
       "https://drone.caa.gov.tw/",
-      ZONE_COUNT_PHRASE,
     );
     expect(html).toContain("自動修復處理");
   });
@@ -165,7 +154,6 @@ describe("buildOfficialZonePanel", () => {
       { ...zoneProperties, name: "<script>x</script>" },
       "https://example.com",
       "https://drone.caa.gov.tw/",
-      ZONE_COUNT_PHRASE,
     );
     expect(html).not.toContain("<script>x</script>");
   });
@@ -476,10 +464,14 @@ describe("buildCaaAirspacePanel", () => {
     expect(html).toContain("沒入遙控無人機");
   });
 
-  it("明說是抓取當下的快照,不含臨時管制", () => {
+  // 計畫 18:那句「本圖層是抓取當下的快照;臨時管制與演習公告不在其中」搬到側欄 foot,
+  // 全站只出現一次(規格 §3 原則 4)。這裡改成守「面板自己不再重複它」;
+  // 「foot 有且只有一份免責」由 e2e/mapStage.spec.ts 守。
+  it("免責不再重複在面板裡(搬到側欄 foot)", () => {
     const html = buildCaaAirspacePanel(caaProps(), "https://drone.caa.gov.tw/");
-    expect(html).toContain("快照");
-    expect(html).toContain("臨時管制");
+    expect(html).not.toContain("快照");
+    expect(html).not.toContain("臨時管制");
+    expect(html).not.toContain('class="notice"');
   });
 });
 

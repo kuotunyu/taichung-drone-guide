@@ -27,5 +27,8 @@ test("底圖抓不到:面板明說,GPS 與場域下拉仍可查", async ({ page 
   await expect(page.locator("#mapDataStatus")).toContainText("底圖", { timeout: 20_000 });
 
   // 規則 2:任何情況都不得出現准駁用語
-  await expect(page.locator("#mapDetailPanel")).not.toContainText(/可以飛|合法/);
+  // 計畫 18:免責聲明搬進側欄 foot(全站一次),而那句話本身含「可以飛」「合法」——
+  // 那是規則 2 明定的唯一例外。所以掃描範圍縮到結果本身(#mapHitList),不掃整個側欄;
+  // 「foot 有且只有一份免責」由 e2e/mapStage.spec.ts 守。
+  await expect(page.locator("#mapHitList")).not.toContainText(/可以飛|合法/);
 });

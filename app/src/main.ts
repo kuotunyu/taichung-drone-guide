@@ -4,6 +4,7 @@
 // 地圖(#taichung-map)自 Phase A5 起為 MapLibre GL 真實地圖(29 區界);Phase A6 加入
 // 20 個風險標記(真實經緯度)+ 等級篩選 + 帶入檢查器工作流;Phase A7 加入官方 515 處圖層;
 // Phase A8 加入 GPS「我能在這裡飛嗎」即時 point-in-polygon 判定。
+// 計畫 18(2026-09-06)起 #taichung-map 是 header 底下視窗高度的工作台,側欄由 map/sheet.ts 管理。
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/stage.css"; // 計畫 18:舞台/工具列/側欄/header;必須在 base.css 之後
@@ -69,7 +70,6 @@ import { MARKERS_LAYER_ID, applyLevelFilter } from "./map/layers/markers.ts";
 import { OFFICIAL_ZONES_FILL_LAYER_ID } from "./map/layers/officialZones.ts";
 import { CAA_AIRSPACE_FILL_LAYER_ID } from "./map/layers/caaAirspace.ts";
 import { currentMapTheme, paletteFor, type MapTheme } from "./map/palette.ts";
-import { createMapEnlargeController } from "./map/enlarge.ts";
 import {
   bindCaaAirspaceHover,
   bindDistrictHover,
@@ -85,12 +85,12 @@ import { createPanelRenderers } from "./map/wiring/panelRenderers.ts";
 import { addAllMapLayers } from "./map/wiring/mapLayers.ts";
 import { computeViewBounds } from "./map/views.ts";
 import { featureBbox } from "./core/geo.ts";
-import {
-  buildLegendHtml,
-} from "./map/panel.ts";
+import { buildGpsPromptHtml, buildLegendHtml } from "./map/panel.ts";
+import { createMapSheet } from "./map/sheet.ts";
+import { SHEET_EMPTY_HTML } from "./map/hitList.ts";
 import { loadMapState, saveMapState } from "./map/mapState.ts";
 
-import { buildKpiCards, computeKpiCards, heroOfficialState, heroRiskScore } from "./sections/kpis.ts";
+import { buildExtraKpiCards, buildKpiCards, computeKpiCards, heroOfficialState } from "./sections/kpis.ts";
 import { buildRiskResult, readRiskInput } from "./sections/riskChecker.ts";
 import { buildRuleCards } from "./sections/ruleCards.ts";
 import {
@@ -198,7 +198,7 @@ function init(): void {
     .then((data) => mountMap(data))
     .catch((error: unknown) => {
       console.error("地圖初始化失敗", error);
-      setHtml("mapDetailPanel", '<p class="notice">地圖載入失敗,請重新整理頁面。其他功能不受影響。</p>');
+      setHtml("mapHitList", '<p class="notice">地圖載入失敗,請重新整理頁面。其他功能不受影響。</p>');
     });
 }
 
@@ -226,9 +226,8 @@ function populateFormOptions(): void {
 
 function renderStaticContent(): void {
   const values = computeStaticContent(allSources(), checklistItems, officialZoneCountValue());
-  setText("sourceCount", values.sourceCount);
-  setText("checklistCount", values.checklistCount);
-  setText("zoneCount", values.zoneCount);
+  // sourceCount / checklistCount / zoneCount 三個 id 計畫 18 起掛在 KPI 卡的 <strong> 上
+  // (地圖標題塊沒了),由 renderKpisSection 寫;這裡先寫會因為元素還不存在而拋錯。
   setHtml("sourceList", values.sourceListHtml);
   // 免責聲明原本在 index.html 與 content.ts 各寫一份,改一邊另一邊會靜默走樣
   setText("footerDisclaimer", metadata.disclaimer);
@@ -249,6 +248,12 @@ function renderAll(): void {
 }
 
 // ---- KPI ----
+// 三個 id 掛在對應的 KPI 卡上(計畫 18:地圖標題塊的五個數字方塊併進來):
+// 部署驗證第 11 項讀 #zoneCount、smoke 讀 #checklistCount 與 #heroRiskScore。
+// computeKpiCards 的順序:0 法規提醒 / 1 官方禁限區 / 2 檢查項目 / 3 高風險情境 /
+// 4 需官方查詢情境 / 5 使用者風險分數。
+const KPI_CARD_IDS: Record<number, string> = { 1: "zoneCount", 2: "checklistCount", 5: "heroRiskScore" };
+
 function renderKpisSection(): void {
   const cards = computeKpiCards({
     rulesCount: droneRules.length,
@@ -258,9 +263,11 @@ function renderKpisSection(): void {
     scenarios: scenarioRows,
     lastRisk: state.lastRisk,
   });
-  setHtml("kpiGrid", buildKpiCards(cards));
-  setText("heroRiskScore", heroRiskScore(state.lastRisk));
-  setText("heroOfficialState", heroOfficialState(state.lastRisk));
+  setHtml(
+    "kpiGrid",
+    buildKpiCards(cards, KPI_CARD_IDS) +
+      buildExtraKpiCards({ sourceCount: allSources().length, officialState: heroOfficialState(state.lastRisk) }),
+  );
 }
 
 // ---- 風險檢查器 ----
@@ -424,6 +431,30 @@ async function mountMap(data: MapData): Promise<void> {
   refreshMapDataStatus = () => dataStatus.refresh();
 
   const map = createMapEngine("map");
+
+  // ---- 側欄(規格 §4.2)----
+  // 所有寫面板的路徑都走它,不再有 setHtml("mapDetailPanel") 整個換 innerHTML——
+  // 那會把 head 與 foot 一起清掉(計畫 17 把圖例搬出面板就是同一個原因)。
+  const sheet = createMapSheet(
+    {
+      root: byId("mapDetailPanel"),
+      body: byId("mapSheetBody"),
+      title: byId("mapSheetTitle"),
+      subtitle: byId("mapSheetSubtitle"),
+      hitList: byId("mapHitList"),
+      gps: byId("gpsResult"),
+      toggle: byId<HTMLButtonElement>("mapSheetToggle"),
+    },
+    { emptyHtml: SHEET_EMPTY_HTML, gpsPromptHtml: () => buildGpsPromptHtml(zoneCountPhrase(), caaCollection !== null) },
+  );
+  byId<HTMLAnchorElement>("mapOfficialLink").href = metadata.officialSnapshot.officialMapUrl;
+  // 側欄浮在地圖上:讓 fitBounds / flyTo 以沒被蓋住的區域為中心,不然選到的場域會躲在側欄後面
+  const applySheetPadding = (): void => {
+    map.setPadding(sheet.measurePadding());
+  };
+  applySheetPadding();
+  window.addEventListener("resize", applySheetPadding);
+
   const savedMapState = loadMapState();
 
   const palette = paletteFor(currentMapTheme());
@@ -490,9 +521,14 @@ async function mountMap(data: MapData): Promise<void> {
       filterZones,
       zoneSourceUrl: zoneCollection.metadata.sourceUrl,
       officialMapUrl: metadata.officialSnapshot.officialMapUrl,
-      zoneCountPhrase,
     }),
-    setPanel: (html) => setHtml("mapDetailPanel", html),
+    setPanel: (content) => {
+      if (content.kind === "empty") sheet.reset();
+      else {
+        sheet.setTitle(content.title, content.subtitle ?? null);
+        sheet.showHits(content.body);
+      }
+    },
     persist: (patch) => saveMapState({ ...loadMapState(), ...patch }),
     onDistrictChosen: (name) => {
       viewControls.markCustom();
@@ -502,14 +538,6 @@ async function mountMap(data: MapData): Promise<void> {
 
 
 
-
-  // ---- 放大檢視(燈箱式)----
-  // 狀態機/aria 對話框語意/Escape/Tab 焦點循環全在 map/enlarge.ts(可於 jsdom 單元
-  // 測試,設計史與行為說明見該檔檔頭);這裡只負責接上真實元素與 MapLibre 的 resize。
-  createMapEnlargeController(
-    { board: byId("mapBoard"), toggle: byId<HTMLButtonElement>("mapEnlargeToggle") },
-    { onResize: () => map.resize() },
-  );
 
   // ---- 地標下拉選單 ----
   populateLandmarkSelect(byId<HTMLSelectElement>("mapPointSelect"), pointCollection.features, (id) => {
@@ -581,7 +609,6 @@ async function mountMap(data: MapData): Promise<void> {
   // ---- GPS「我能在這裡飛嗎」(A8)----
   createGpsController(map, {
     locateButton: byId<HTMLButtonElement>("gpsLocateButton"),
-    clickModeButton: byId<HTMLButtonElement>("gpsClickModeButton"),
     resultElement: byId("gpsResult"),
     zoneFeatures: zoneCollection.features,
     caaFeatures: caaCollection?.features ?? null,
@@ -589,6 +616,7 @@ async function mountMap(data: MapData): Promise<void> {
     officialMapUrl: metadata.officialSnapshot.officialMapUrl,
     zoneCountPhrase,
     setMarker: (point) => setGpsMarkerPoint(map, point),
+    beforeRender: () => sheet.showGps(),
   });
 
   createViewportPersistence(map, {
@@ -670,7 +698,8 @@ async function mountMap(data: MapData): Promise<void> {
 
   wireMapClick({
     map,
-    panel: byId("mapDetailPanel"),
+    // 過渡期的「此點另有」插進清單容器,不要插在 head 前面(Task 5 換成 wireHitAccordion)
+    panel: byId("mapHitList"),
     layerIds: clickLayerIds,
     meta: index,
     applyHit,

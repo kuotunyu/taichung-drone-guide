@@ -21,13 +21,6 @@ const GROUP_LABELS: Record<DistrictGroup, string> = {
   coast: "海線",
 };
 
-export function buildNoSelectionPanel(): string {
-  return (
-    '<p class="muted">尚未選取行政區。點擊地圖上的行政區,或使用上方搜尋定位地標與行政區。</p>' +
-    '<p class="notice">地圖僅顯示區域級提示,不代表完整禁限區圖層或官方核准。</p>'
-  );
-}
-
 export function buildDistrictPanel(districtName: string, group: DistrictGroup, relatedZones: DemoZone[]): string {
   const zoneListHtml = relatedZones.length
     ? '<ul class="reason-list">' +
@@ -42,11 +35,10 @@ export function buildDistrictPanel(districtName: string, group: DistrictGroup, r
 
   return (
     `<h3>${escapeHtml(districtName)}</h3>` +
-    `<p class="meta-pill">${escapeHtml(GROUP_LABELS[group])}</p>` +
+    `<p class="hit__meta">${escapeHtml(GROUP_LABELS[group])}</p>` +
     `<h4>相關 demo 場域(${relatedZones.length} 筆)</h4>` +
     zoneListHtml +
-    `<button type="button" class="ghost-action" data-apply-map-district="${escapeHtml(districtName)}">帶入風險檢查器</button>` +
-    '<p class="notice">demo 場域為教學示意,非官方完整禁限區清單;實際飛行前請查詢官方系統。</p>'
+    `<button type="button" class="ghost-action" data-apply-map-district="${escapeHtml(districtName)}">帶入風險檢查器</button>`
   );
 }
 
@@ -54,12 +46,10 @@ export function buildRiskPointPanel(point: RiskPointFeature["properties"]): stri
   return (
     `<span class="${badgeClass(point.level)}">${escapeHtml(point.level)}風險</span>` +
     `<h3>${escapeHtml(point.title)}</h3>` +
-    `<p class="meta-pill">${escapeHtml(point.district)}</p>` +
-    `<p class="meta-pill">${escapeHtml(point.category)}</p>` +
+    `<p class="hit__meta">${escapeHtml(point.district)} · ${escapeHtml(point.category)}</p>` +
     `<p>${escapeHtml(point.reason)}</p>` +
     `<h4>建議</h4><p class="muted">${escapeHtml(point.action)}</p>` +
-    `<button type="button" class="ghost-action" data-apply-map-point="${escapeHtml(point.id)}">帶入風險檢查器</button>` +
-    '<p class="notice">區域級風險提示,非官方完整禁限區座標;實際飛行前請查詢官方系統。</p>'
+    `<button type="button" class="ghost-action" data-apply-map-point="${escapeHtml(point.id)}">帶入風險檢查器</button>`
   );
 }
 
@@ -86,18 +76,10 @@ export function buildLevelFilterButtonsHtml(): string {
 // 徽章的文字與 class 搬到 map/badges.ts(計畫 18):hitList.ts 也要用,
 // 留在這裡會變成 hitList → panel → hitList 的循環引用。
 
-function officialZoneNotice(zoneCountPhrase: string): string {
-  return (
-    `<p class="notice">本圖層為${escapeHtml(zoneCountPhrase)}之重製,非官方核准圖資;` +
-    "機場周邊與限航空域另見「民航局空域」圖層。實際飛行前請務必查詢官方系統。</p>"
-  );
-}
-
 export function buildOfficialZonePanel(
   properties: OfficialZoneFeature["properties"],
   sourceUrl: string,
   officialMapUrl: string,
-  zoneCountPhrase: string,
 ): string {
   const seqLabel =
     properties.seqs.length > 1
@@ -133,8 +115,7 @@ export function buildOfficialZonePanel(
     degenerateHtml +
     `<p><a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener">查看臺中市政府官方公告</a></p>` +
     `<p><a href="${escapeHtml(officialMapUrl)}" target="_blank" rel="noopener">前往民航局無人機資訊系統查詢即時狀態</a></p>` +
-    `<button type="button" class="ghost-action" data-apply-map-zone="${escapeHtml(properties.id)}">帶入風險檢查器</button>` +
-    officialZoneNotice(zoneCountPhrase)
+    `<button type="button" class="ghost-action" data-apply-map-zone="${escapeHtml(properties.id)}">帶入風險檢查器</button>`
   );
 }
 
@@ -170,8 +151,7 @@ export function buildCaaAirspacePanel(
       ? `<h4>空域說明(官方原文)</h4><p>${escapeHtml(properties.description)}</p>`
       : "") +
     penaltyHtml +
-    `<p><a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener">前往民航局無人機資訊系統查詢即時狀態</a></p>` +
-    '<p class="notice">本圖層來自民航局 dronegis 官方圖資,為抓取當下的快照;臨時管制與演習公告不在其中,實際飛行前請查詢官方系統。</p>'
+    `<p><a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener">前往民航局無人機資訊系統查詢即時狀態</a></p>`
   );
 }
 
@@ -200,12 +180,24 @@ export function buildDataStatusHtml(inputs: DataStatusInputs): string {
   const stalenessHtml = staleness.overdue
     ? `<span class="data-status-line notice">${escapeHtml(staleness.message)}</span>`
     : "";
+  // 側欄 foot 只有兩行的高度,所以先給一行摘要;完整句子(含聯合場域、本期異動、鮮度提示)
+  // 收進同一個元素內的 <details>——textContent 仍然含版次與日期,dataStatus.spec 與部署
+  // 驗證第 12 項的契約不變(規格 §4.2)。
+  const summary =
+    `${statusLabel} ${zones.announcementVersion} · ${numberText(zones.zoneCount)} 處 · ` +
+    (caa ? `民航局 ${caa.fetchedAt.slice(0, 10)}` : "民航局未載入");
   return (
+    `<span class="map-sheet__status-line">${escapeHtml(summary)}</span>` +
+    '<details class="map-sheet__status-more"><summary>詳細</summary>' +
     `<span class="data-status-line"><strong>${escapeHtml(statusLabel)}</strong> — ${escapeHtml(zones.announcementVersion)}` +
     `(公告 ${escapeHtml(zones.announcedAt)},生效 ${escapeHtml(zones.effectiveAt)})` +
     `,共 ${numberText(zones.zoneCount)} 處 / ${numberText(zones.featureCount)} 個圖徵${groupedNote}${changeNote}。</span>` +
     caaNote +
-    stalenessHtml
+    stalenessHtml +
+    // 側欄 foot 只放一句核心承諾,涵蓋範圍的細節收在這裡(規格 §4.2:foot 是一行 + 一行)
+    '<span class="data-status-line">臨時管制、演習期間公告、活動性管制,以及各項飛行高度、' +
+    "距離與操作證規定不在比對範圍內。</span>" +
+    "</details>"
   );
 }
 
@@ -358,13 +350,12 @@ const UNCOVERED_NOTICE =
   "本工具不會輸出「可以飛」或「合法」等結論,僅陳述座標與官方公告範圍的比對事實。</p>";
 
 export function buildGpsPromptHtml(zoneCountPhrase: string, hasCaaLayer: boolean): string {
+  // 計畫 18:免責聲明搬到側欄 foot(只出現一次),這裡只留「尚未查詢」與比對範圍。
+  // 「尚未查詢」四個字是部署驗證第 14 項的契約,不要改。
   const scope = hasCaaLayer
-    ? `${zoneCountPhrase},以及民航局公告之機場周邊與限航空域`
-    : `${zoneCountPhrase}(民航局空域圖層未載入)`;
-  return (
-    '<p class="muted">尚未查詢。可使用目前定位,或改用點擊地圖查詢任一位置。</p>' +
-    `<p class="notice">本查詢比對${escapeHtml(scope)};結果不會輸出「可以飛」或「合法」等結論,僅供參考。</p>`
-  );
+    ? `${escapeHtml(zoneCountPhrase)},以及民航局公告的機場周邊與限航空域`
+    : `${escapeHtml(zoneCountPhrase)};民航局空域圖層未載入,無法比對機場周邊與限航空域`;
+  return `<p class="muted">尚未查詢:按工具列的定位鈕使用目前位置,或直接點地圖任一處。比對範圍:${scope}。</p>`;
 }
 
 export function buildGpsErrorHtml(message: string): string {

@@ -57,7 +57,8 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 await page.goto(base, { waitUntil: "domcontentloaded" });
-await page.waitForSelector("#mapLegend li", { timeout: 60_000 });
+// 圖例在預設收合的浮窗裡(計畫 18),等 attached 不等 visible;count 檢查不受影響
+await page.waitForSelector("#mapLegend li", { state: "attached", timeout: 60_000 });
 check((await page.locator("#zoneCount").textContent())?.trim() === String(local.zoneCount), "hero 處數 = manifest");
 check((await page.locator("#mapDataStatus").textContent())?.includes(local.announcementVersion) === true, "橫幅含版次");
 check((await page.locator("#mapLayerToggles input").count()) === 4, "四個圖層開關");

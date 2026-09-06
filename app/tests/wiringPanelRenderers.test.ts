@@ -26,25 +26,31 @@ const firstPoint = points.features[0]!.properties.id;
 const firstZone = zones.features[0]!.properties.id;
 const firstAirspace = caa.features[0]!.properties.name;
 
-function make(phrase = "臺中市政府公告的 517 處禁限飛區") {
+function make() {
   return createPanelRenderers({
     index,
     demoZones: [] as never,
     filterZones: () => [] as never,
     zoneSourceUrl: zones.metadata.sourceUrl,
     officialMapUrl: "https://drone.caa.gov.tw/",
-    zoneCountPhrase: () => phrase,
   });
 }
 
+/** renderers 現在回 PanelContent(計畫 18);多數斷言看的是 body。 */
+function bodyOf(content: ReturnType<ReturnType<typeof make>["zone"]>): string {
+  return content && content.kind === "content" ? content.body : "";
+}
+
 describe("createPanelRenderers", () => {
-  it("四種選取都回含該名稱的 HTML", () => {
+  it("四種選取都回 PanelContent:標題是名稱、body 含該名稱", () => {
     const r = make();
-    expect(r.district(firstDistrict)).toContain(firstDistrict);
-    expect(r.point(firstPoint)).toBeTruthy();
-    expect(r.zone(firstZone)).toBeTruthy();
-    expect(r.airspace(firstAirspace)).toContain(firstAirspace);
-    expect(r.none()).toBeTruthy();
+    expect(bodyOf(r.district(firstDistrict))).toContain(firstDistrict);
+    expect(r.district(firstDistrict)).toMatchObject({ kind: "content", title: firstDistrict });
+    expect(r.point(firstPoint)?.kind).toBe("content");
+    expect(r.zone(firstZone)?.kind).toBe("content");
+    expect(bodyOf(r.airspace(firstAirspace))).toContain(firstAirspace);
+    expect(r.airspace(firstAirspace)).toMatchObject({ kind: "content", title: firstAirspace });
+    expect(r.none()).toEqual({ kind: "empty" });
   });
 
   it("索引查不到一律回 null,不是空字串也不是拋錯", () => {
@@ -55,31 +61,20 @@ describe("createPanelRenderers", () => {
     expect(r.airspace("nope")).toBeNull();
   });
 
-  it("zoneCountPhrase 每次呼叫才求值(manifest 可能比地圖晚到)", () => {
-    let phrase = "載入中";
-    const r = createPanelRenderers({
-      index,
-      demoZones: [] as never,
-      filterZones: () => [] as never,
-      zoneSourceUrl: zones.metadata.sourceUrl,
-      officialMapUrl: "https://drone.caa.gov.tw/",
-      zoneCountPhrase: () => phrase,
-    });
-    expect(r.zone(firstZone)).toContain("載入中");
-    phrase = "517 處";
-    expect(r.zone(firstZone)).toContain("517 處");
-  });
+  // 「zoneCountPhrase 每次呼叫才求值」那條刪了:計畫 18 把免責搬到側欄 foot 之後,
+  // buildOfficialZonePanel 不再需要處數字串,PanelRendererDeps 也不再有這個相依。
+  // 「處數來自 manifest、不寫死」仍由 tests/deliveredCopy.test.ts 與 smoke E2E 守著。
 
   it("沒有任何准駁用語(docs/ROADMAP.md 第 6 節規則 2)", () => {
     const r = make();
-    for (const html of [
+    for (const content of [
       r.district(firstDistrict),
       r.point(firstPoint),
       r.zone(firstZone),
       r.airspace(firstAirspace),
       r.none(),
     ]) {
-      expect(html ?? "").not.toMatch(/可以飛|合法/);
+      expect(bodyOf(content)).not.toMatch(/可以飛|合法/);
     }
   });
 });

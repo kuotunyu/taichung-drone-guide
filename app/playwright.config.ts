@@ -9,6 +9,13 @@ export default defineConfig({
   testIgnore: /pwaOffline\.spec\.ts/, // 離線驗證依賴真網路+全量 build,只在 pwa config 下跑
   outputDir: "./test-results",
   fullyParallel: true,
+  // 2026-09-06(計畫 18):地圖改成滿版舞台之後,每個 worker 都在用 SwiftShader
+  // 軟體渲染一張視窗大小的 canvas(舊版是 875x492 的卡片)。Playwright 預設開
+  // 核心數一半的 worker(這台 12 核 = 6 個),六張滿版地圖同時軟體渲染會把 CPU 吃光,
+  // 於是與地圖無關的測試(checklist / quiz / sectionFold)也隨機撞 30 秒 timeout,
+  // 而且每次紅的都不是同一條——單獨跑則各花 15 秒穩定通過。
+  // 限制並行度是對症的:timeout 與斷言都不動,只是不讓測試環境自己餓死自己。
+  workers: 3,
   retries: 0, // 本機套件:flake 要浮出來修,不要靠重試埋掉
   timeout: 30_000,
   expect: { timeout: 7_000 },

@@ -1,119 +1,103 @@
-// 地圖是這個站最重要的內容(使用者 2026-09-06),版面要以它為主體。
-// 這裡守的是「結構」不是「像素」:圖例與圖層開關必須在右欄 rail 裡、
-// 而且必須是 #mapDetailPanel 的兄弟而不是子節點——後者會被 setHtml 清掉。
+// 地圖是這個站最重要的內容(使用者 2026-09-06),計畫 18 起它是 header 底下視窗高度的舞台。
+// 這裡守的是「結構」與「尺寸契約」,不是像素:側欄三段式且 head/foot 是固定子節點、
+// 圖例在浮窗裡而不在側欄裡、地圖佔滿舞台、首屏地圖可見高度(規格 §12 的驗收指標)。
 import { expect, test } from "@playwright/test";
 
 import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
 
-test("圖例與圖層開關在右欄 rail 裡,而且不是詳情面板的子節點", async ({ page }) => {
+test("側欄三段式:head / body / foot 是 #mapDetailPanel 的直接子節點,圖例與開關在浮窗裡", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
 
-  await expect(page.locator("#mapBoard > .map-side-rail > #mapDetailPanel")).toHaveCount(1);
-  await expect(page.locator("#mapBoard > .map-side-rail > #mapLegend")).toHaveCount(1);
-  await expect(page.locator("#mapBoard > .map-side-rail > #mapLayerToggles")).toHaveCount(1);
-  // 放進 #mapDetailPanel 的話,點一下行政區就會被 setHtml 清掉
+  await expect(page.locator("#mapDetailPanel > .map-sheet__head")).toHaveCount(1);
+  await expect(page.locator("#mapDetailPanel > .map-sheet__body > #mapHitList")).toHaveCount(1);
+  await expect(page.locator("#mapDetailPanel > .map-sheet__body > #gpsResult")).toHaveCount(1);
+  await expect(page.locator("#mapDetailPanel > .map-sheet__foot > #mapDataStatus")).toHaveCount(1);
+  await expect(page.locator("#mapLayersPopover #mapLegend")).toHaveCount(1);
+  await expect(page.locator("#mapLayersPopover #mapLayerToggles")).toHaveCount(1);
   await expect(page.locator("#mapDetailPanel #mapLegend")).toHaveCount(0);
-  await expect(page.locator("#mapDetailPanel #mapLayerToggles")).toHaveCount(0);
+  // 免責只在 foot 出現一次(規格 §3 原則 4)
+  await expect(page.locator("#mapDetailPanel .map-sheet__disclaimer")).toHaveCount(1);
 });
 
-test("地圖框是畫布欄的最後一塊,上方只剩標題、搜尋與控制列", async ({ page }) => {
+test("選了場域之後 head / foot 仍在,資料狀態一行摘要含版次", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
-  const classes = await page.evaluate(() => {
-    const panel = document.querySelector("#mapBoard .map-canvas-panel");
-    if (!panel) return [];
-    return Array.from(panel.children).map((el) => el.id || el.className.split(" ")[0]);
-  });
-  expect(classes.length).toBeGreaterThan(0);
-  // 取的是 el.id || className,地圖框有 id,所以這裡比的是 id 不是 class
-  expect(classes[classes.length - 1]).toBe("mapFrame");
-  expect(classes).not.toContain("mapLegend");
-  expect(classes).not.toContain("mapLayerToggles");
+  await page.selectOption("#mapZoneSelect", "中1");
+  await expect(page.locator("#mapSheetTitle")).toContainText("臺中國家歌劇院");
+  await expect(page.locator("#mapDetailPanel > .map-sheet__foot")).toBeVisible();
+  const manifest = await page.evaluate(
+    async () => (await (await fetch("data/zones-manifest.json")).json()) as { announcementVersion: string },
+  );
+  await expect(page.locator("#mapDataStatus .map-sheet__status-line")).toContainText(manifest.announcementVersion);
 });
 
-test("詳情面板被重繪之後,圖例與圖層開關仍在", async ({ page }) => {
-  await installMapMocks(page);
-  await page.goto("/");
-  await waitForAppReady(page);
-  await page.evaluate(() => {
-    const panel = document.getElementById("mapDetailPanel");
-    if (panel) panel.innerHTML = "<p>重繪</p>";
-  });
-  await expect(page.locator("#mapLegend")).toBeAttached();
-  await expect(page.locator("#mapLayerToggles")).toBeAttached();
-});
-
-// 這三條守的就是「用 #mapBoard 提高特異度」會踩到的坑:它會蓋掉 @media 內用
-// class 寫的單欄與直式比例規則。實測踩過一次——1024px 地圖從 940 縮到 582、
-// 375px 被壓成 52x612,而當時全套 E2E 仍然全綠(既有測試只驗高度不驗寬度)。
-for (const [width, height] of [
-  [1440, 900],
-  [1024, 800],
-  [375, 812],
+// 「可見高度」= 使用者真的看得到的地圖,要扣掉蓋在上面的浮層。桌機側欄浮在右側、
+// 不遮上下,所以不扣;手機的抽屜橫跨整個寬度、蓋住下半部,必須扣掉——第一版用
+// `min(map.bottom, innerHeight)` 量,375 下算出 715 通過,而使用者實際只看得到 351。
+//
+// 375 的門檻現在是 340:抽屜在 Task 4 還是暫時的 45vh。Task 9 把它改成收合 132px
+// 之後,這個門檻要提高到 500(規格 §12 的驗收值),不要忘了改。
+for (const [width, height, minVisible] of [
+  [1920, 1080, 900],
+  [1440, 900, 700],
+  [1024, 800, 600],
+  [375, 812, 340],
 ] as const) {
-  test(`${width}px:地圖至少佔版面主體,且無水平溢出`, async ({ page }) => {
+  test(`${width}px:地圖佔滿舞台、首屏可見高度 ≥ ${minVisible}、無水平溢出`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await installMapMocks(page);
     await page.goto("/");
     await waitForAppReady(page);
     const m = await page.evaluate(() => {
-      const map = document.querySelector("#map")?.getBoundingClientRect();
-      const board = document.querySelector("#mapBoard")?.getBoundingClientRect();
+      const map = document.querySelector("#map")!.getBoundingClientRect();
+      const stage = document.querySelector("#taichung-map")!.getBoundingClientRect();
+      const header = document.querySelector(".site-header")!.getBoundingClientRect();
+      const sheet = document.querySelector("#mapDetailPanel")!.getBoundingClientRect();
+      // 抽屜(手機)橫跨整個舞台寬度時才遮住地圖;桌機側欄只佔右側一條,不遮
+      const sheetCoversBottom = sheet.width >= stage.width * 0.9;
+      const visibleTop = Math.max(map.top, 0);
+      const visibleBottom = Math.min(map.bottom, window.innerHeight, sheetCoversBottom ? sheet.top : Infinity);
       return {
-        mapW: map?.width ?? 0,
-        mapH: map?.height ?? 0,
-        boardW: board?.width ?? 0,
+        mapW: map.width,
+        mapH: map.height,
+        stageW: stage.width,
+        stageTop: stage.top,
+        headerBottom: header.bottom,
+        visible: Math.max(0, visibleBottom - visibleTop),
         overflow: document.documentElement.scrollWidth > window.innerWidth,
       };
     });
     expect(m.overflow, "整頁不得有水平捲軸").toBe(false);
-    // 地圖寬度至少要吃到整塊 board 的一半以上(改前 1920 下只有 61%)
-    expect(m.mapW / m.boardW, `map ${m.mapW} / board ${m.boardW}`).toBeGreaterThan(0.5);
-    expect(m.mapH, `地圖高度 ${m.mapH}`).toBeGreaterThanOrEqual(380);
+    expect(m.mapW, "地圖寬 = 舞台寬(鋪滿)").toBe(m.stageW);
+    expect(m.stageW, "舞台寬 = 視窗寬(full-bleed,所有尺寸都是)").toBe(width);
+    expect(Math.round(m.stageTop), "舞台緊貼 header 底下").toBe(Math.round(m.headerBottom));
+    expect(m.visible, `首屏地圖可見高度 ${m.visible}`).toBeGreaterThanOrEqual(minVisible);
+    expect(m.mapH).toBeGreaterThanOrEqual(380);
   });
 }
 
-test("寬螢幕:地圖區塊比其他區塊寬(full-bleed),窄螢幕則與其他區塊齊寬", async ({ page }) => {
+test("寬螢幕:地圖舞台比其他區塊寬", async ({ page }) => {
   await installMapMocks(page);
-
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/");
   await waitForAppReady(page);
-  const wide = await page.evaluate(() => ({
-    mapSection: document.querySelector("#taichung-map")?.getBoundingClientRect().width ?? 0,
-    other: document.querySelector("#risk-checker")?.getBoundingClientRect().width ?? 0,
-    overflow: document.documentElement.scrollWidth > window.innerWidth,
+  const w = await page.evaluate(() => ({
+    stage: document.querySelector("#taichung-map")!.getBoundingClientRect().width,
+    other: document.querySelector("#risk-checker")!.getBoundingClientRect().width,
   }));
-  expect(wide.mapSection, `地圖 ${wide.mapSection} / 其他 ${wide.other}`).toBeGreaterThan(wide.other);
-  expect(wide.overflow).toBe(false);
-
-  // ≤1180px 不套 full-bleed:上一次把版面規則掛在 id 上,連帶蓋掉 @media 內用 class
-  // 寫的窄螢幕規則,375px 的地圖被壓成 52x612。這裡守著「窄螢幕與其他區塊齊寬」。
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/");
-  await waitForAppReady(page);
-  const narrow = await page.evaluate(() => ({
-    mapSection: document.querySelector("#taichung-map")?.getBoundingClientRect().width ?? 0,
-    other: document.querySelector("#risk-checker")?.getBoundingClientRect().width ?? 0,
-    overflow: document.documentElement.scrollWidth > window.innerWidth,
-  }));
-  expect(narrow.mapSection).toBe(narrow.other);
-  expect(narrow.overflow).toBe(false);
+  expect(w.stage).toBeGreaterThan(w.other);
 });
 
-// 2026-09-06 使用者回報:民航局黃區的詳情面板文字互相重疊。原因是 .map-detail-panel
-// 是 display: grid 且帶 max-height(sticky 面板不能超過視窗),grid 容器有了確定的
-// 高度上限之後,Chromium 會把 auto 列壓到裝得下的大小,內容更高的列不會長高,
-// 文字就溢出蓋到下一列。守門的方式是直接量:任何兩個相鄰子元素都不得重疊。
-test("詳情面板:長內容不得溢出蓋到下一列(民航局黃區的 22 個行政區)", async ({ page }) => {
+// 2026-09-06 使用者回報:民航局黃區的詳情面板文字互相重疊(22 個行政區那顆膠囊)。
+// 舊修法是 grid-auto-rows;新側欄的 body 是普通的 block 流,這條守著「沒有任何元素
+// 內容溢出自己的盒子」,而且 foot 必須在視窗內(規格 §12)。
+test("側欄:黃區的長內容不重疊,foot 永遠在視窗內", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
-  // 一定要選到那筆長內容的。用 index 選會挑到短的,測試就會在沒修的情況下也通過
-  // (第一版就是這樣寫的,變異測試當場抓到)。
   const value = await page.evaluate(() => {
     const opt = Array.from(document.querySelectorAll("#mapZoneSelect option")).find((o) =>
       o.textContent?.includes("200呎"),
@@ -122,26 +106,21 @@ test("詳情面板:長內容不得溢出蓋到下一列(民航局黃區的 22 �
   });
   expect(value, "找不到民航局黃區那筆場域").not.toBeNull();
   await page.selectOption("#mapZoneSelect", value as string);
-  await page.waitForTimeout(400);
-  // 自我檢查:確認真的渲染出多行內容,否則這條守門會是空的
-  await expect(page.locator("#mapDetailPanel")).toContainText("龍井區");
-
+  await expect(page.locator("#mapHitList")).toContainText("龍井區");
   const result = await page.evaluate(() => {
-    const panel = document.getElementById("mapDetailPanel");
-    if (!panel) return { overlaps: ["找不到面板"], count: 0 };
-    const kids = Array.from(panel.children);
+    const body = document.getElementById("mapHitList")!;
+    const kids = Array.from(body.querySelectorAll<HTMLElement>("p, details, ul, button"));
     const overlaps: string[] = [];
-    for (let i = 0; i < kids.length - 1; i += 1) {
-      const a = kids[i].getBoundingClientRect();
-      const b = kids[i + 1].getBoundingClientRect();
-      // scrollHeight 比 height 大代表內容溢出了自己的盒子
-      const spill = kids[i].scrollHeight - Math.round(a.height);
-      if (a.bottom > b.top + 0.5 || spill > 2) {
-        overlaps.push(`${i}:${kids[i].tagName}.${kids[i].className} 溢出 ${spill}px`);
+    for (const el of kids) {
+      const spill = el.scrollHeight - Math.round(el.getBoundingClientRect().height);
+      if (spill > 2 && getComputedStyle(el).overflowY === "visible") {
+        overlaps.push(`${el.tagName}.${el.className} 溢出 ${spill}px`);
       }
     }
-    return { overlaps, count: kids.length };
+    const foot = document.querySelector("#mapDetailPanel > .map-sheet__foot")!.getBoundingClientRect();
+    return { count: kids.length, overlaps, footInViewport: foot.bottom <= window.innerHeight && foot.top >= 0 };
   });
   expect(result.count).toBeGreaterThan(0);
   expect(result.overlaps, JSON.stringify(result.overlaps)).toEqual([]);
+  expect(result.footInViewport).toBe(true);
 });

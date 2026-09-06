@@ -48,91 +48,64 @@
     </header>
 
     <main id="main">
-      <section class="section-shell city-map-section" id="taichung-map">
-        <div class="map-command-header">
-          <div>
-            <h1>臺中無人機地圖查詢台</h1>
-            <p>
-              真實地圖疊加三份資料:內政部行政區界線、臺中市政府公告的禁限飛區官方圖層,
-              以及交通部民航局的機場周邊與限航空域。可用 GPS 或點擊地圖查詢任一座標。
-              版次與處數以下方資料狀態列為準。本頁不代表正式核准,也不宣稱任何場域可以飛行。
-            </p>
-          </div>
-          <div class="map-command-stats" aria-label="專題狀態摘要">
-            <span><strong id="sourceCount">0</strong>資料來源</span>
-            <span><strong id="checklistCount">0</strong>檢查項目</span>
-            <span><strong id="zoneCount">0</strong>官方禁限區</span>
-            <span><strong id="heroRiskScore">0</strong>目前分數</span>
-            <span><strong id="heroOfficialState">待查詢</strong>官方查詢</span>
-          </div>
-          <p class="notice" id="mapDataStatus">官方圖層載入中…</p>
-        </div>
-        <div class="official-map-board card" id="mapBoard">
-          <div class="map-canvas-panel">
-            <div class="map-topbar">
-              <div class="map-title-block">
-                <h2>臺中行政區界線地圖</h2>
-                <p>點擊行政區查看摘要,或用上方搜尋定位地標與行政區。</p>
+      <section id="taichung-map" class="map-stage" aria-labelledby="mapStageTitle">
+        <h2 id="mapStageTitle" class="visually-hidden">地圖查詢</h2>
+        <div class="map-stage__canvas">
+          <div id="map" class="maplibre-container"></div>
+          <div class="map-toolbar" role="toolbar" aria-label="地圖工具">
+            <form class="map-toolbar__search" id="mapSearchForm" role="search" aria-label="搜尋地標或行政區">
+              <label for="mapSearchInput" class="visually-hidden">搜尋</label>
+              <input type="search" id="mapSearchInput" placeholder="搜尋地標、行政區或地址" autocomplete="off" />
+              <div id="mapSearchResults" class="map-toolbar__dropdown" aria-live="polite"></div>
+            </form>
+            <select id="mapPointSelect" aria-label="地標">
+              <option value="">選擇地標…</option>
+            </select>
+            <select id="mapZoneSelect" aria-label="官方禁限飛區與民航局空域">
+              <option value="">依行政區選擇場域…</option>
+            </select>
+            <div class="map-filter-group" id="mapLevelFilter" role="group" aria-label="風險等級篩選"></div>
+            <details class="map-toolbar__more">
+              <summary aria-label="更多地圖工具" title="更多地圖工具">⋯</summary>
+              <div class="map-toolbar__menu">
+                <div class="map-filter-group map-view-group" id="mapViewFilter" role="group" aria-label="地圖視角"></div>
+                <button type="button" id="mapTerrainToggle">3D 地形</button>
+                <button type="button" id="mapResetView">重設視角</button>
               </div>
-              <form class="map-point-jump" id="mapSearchForm" role="search" aria-label="搜尋地標或行政區">
-                <label for="mapSearchInput"><span>搜尋</span></label>
-                <input type="search" id="mapSearchInput" placeholder="逢甲夜市、東海大學、清泉崗…" autocomplete="off" />
-                <button type="submit" class="ghost-action">搜尋</button>
-              </form>
-            </div>
-            <div id="mapSearchResults" aria-live="polite"></div>
-            <div class="map-control-panel" aria-label="地圖篩選與視角">
-              <label class="map-point-jump" for="mapPointSelect">
-                <span>地標</span>
-                <select id="mapPointSelect" aria-label="地標">
-                  <option value="">選擇地標…</option>
-                </select>
-              </label>
-              <label class="map-point-jump" for="mapZoneSelect">
-                <span>官方場域</span>
-                <select id="mapZoneSelect" aria-label="官方禁限飛區與民航局空域">
-                  <option value="">依行政區選擇場域…</option>
-                </select>
-              </label>
-              <div class="map-filter-group" id="mapLevelFilter" role="group" aria-label="風險等級篩選"></div>
-              <div class="map-filter-group map-view-group" id="mapViewFilter" role="group" aria-label="地圖視角">
-                <span>視角</span>
-              </div>
-              <button type="button" class="ghost-action" id="mapResetView">重設</button>
-              <button type="button" class="ghost-action" id="mapTerrainToggle">3D 地形</button>
-            </div>
-            <div class="map-frame" id="mapFrame">
-              <div id="map" class="maplibre-container"></div>
-              <button type="button" class="ghost-action map-enlarge-overlay" id="mapEnlargeToggle" aria-pressed="false">
-                <span aria-hidden="true">⤢</span> 放大
-              </button>
-            </div>
+            </details>
+            <button type="button" id="gpsLocateButton" class="map-toolbar__locate" aria-label="使用目前定位查詢" title="使用目前定位查詢">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+            </button>
           </div>
-          <div class="map-side-rail">
-            <aside class="map-detail-panel" id="mapDetailPanel" aria-label="地圖選取結果" aria-live="polite"></aside>
-            <div class="map-layer-toggles" id="mapLayerToggles" role="group" aria-label="圖層顯示"></div>
-            <div class="map-legend" id="mapLegend" aria-label="圖例"></div>
-          </div>
+          <details class="map-layers" id="mapLayersPopover">
+            <summary>圖層</summary>
+            <div class="map-layers__panel">
+              <div class="map-layer-toggles" id="mapLayerToggles" role="group" aria-label="圖層顯示"></div>
+              <div class="map-legend" id="mapLegend" aria-label="圖例"></div>
+            </div>
+          </details>
         </div>
-        <div class="official-map-board card gps-check-card" id="gps-check">
-          <div class="map-canvas-panel">
-            <div class="map-topbar">
-              <div class="map-title-block">
-                <h2>我能在這裡飛嗎?(僅供參考)</h2>
-                <p>
-                  使用目前定位或點擊地圖任一位置,同時比對臺中市政府公告的禁限飛區與
-                  交通部民航局公告的機場周邊、限航空域,結果分兩段標明來源與罰則。
-                  這不代表可否飛行的最終結論,臨時管制與演習公告仍須另行查詢官方系統。
-                </p>
-              </div>
+        <aside id="mapDetailPanel" class="map-sheet" aria-label="查詢結果" aria-live="polite">
+          <header class="map-sheet__head">
+            <div class="map-sheet__titles">
+              <p class="map-sheet__subtitle" id="mapSheetSubtitle"></p>
+              <h3 class="map-sheet__title" id="mapSheetTitle">點地圖任一處查詢</h3>
             </div>
-            <div class="map-control-panel" aria-label="GPS 查詢操作">
-              <button type="button" class="ghost-action" id="gpsLocateButton">使用目前定位查詢</button>
-              <button type="button" class="ghost-action" id="gpsClickModeButton">改用點擊地圖查詢</button>
-            </div>
+            <button type="button" class="map-sheet__handle" id="mapSheetToggle" aria-expanded="false" aria-controls="mapSheetBody" aria-label="展開查詢結果"><span aria-hidden="true">⌃</span></button>
+          </header>
+          <!-- tabindex="0":body 是唯一會捲動的區域,不可聚焦的話鍵盤使用者捲不動它
+               (axe scrollable-region-focusable,serious)。加了之後方向鍵可捲。 -->
+          <div class="map-sheet__body" id="mapSheetBody" tabindex="0">
+            <div id="mapHitList"></div>
+            <section id="gpsResult" aria-label="定位查詢結果"></section>
           </div>
-          <aside class="map-detail-panel" id="gpsResult" aria-label="GPS 查詢結果" aria-live="polite"></aside>
-        </div>
+          <footer class="map-sheet__foot">
+            <!-- div 不是 p:buildDataStatusHtml 的內容含 <details>,那是 flow content,
+                 放在 <p> 裡會被瀏覽器把 </p> 提前閉合、details 拆成兄弟節點,版面就爛了。 -->
+            <div id="mapDataStatus" class="map-sheet__status">官方圖層載入中…</div>
+            <p class="map-sheet__disclaimer">不輸出「可以飛」或「合法」等結論,僅比對官方公告範圍。<a id="mapOfficialLink" href="https://drone.caa.gov.tw/" target="_blank" rel="noopener">查詢民航局即時狀態</a></p>
+          </footer>
+        </aside>
       </section>
 
       <section class="kpi-grid section-shell" id="kpiGrid" aria-label="KPI 摘要"></section>

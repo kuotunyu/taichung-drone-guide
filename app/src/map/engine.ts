@@ -49,7 +49,8 @@ export function createMapEngine(container: HTMLElement | string): maplibregl.Map
   if (map.isStyleLoaded()) forceChineseOnlyLabels(map);
   else map.once("style.load", () => forceChineseOnlyLabels(map));
 
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+  // 計畫 18:舞台的左上角是工具列,縮放鈕改放右下(側欄左側,stage.css 有留位置)
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
   map.addControl(
     new maplibregl.AttributionControl({
       customAttribution:

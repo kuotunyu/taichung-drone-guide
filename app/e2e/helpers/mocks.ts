@@ -41,14 +41,15 @@ export function trackConsoleErrors(page: Page): string[] {
   return errors;
 }
 
-/** App 完全接線完成 = initMap() 跑到底:視角按鈕已注入 + 詳情面板顯示初始文案。
+/** App 完全接線完成 = initMap() 跑到底:視角按鈕已注入 + 側欄 head 顯示預設標題
+ * (計畫 18 起是「點地圖任一處查詢」,由 sheet.reset() 寫入)。
  * 地圖相關互動(放大/搜尋/GPS)都要先等這個,否則點了也只是無人監聽的空點擊。
  * 注意:視角按鈕群在現行版面被 CSS 隱藏(.map-control-panel .map-view-group
  * { display:none },搜尋才是主動線),按鈕仍由 initMap 注入 DOM——所以等 attached
  * 而非預設的 visible;我們要的只是「initMap 已執行到注入那一行」的信號。 */
 export async function waitForAppReady(page: Page): Promise<void> {
   await page.waitForSelector("#mapViewFilter [data-map-view]", { state: "attached" });
-  await page.locator("#mapDetailPanel", { hasText: "尚未選取行政區" }).waitFor();
+  await page.locator("#mapDetailPanel", { hasText: "點地圖任一處查詢" }).waitFor();
   // 計畫 12 起 mountMap 分兩段:上面兩個信號在 A 段(不等底圖 style)就會出現,
   // 圖例與圖層開關要等 B 段。只等 A 段的話,測試會在 B 段還在插 DOM 時就開始點,
   // 底下的元素被往下推,Playwright 會報 element is not stable / outside of the viewport。

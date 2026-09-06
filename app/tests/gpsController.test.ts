@@ -63,12 +63,11 @@ function fakeMap(styleLoaded = true) {
 }
 
 function mount(caa: boolean, options: { styleLoaded?: boolean } = {}) {
-  document.body.innerHTML = '<button id="l"></button><button id="c"></button><div id="r"></div>';
+  document.body.innerHTML = '<button id="l"></button><div id="r"></div>';
   const map = fakeMap(options.styleLoaded ?? true);
   const setMarker = vi.fn();
   const controller = createGpsController(map as never, {
     locateButton: document.getElementById("l") as HTMLButtonElement,
-    clickModeButton: document.getElementById("c") as HTMLButtonElement,
     resultElement: document.getElementById("r")!,
     zoneFeatures: [zone] as never,
     caaFeatures: caa ? ([airspace] as never) : null,
@@ -103,15 +102,6 @@ describe("createGpsController", () => {
     expect(result.textContent).toContain("未能比對");
   });
 
-  it("點擊地圖模式:武裝後下一次 click 觸發 run,按鈕文字來回切換", () => {
-    const { map, result } = mount(true);
-    const button = document.getElementById("c") as HTMLButtonElement;
-    button.click();
-    expect(button.textContent).toContain("請點擊地圖");
-    map.click(120.6, 24.2);
-    expect(button.textContent).toBe("改用點擊地圖查詢");
-    expect(result.textContent).toContain("測試場域");
-  });
 });
 
 describe("底圖未就緒時的 GPS 判定", () => {

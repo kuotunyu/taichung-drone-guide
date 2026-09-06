@@ -1,4 +1,5 @@
-// GPS「我能在這裡飛嗎」:兩顆按鈕(目前定位 / 點擊地圖)+ 雙來源判定 + 結果卡。
+// GPS 定位查詢:工具列的定位鈕 + 雙來源判定 + 結果寫進側欄的 #gpsResult。
+// 「改用點擊地圖」那顆鈕在計畫 18 刪掉了——點地圖本來就是查詢(規格 §5.3)。
 // 用語規則見 panel.ts:絕不輸出「可以飛」「合法」等准駁用語。
 import { findMatchingAirspace, findMatchingZones } from "../../core/geo.ts";
 import type { CaaAirspaceCollection, OfficialZoneCollection } from "../../data/schema.ts";
@@ -11,13 +12,10 @@ export interface GpsMap {
    *  回傳型別跟著 MapLibre 走(它宣告成 boolean | void),取用時當真假值判斷。 */
   isStyleLoaded(): boolean | void;
   getZoom(): number;
-  getCanvas(): HTMLCanvasElement;
-  once(type: "click", listener: (event: { lngLat: { lng: number; lat: number } }) => void): unknown;
 }
 
 export interface GpsControllerDeps {
   locateButton: HTMLButtonElement;
-  clickModeButton: HTMLButtonElement;
   resultElement: HTMLElement;
   zoneFeatures: OfficialZoneCollection["features"];
   caaFeatures: CaaAirspaceCollection["features"] | null;
@@ -26,10 +24,9 @@ export interface GpsControllerDeps {
   /** 函式而非字串:manifest 可能晚到,每次取用都要看當下的值 */
   zoneCountPhrase(): string;
   setMarker(point: [number, number]): void;
+  /** 寫結果或錯誤之前呼叫:側欄要清掉點擊清單、把標題換成「定位查詢」 */
+  beforeRender?(): void;
 }
-
-const CLICK_MODE_IDLE = "改用點擊地圖查詢";
-const CLICK_MODE_ARMED = "請點擊地圖任一位置…";
 
 export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run(point: [number, number]): void } {
   const hasCaa = deps.caaFeatures !== null;
@@ -45,6 +42,7 @@ export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run
     const caaMatches = deps.caaFeatures
       ? findMatchingAirspace(point, deps.caaFeatures).map((f) => f.properties)
       : [];
+    deps.beforeRender?.();
     deps.resultElement.innerHTML = buildGpsResultHtml({
       point,
       zoneMatches,
@@ -61,22 +59,9 @@ export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run
       .then((position) => run([position.lon, position.lat]))
       .catch((error: unknown) => {
         // 拒絕定位權限/逾時/不支援皆在此收斂,絕不讓 geolocation 的錯誤變成未處理的 rejection。
+        deps.beforeRender?.();
         deps.resultElement.innerHTML = buildGpsErrorHtml(geolocationErrorMessage(error));
       });
-  });
-
-  let armed = false;
-  deps.clickModeButton.addEventListener("click", () => {
-    if (armed) return;
-    armed = true;
-    deps.clickModeButton.textContent = CLICK_MODE_ARMED;
-    map.getCanvas().style.cursor = "crosshair";
-    map.once("click", (event) => {
-      armed = false;
-      deps.clickModeButton.textContent = CLICK_MODE_IDLE;
-      map.getCanvas().style.cursor = "";
-      run([event.lngLat.lng, event.lngLat.lat]);
-    });
   });
 
   return { run };

@@ -52,16 +52,13 @@ test("首屏(淺色)無 critical/serious 違規", async ({ page }) => {
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-test("深色主題與放大燈箱開啟時亦無 critical/serious 違規", async ({ page }) => {
+// 計畫 18 把放大燈箱刪了(舞台預設就是放大的樣子),所以這條只掃深色全頁。
+test("深色主題亦無 critical/serious 違規", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
   await page.locator("#themeToggle").click();
-  // 燈箱會蓋掉整頁,開啟後 axe 只看得到燈箱內容——所以先在深色全頁掃一次。
   // 第一次跑就是這一掃抓到 .tab.active 白字配 --accent(#45d4ba)只有 1.85:1。
-  expect(await seriousViolations(page)).toEqual([]);
-  await page.locator("#mapEnlargeToggle").click();
-  await expect(page.locator("#mapBoard")).toHaveClass(/is-enlarged/);
   expect(await seriousViolations(page)).toEqual([]);
 });
 

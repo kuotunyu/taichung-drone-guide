@@ -12,19 +12,25 @@ export interface SelectionLayer {
   clear(): void;
 }
 
+/** 面板內容:標題進側欄 head、body 進側欄 body;empty 代表回到「尚未選取」的預設狀態。
+ *  計畫 18 起面板不再是「一整段 innerHTML」——那會把 head / foot 一起清掉(規格 §13.2)。 */
+export type PanelContent =
+  | { kind: "empty" }
+  | { kind: "content"; title: string; subtitle?: string | null; body: string };
+
 export interface SelectionRenderers {
   /** 回 null 代表查無此 id,協調器不動面板、不持久化 */
-  district(name: string): string | null;
-  point(id: string): string | null;
-  zone(id: string): string | null;
-  airspace(name: string): string | null;
-  none(): string;
+  district(name: string): PanelContent | null;
+  point(id: string): PanelContent | null;
+  zone(id: string): PanelContent | null;
+  airspace(name: string): PanelContent | null;
+  none(): PanelContent;
 }
 
 export interface SelectionCoordinatorDeps {
   layers: { district: SelectionLayer; point: SelectionLayer; zone: SelectionLayer };
   render: SelectionRenderers;
-  setPanel(html: string): void;
+  setPanel(content: PanelContent): void;
   persist(patch: Partial<MapStateV2>): void;
   /** 選行政區的額外副作用(視角標為自訂、同步風險檢查器的行政區欄位) */
   onDistrictChosen?(name: string): void;

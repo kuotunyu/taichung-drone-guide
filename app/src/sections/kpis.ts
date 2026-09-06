@@ -32,13 +32,23 @@ export function computeKpiCards(inputs: KpiInputs): KpiCard[] {
   ];
 }
 
-export function buildKpiCards(cards: KpiCard[]): string {
+/** ids:依卡片索引掛 id(例:{ 1: "zoneCount" }),給部署驗證與 E2E 讀數字用;
+ *  不給就與 legacy 逐字相同(sections.test.ts 的保真比對靠這個)。 */
+export function buildKpiCards(cards: KpiCard[], ids: Record<number, string> = {}): string {
   return cards
-    .map(
-      (card) =>
-        `<article class="card kpi-card"><span>${escapeHtml(card.label)}</span><strong>${escapeHtml(card.value)}</strong></article>`,
-    )
+    .map((card, index) => {
+      const id = ids[index] ? ` id="${escapeHtml(ids[index])}"` : "";
+      return `<article class="card kpi-card"><span>${escapeHtml(card.label)}</span><strong${id}>${escapeHtml(card.value)}</strong></article>`;
+    })
     .join("");
+}
+
+/** 原本在地圖標題塊的兩個數字(規格 §4.1):地圖改成舞台之後那塊沒了,併進 KPI 區,id 不變。 */
+export function buildExtraKpiCards(extra: { sourceCount: number; officialState: string }): string {
+  return (
+    `<article class="card kpi-card"><span>資料來源</span><strong id="sourceCount">${escapeHtml(extra.sourceCount)}</strong></article>` +
+    `<article class="card kpi-card"><span>官方查詢</span><strong id="heroOfficialState">${escapeHtml(extra.officialState)}</strong></article>`
+  );
 }
 
 export function heroRiskScore(lastRisk: RiskResult | null): number {

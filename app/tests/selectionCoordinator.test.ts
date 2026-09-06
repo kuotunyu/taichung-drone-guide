@@ -15,11 +15,11 @@ function setup(overrides: Partial<SelectionCoordinatorDeps> = {}) {
   const coordinator = createSelectionCoordinator({
     layers,
     render: {
-      district: (name) => (name === "西屯區" ? "<p>西屯</p>" : null),
-      point: (id) => (id === "map-001" ? "<p>清泉崗標記</p>" : null),
-      zone: (id) => (id === "中1" ? "<p>歌劇院</p>" : null),
-      airspace: (name) => (name === "紅區A" ? "<p>紅區</p>" : null),
-      none: () => "<p>none</p>",
+      district: (name) => (name === "西屯區" ? { kind: "content" as const, title: "西屯區", body: "<p>西屯</p>" } : null),
+      point: (id) => (id === "map-001" ? { kind: "content" as const, title: "清泉崗", body: "<p>清泉崗標記</p>" } : null),
+      zone: (id) => (id === "中1" ? { kind: "content" as const, title: "中1", body: "<p>歌劇院</p>" } : null),
+      airspace: (name) => (name === "紅區A" ? { kind: "content" as const, title: "紅區A", body: "<p>紅區</p>" } : null),
+      none: () => ({ kind: "empty" as const }),
     },
     setPanel,
     persist,
@@ -36,7 +36,7 @@ describe("selectionCoordinator", () => {
     expect(layers.point.clear).toHaveBeenCalled();
     expect(layers.zone.clear).toHaveBeenCalled();
     expect(layers.district.clear).not.toHaveBeenCalled();
-    expect(setPanel).toHaveBeenCalledWith("<p>西屯</p>");
+    expect(setPanel).toHaveBeenCalledWith({ kind: "content", title: "西屯區", body: "<p>西屯</p>" });
     expect(onDistrictChosen).toHaveBeenCalledWith("西屯區");
     expect(persist).toHaveBeenCalledWith({
       selectedDistrict: "西屯區",
@@ -83,7 +83,7 @@ describe("selectionCoordinator", () => {
     expect(layers.district.clear).toHaveBeenCalled();
     expect(layers.point.clear).toHaveBeenCalled();
     expect(layers.zone.clear).toHaveBeenCalled();
-    expect(setPanel).toHaveBeenCalledWith("<p>紅區</p>");
+    expect(setPanel).toHaveBeenCalledWith({ kind: "content", title: "紅區A", body: "<p>紅區</p>" });
     expect(persist).not.toHaveBeenCalled();
   });
 
@@ -91,7 +91,7 @@ describe("selectionCoordinator", () => {
     const { coordinator, layers, setPanel, persist } = setup();
     coordinator.clearAll();
     expect(layers.district.clear).toHaveBeenCalled();
-    expect(setPanel).toHaveBeenCalledWith("<p>none</p>");
+    expect(setPanel).toHaveBeenCalledWith({ kind: "empty" });
     expect(persist).not.toHaveBeenCalled();
   });
 
@@ -100,16 +100,16 @@ describe("selectionCoordinator", () => {
     a.coordinator.restore({ selectedPointId: "map-001", selectedZoneId: "中1", selectedDistrict: "西屯區" });
     expect(a.layers.point.select).toHaveBeenCalledWith("map-001", { fly: false });
     expect(a.layers.zone.select).not.toHaveBeenCalled();
-    expect(a.setPanel).toHaveBeenLastCalledWith("<p>清泉崗標記</p>");
+    expect(a.setPanel).toHaveBeenLastCalledWith({ kind: "content", title: "清泉崗", body: "<p>清泉崗標記</p>" });
     expect(a.persist).not.toHaveBeenCalled();
 
     const b = setup();
     b.coordinator.restore({ selectedPointId: null, selectedZoneId: "中1", selectedDistrict: "西屯區" });
     expect(b.layers.zone.select).toHaveBeenCalledWith("中1", { fly: false });
-    expect(b.setPanel).toHaveBeenLastCalledWith("<p>歌劇院</p>");
+    expect(b.setPanel).toHaveBeenLastCalledWith({ kind: "content", title: "中1", body: "<p>歌劇院</p>" });
 
     const c = setup();
     c.coordinator.restore({ selectedPointId: null, selectedZoneId: null, selectedDistrict: "" });
-    expect(c.setPanel).toHaveBeenLastCalledWith("<p>none</p>");
+    expect(c.setPanel).toHaveBeenLastCalledWith({ kind: "empty" });
   });
 });

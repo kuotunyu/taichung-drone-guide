@@ -5,11 +5,10 @@
 // 只剩「把索引與 metadata 交給誰」,不必再夾著 50 行的 HTML 組裝邏輯。
 import type { DemoZone } from "../../types.ts";
 import type { MapDataIndex } from "../dataIndex.ts";
-import type { SelectionRenderers } from "../selectionCoordinator.ts";
+import type { PanelContent, SelectionRenderers } from "../selectionCoordinator.ts";
 import {
   buildCaaAirspacePanel,
   buildDistrictPanel,
-  buildNoSelectionPanel,
   buildOfficialZonePanel,
   buildRiskPointPanel,
 } from "../panel.ts";
@@ -20,32 +19,37 @@ export interface PanelRendererDeps {
   filterZones(zones: DemoZone[], filters: { district: string; zoneType: string; riskLevel: string }): DemoZone[];
   zoneSourceUrl: string;
   officialMapUrl: string;
-  /** 函式而非字串:manifest 可能比地圖晚到,每次取用都要看當下的值 */
-  zoneCountPhrase(): string;
 }
 
 export function createPanelRenderers(deps: PanelRendererDeps): SelectionRenderers {
+  // 標題進側欄 head、body 進側欄 body(計畫 18 Task 4);Task 5 會把 body 換成命中清單。
+  const content = (title: string, body: string | null): PanelContent | null =>
+    body === null ? null : { kind: "content", title, body };
+
   return {
     district: (name) => {
       const district = deps.index.district(name);
       if (!district) return null;
       const relatedZones = deps.filterZones(deps.demoZones, { district: name, zoneType: "", riskLevel: "" });
-      return buildDistrictPanel(name, district.group, relatedZones);
+      return content(name, buildDistrictPanel(name, district.group, relatedZones));
     },
     point: (id) => {
       const point = deps.index.point(id);
-      return point ? buildRiskPointPanel(point) : null;
+      return point ? content(point.title, buildRiskPointPanel(point)) : null;
     },
     zone: (id) => {
       const zone = deps.index.zone(id);
       return zone
-        ? buildOfficialZonePanel(zone, deps.zoneSourceUrl, deps.officialMapUrl, deps.zoneCountPhrase())
+        ? content(
+            `${zone.id} ${zone.name}`,
+            buildOfficialZonePanel(zone, deps.zoneSourceUrl, deps.officialMapUrl),
+          )
         : null;
     },
     airspace: (name) => {
       const airspace = deps.index.airspace(name);
-      return airspace ? buildCaaAirspacePanel(airspace, deps.officialMapUrl) : null;
+      return airspace ? content(airspace.name, buildCaaAirspacePanel(airspace, deps.officialMapUrl)) : null;
     },
-    none: buildNoSelectionPanel,
+    none: () => ({ kind: "empty" }),
   };
 }
