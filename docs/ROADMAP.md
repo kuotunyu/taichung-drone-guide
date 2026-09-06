@@ -107,7 +107,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | # | 問題 | 證據 | 計畫 |
 |---|---|---|---|
 | R2-P1-1 | **效能**:Lighthouse 行動版 **48 分**——TBT 3,530 ms、TTI 7.0 s、主執行緒 6.9 s(Script Evaluation 4,636 ms、Style & Layout 1,837 ms);桌機 dev server 實測首次繪製 **2,008 ms**、單一 long task **1,317 ms**。主因是 `engine` chunk(MapLibre)腳本 3,663 ms + 12 個區塊同步渲染 + 2,539 個 DOM 節點。**不是**第一輪 P3-1 猜的 zod:實測 zod 驗 514 處只要 **9.9 ms**,那條已作廢 | `npx lighthouse https://taichung-drone-guide.pages.dev`;Playwright `PerformanceObserver('longtask')`;in-browser 計時 `officialZoneCollectionSchema.parse` | **10 已完成並上線**(2026-09-06,行動 42 → 56、桌機 85 達標)。**11 也做完了,但四個 task 回退了三個,行動版沒有再進步**(仍 49–56,視機器狀態)。11 的前提「掛載是 1.3 秒的 long task」實測不成立——`map:style-loaded` 到 `map:layers-added` 只有 **7 ms**,四個手法都建立在錯誤前提上。**建議停在這裡**:瓶頸是 MapLibre 建立與 style 解析造成的 TBT 約 2,300–2,800 ms,剩下的手段(預切 PMTiles、換底圖樣式、不用 MapLibre)超出作品集 demo 的合理投入。逐項結果與量測環境的限制見 `docs/perf/2026-09-05-baseline.md` |
-| R2-P1-2 | CSS 整併第一輪只做了 3 組;仍有 **24 個 selector 在同一情境下有 ≥3 份規則**(`select` 5 份、`.tab`/`.card`/`h2`/`.notice` 各 4 份、`.map-detail-panel` 在 ≤1180 內 5 份…)、**52 個有 2 份**。快照工具已就位,剩下是體力活 | `base.css` 2,560 行;第二輪盤點腳本(計畫 13 Task 0 會把它放進 repo) | 13 |
+| R2-P1-2 | CSS 整併第一輪只做了 3 組;仍有 **24 個 selector 在同一情境下有 ≥3 份規則**(`select` 5 份、`.tab`/`.card`/`h2`/`.notice` 各 4 份、`.map-detail-panel` 在 ≤1180 內 5 份…)、**52 個有 2 份**。快照工具已就位,剩下是體力活 | `base.css` 2,560 行;盤點腳本 `app/scripts/css-duplicates.mjs` 已進 repo | ✅ **13 已完成**(2026-09-06)。**計畫記的數字是錯的**——實測是 16 個 >=3 份、37 個 2 份,不是 24/52;差額是把群組規則(`button, input, select {`)誤算成單獨宣告。合併 10 組(2 個 4 份 + 8 個 3 份),**剩下 6 組刻意不合併並加註解**:它們中間夾著同樣涉及該 selector 的 @media 覆寫,合併會反過來蓋掉它。base.css 2,565 → 2,530 行(未達計畫寫的2,300,因為母數本來就只有一半)。全程 css-snapshot 零視覺回歸 |
 | R2-P1-3 | ~~`initMap()` 又長回 **271 行**~~ **描述已過時**:計畫 10 Task 3 把 `initMap()` 拆成 `loadMapData()`(只做網路與驗證)與 `mountMap()`(掛 MapLibre、加圖層、接線),`initMap` 這個名字已不存在。`mountMap` 仍然很長、`main.ts` 仍在 800 行上下。**做計畫 14 之前要先重新盤點行數**,不要照抄這一列的數字 | `app/src/main.ts` 的 `mountMap` | 14 |
 | R2-P1-4 | 文件過度宣稱:`app/README.md` 寫覆蓋率「約 95%」,實測 **89.9%**(`palette.ts` 40%、`engine.ts` 52%、`sortHelpers.ts` 67%、`markers.ts` 71%);測試數寫 344/19,實際 408/27 | `npm run coverage`;`app/README.md:46,48,104,323` | 14 |
 | R2-P1-5 | pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py:55` 的 `COLUMN_SEQS = [[1],[2],[3],[4],[5],[6,7,8,9],[131],[267]]`——欄與項次的對應寫死,新公告只要項次重編就錯,而且錯了不一定會被抓到(`assemble.py:210-226` 直接信它) | `parse_overflow.py:44-55`;完整重新公告的路徑自 115-1 之後從未在「新快照名稱」下演練過 | ✅ **15 已完成**(2026-09-06)。`derive_column_seqs()` 由欄頭與主表推導,寫死的常數改名 `COLUMN_SEQS_115_1` 並降級為回歸斷言;`rehearse_reissue.py` 用未來日期的快照名跑完整條鏈,演練第一次跑就抓到 `validate.py` 的版次閘門是從目錄名推的 |
@@ -121,7 +121,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P2-2 | 沒有 `og:*` / `canonical` meta;分享到社群或通訊軟體沒有預覽卡 | `app/index.html:1-14` | ✅ **09 已完成並上線**(2026-09-05,commit c08b946)。線上 Lighthouse seo **91 → 100** |
 | R2-P2-3 | 三層 fill 重疊時 click 依註冊順序「最後贏」,同一點落在 2 個場域只看得到 1 個(第一輪 P3-2,未處理) | `app/src/main.ts:498-503`;`interactions.ts:185` 註解明說「不做 queryRenderedFeatures」 | ✅ **12 已完成並上線**(2026-09-06)。三個 per-layer handler 換成一個 `map.on("click")` + `queryRenderedFeatures` + `resolveClickHits`;其餘命中列在面板「此點另有 N 項」可切換。`scripts/find-overlaps.mjs` 實測交付資料有 **586 對重疊、其中 250 對是市府場域 × 民航局空域** |
 | R2-P2-4 | 底圖不可達時整個地圖 UI(含 GPS、場域下拉)不會初始化——`await style.load` 之後才接線(第一輪 P3-3,未處理)。GPS 判定根本不需要底圖 | `app/src/main.ts:406-411` | ✅ **12 已完成並上線**(2026-09-06)。`mountMap()` 拆成 A 段(不需要 style:GPS、場域下拉、搜尋、視角、還原狀態)與 B 段(需要圖層);B 段等 style.load 但加 8 秒逾時,逾時就在資料橫幅明說底圖沒載到(規則 5),底圖之後到了會自動補掛圖層。`e2e/basemapDown.spec.ts` 把底圖 abort 掉驗證整條路徑 |
-| R2-P2-5 | 375px 版面不溢出,但地圖只有 **351×197 px**(`aspect-ratio: 16/9` 沒有行動版例外),幾乎不能操作 | `base.css:2305-2309`;2026-09-05 實機截圖 | 13 |
+| R2-P2-5 | 375px 版面不溢出,但地圖只有 **351×197 px**(`aspect-ratio: 16/9` 沒有行動版例外),幾乎不能操作 | `base.css:2305-2309`;2026-09-05 實機截圖 | ✅ **13 已完成**(2026-09-06)。<=480px 改 `aspect-ratio: 4/5` + `min-height: 420px`,375px 下地圖從 **287x320 → 287x420**。**原本記的「351x197」是錯的**——`.maplibre-container` 本來就有 min-height: 320px。E2E `responsive.spec.ts` 加一條守門(#map 高度 >= 380px) |
 | R2-P2-6 | `如何開啟網站.md` 與 `打開新版網站.bat` 的定位已變(網站上線了,它們只是 dev server 啟動器),文件第一段已改但檔名與 .bat 內文仍像「這是開網站的方法」 | 根目錄 | 14 |
 
 ### P3 — 有更好
@@ -134,7 +134,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P3-4 | `wrangler` 是 `^4.129.0` 浮動版本;其餘 dev 依賴也是 caret。部署工具鏈飄移不會被任何測試抓到 | `app/package.json:35` | 14:wrangler 釘死;其餘維持(有 lockfile) |
 | R2-P3-5 | `mapEnlarge.spec.ts` 焦點循環測試曾在全套並行時失敗一次,未重現、產物已覆蓋,現以 `test.slow()` 處理。**若再發生一次就是真 bug** | `app/e2e/mapEnlarge.spec.ts:40` | 無計畫;記在這裡 |
 | R2-P3-6 | Lighthouse `unused-javascript` 148 KiB(MapLibre 內未用到的功能)、`valid-source-maps`(engine chunk 無 source map) | Lighthouse | ✅ **已評估(2026-09-06,計畫 11)**:`unused-javascript` 是 MapLibre 內部未用到的功能,要處理只能換掉或自訂建置 MapLibre,不成比例;source map 對正式站非必需。**兩項都不處理** |
-| R2-P3-7 | 計畫 13 的檔案 `2026-09-05-13-css-round2-mobile-map.md` 內含 **3 個真正的 NUL 位元組**,git 因此把它判定為二進位檔(commit d0b58d9 顯示 `Bin 0 -> 15973 bytes`),diff 看不到內容,之後修訂這份計畫時無法審查改了什麼 | 第 46、66、76 行,都在內嵌的 JS 片段裡當 key 分隔字元用(原意應是跳脫序列,卻寫成了實際位元組) | 開始做計畫 13 時順手改成跳脫寫法(`\0` 或 `\u0000`),git 才看得到 diff |
+| R2-P3-7 | 計畫 13 的檔案 `2026-09-05-13-css-round2-mobile-map.md` 內含 **3 個真正的 NUL 位元組**,git 因此把它判定為二進位檔(commit d0b58d9 顯示 `Bin 0 -> 15973 bytes`),diff 看不到內容,之後修訂這份計畫時無法審查改了什麼 | 第 46、66、76 行,都在內嵌的 JS 片段裡當 key 分隔字元用(原意應是跳脫序列,卻寫成了實際位元組) | ✅ **已修**(2026-09-06,commit 9f1bd5d)。改成 `\u0000` 跳脫寫法,`file` 從 data 變回 UTF-8 text,之後的 diff 是純文字 |
 
 ### 已重新評估、關閉的舊項目
 
@@ -165,7 +165,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | 10 ◐ | `2026-09-05-10-performance-first-paint.md` | **先儀表化再動手**:`performance.mark` + Playwright 追蹤腳本 + Lighthouse 腳本;然後 preconnect、首屏不等地圖、區塊分段渲染。驗收:行動 ≥ 70 / 桌機 ≥ 85(達不到就把實測數字記下來,進 11) | 1 天 | 09(部署驗證) |
 | 11 ◐ | `2026-09-05-11-performance-map-init.md` | 依 10 的量測決定:GeoJSON source `maxzoom`/`tolerance`、圖層分幀加入、engine chunk 預載、terrain source 延後。每個 task 都有「量到沒改善就回退」條款 | 1 天 | 10 |
 | 12 ✅ | `2026-09-05-12-map-interaction-correctness.md` | 單一 click resolver(`queryRenderedFeatures`)列出全部命中;底圖失敗 GPS 與場域下拉照常可用(style.load 逾時) | 1 天 | 10(同動 `main.ts`,不可平行) |
-| 13 | `2026-09-05-13-css-round2-mobile-map.md` | 重複度盤點腳本進 repo;24 個 ≥3 份 + 52 個 2 份合併(快照零回歸);375px 地圖高度 | 1 天 | 無(只動 CSS) |
+| 13 ✅ | `2026-09-05-13-css-round2-mobile-map.md` | 重複度盤點腳本進 repo;24 個 ≥3 份 + 52 個 2 份合併(快照零回歸);375px 地圖高度 | 1 天 | 無(只動 CSS) |
 | 14 | `2026-09-05-14-project-hygiene.md` | `initMap` 再抽成 wiring 模組(≤ 150 行)、覆蓋率補到 ≥ 93%、README 去寫死數字、歷史文件歸檔、`updatedAt` 刪除、wrangler 釘版、.bat 定位 | 1 天 | 12(同動 `main.ts`) |
 | 15 ✅ | `2026-09-05-15-pipeline-reissue-rehearsal.md` | `COLUMN_SEQS` 改由欄頭與主表推導、完整重新公告 dry-run 腳本、CAA 快照保留策略、`docs/RUNBOOK-資料換期.md` | 1 天 | 無 |
 
@@ -200,6 +200,14 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 **換期當天請照 `docs/RUNBOOK-資料換期.md` 做,不要照這份 ROADMAP。** RUNBOOK 的讀者是負責人本人,每一步都有「應該看到什麼」。
 
 演練腳本抓到的那個坑值得記住:`validate.py` 的版次閘門是 `version_tag = snapshot.split("_", 1)[-1]`,直接從**目錄名**推。演練用的假快照若編一個未來版次,等於宣稱「這是 115-2 之後的公告」卻餵它 115-1 的資料,中509/中249 那兩個官方巨圈錯誤就會被反向斷言如實抓到。所以假快照沿用來源版次、只改日期。
+
+**13 已完成(2026-09-06)。** 順手先修掉 R2-P3-7(`9f1bd5d`),再做盤點腳本(`3bdde5d`)、`.notice`/`h2` 合併(`a1a4fd3`)、行動版地圖(`1cbe263`)、八組合併(`5f3cd94`)、六組加註解(`869fb26`)、死 class 掃描(`5df1aef` 刪過頭、隨即還原並改成註記原因)。
+
+**Task 4 的死 class 清理最後是「零刪除」,而且那是對的。** `css-unused.mjs` 列出兩個候選:`.swatch-official-other` 與 `.swatch-marker-low`。CSS class 本身確實沒人用(legend.ts 沒列、risk-points 資料也只有極高/高/中),但它們對應的 `--swatch-*` token 與 `palette.ts` 的 `MAP_PALETTE.official.other` / `marker.low` 是一組,由 `tests/palette.test.ts` 守著同步——那兩個顏色是地圖上「分類沒對到時」的退路。刪掉 token 之後 `npm run deploy` 的第 4 道關卡直接擋下來,**沒有上傳**。已還原,並在 base.css 寫明「看到 css-unused 列它們時不要刪」。
+
+**做這份計畫學到最重要的一件事:CSS 重複不一定能合併。** 14 組看似重複的規則裡有 6 組是為了 cascade 才分開的——第一份與最後一份之間夾著同樣涉及該 selector 的 @media 覆寫,把區塊搬到最後就會反過來蓋掉 media query。這是實際撞出來的:合併 `.site-header` 之後快照抓到 820px/375px 的頁首從單欄變三欄。那 6 組現在都有註解寫明原因。
+
+**也別再嘗試自動化合併。** 試過一次,弄壞 118 處:`body` 第二份的 `background` 簡寫會把`background-size` 重設成 auto,自動工具照搬第一份的 `background-size` 就改變了背景。正確性取決於「這個屬性在這個位置被誰蓋掉」,那不是解析宣告就能判斷的。
 
 **建議執行順序**:09 → 10 → 11 → 12 → 13 → 14 → 15。09 先做是因為它是 P0 且最小;10/11/12/14 都動 `main.ts`,**必須依序、不可平行**;13 與 15 不碰 `main.ts`,可以插在任何空檔(例如 10 量測跑很久的時候)。
 

@@ -325,6 +325,7 @@ MultiPolygon 邊界案例)、Geolocation 錯誤處理、地點搜尋(本地比�
 民航局空域交付檔與雙來源 GPS 判定。`npm run coverage` 可產出 v8 覆蓋率報表
 (src 語句覆蓋約 95%;`main.ts` bootstrap 由 E2E 覆蓋,不計入單元覆蓋率)。
 
+重複度盤點:`node scripts/css-duplicates.mjs --min=3`(列出同一情境下被宣告多次的 selector);死 class 掃描:`node scripts/css-unused.mjs`(結果要人工確認,動態組出的 class 會被誤判)。
 CSS 整併時用 `scripts/css-snapshot.mjs` 抓 computed-style 快照做零回歸證據:對 25 個代表性
 選擇器(含 `.kpi-card` 的 `::before`/`::after`,以及臨時注入的裸 h1/h2/h3/p 探針)在
 1440/1024/820/375 四個寬度抓 33 個屬性存成 JSON,改動前後各一份再 `--diff`。用法見該檔檔頭。

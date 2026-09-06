@@ -46,11 +46,13 @@
   --swatch-official-altitude: #b26a00;
   --swatch-official-conditional: #0f7d6d;
   --swatch-official-event: #7a4fb5;
+  --swatch-official-other: #6b7a77;
   --swatch-caa-prohibited: #a3125a;
   --swatch-caa-altitude: #d1631a;
   --swatch-marker-extreme: #33566e;
   --swatch-marker-high: #4d7a94;
   --swatch-marker-medium: #7aa3b8;
+  --swatch-marker-low: #a7c0cc;
 }
 
 :root[data-theme="dark"] {
@@ -80,9 +82,11 @@
   --swatch-official-altitude: #ffbe55;
   --swatch-official-conditional: #3fd2b8;
   --swatch-official-event: #c39bf0;
+  --swatch-official-other: #9fb2ad;
   --swatch-caa-prohibited: #ff6fae;
   --swatch-caa-altitude: #ffa05c;
   --swatch-marker-extreme: #9fc8dd;
   --swatch-marker-high: #7fb0c9;
   --swatch-marker-medium: #5f8ea6;
+  --swatch-marker-low: #4a6b78;
 }
