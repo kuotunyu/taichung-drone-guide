@@ -2631,14 +2631,11 @@ td {
 }
 
 /* summary 內的 heading 不要再帶自己的外距,否則收合列會過高。
-   position: relative 是必要的,不是裝飾:.section-heading::before 是一條絕對定位的
-   7px 強調色bar,沒有這行它會退回去對 .section-shell(position: relative)定位,
-   變成沿著整個區塊拉一條長軌——checklist / quiz 原本靠 sticky 提供定位脈絡,
-   heading 搬進 summary、sticky 拿掉之後就會漏掉。 */
+   padding-left 千萬不要歸零:.section-heading::before 是一條絕對定位在 left: 0 的
+   5px 強調色 bar,那 18px 就是留給它的溝槽。歸零過一次,實測正式站上 bar 直接
+   壓在 eyebrow 文字上。 */
 .section-fold-summary .section-heading {
-  position: relative;
   margin: 0;
-  padding-left: 0;
 }
 
 .fold-badge {
@@ -2654,4 +2651,24 @@ td {
 
 .section-fold-body {
   padding: 0 20px 20px;
+}
+
+/* 收合列在窄螢幕要縮排距:桌機的 20px 左右內距 + 1px 框 = 每側 21px,375px 下
+   h2 的可用寬度從 325px 掉到 263px,「臺中風險場域分析」(8 字 x 36px = 288px)
+   就會折成兩行,收合列反而比原本的標題還高。縮到 12px 之後可用寬度回到 299px。 */
+@media (max-width: 820px) {
+  .section-fold-summary {
+    padding: 14px 12px;
+  }
+
+  .section-fold-body {
+    padding: 0 12px 16px;
+  }
+
+  /* 收合列的標題比展開後的區塊標題小一級。375px 下 h2 實得 279px,而
+     「臺中風險場域分析」在 2rem(36px)要 288px——差 9px 就會折行,收合列因此
+     比它取代的標題還高。1.8rem(32.4px)量到 259px,五個收合列都回到單行。 */
+  .section-fold-summary h2 {
+    font-size: 1.8rem;
+  }
 }
