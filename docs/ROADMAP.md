@@ -12,7 +12,7 @@
 - 這是一個**純靜態站**(Vite + TypeScript + MapLibre GL)+ 一條 **Python 資料 pipeline**,把臺中市政府公告的無人機禁限飛區 PDF 解析成 GeoJSON 上圖,並提供 GPS「我能在這裡飛嗎」查詢。定位(2026-09-05 使用者再次確認):**求職作品集 demo 為主**——「資料誠實 + 工程品質」與「效果」同等重要;不是要做給飛手在戶外拿手機用的產品。
 - **網站已上線**:https://taichung-drone-guide.pages.dev(Cloudflare Pages,免費方案,純靜態零計費)。
 - 資料**四個來源都是最新的**(2026-09-05 逐一對官方端點實測),以後只要跑 `cd pipeline && python check_freshness.py --all`。
-- 關卡全綠:408 前端單元 / 82 pipeline pytest / 27 E2E / axe 零 critical/serious / `validate.py` / `crosscheck.py`;`npm run deploy` 會強制跑完整關卡才上傳。
+- 關卡全綠:前端單元 / 82 pipeline pytest / **30 E2E** / axe 零 critical/serious / `validate.py` / `crosscheck.py`;`npm run deploy` 會強制跑完整關卡才上傳。
 - **第二輪進度**:**計畫 09 已完成並上線**(2026-09-05)——軟 404 修掉(不存在的路徑現在回真正的 404)、Lighthouse accessibility 與 seo 皆 **100**。**還沒做的**(第 4 節有證據、第 5 節有計畫檔):效能(計畫 10 把線上行動版從 42 拉到 **56**、桌機 **85** 達標,但行動版離目標 70 還有 14 分,續由計畫 11 處理)、CSS 仍有 24 個 selector 各有 ≥3 份規則、`initMap()` 又長回 271 行、覆蓋率實測 89.9% 但文件寫 95%、pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py` 的寫死欄對應。
 - 有一件事**只有你能決定,計畫裡刻意不做**:42 筆 demo 場域與 20 個教學標記要不要保留(第 4 節末尾)。
 
@@ -119,8 +119,8 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 |---|---|---|---|
 | R2-P2-1 | a11y 99 分唯一失分:圖例的 `<h4>` 跳過 h3(該區塊前一個標題是 `<h2>`) | Lighthouse `heading-order` → `div#mapLegend > div.map-legend-group > h4`;`app/src/map/panel.ts:300` | ✅ **09 已完成並上線**(2026-09-05,commit fa76827)。瀏覽器實測 84 個標題、heading-order 違規 0 筆;線上 Lighthouse 複驗:accessibility **100**、`heading-order` **1**、無任何未滿分項目 |
 | R2-P2-2 | 沒有 `og:*` / `canonical` meta;分享到社群或通訊軟體沒有預覽卡 | `app/index.html:1-14` | ✅ **09 已完成並上線**(2026-09-05,commit c08b946)。線上 Lighthouse seo **91 → 100** |
-| R2-P2-3 | 三層 fill 重疊時 click 依註冊順序「最後贏」,同一點落在 2 個場域只看得到 1 個(第一輪 P3-2,未處理) | `app/src/main.ts:498-503`;`interactions.ts:185` 註解明說「不做 queryRenderedFeatures」 | 12 |
-| R2-P2-4 | 底圖不可達時整個地圖 UI(含 GPS、場域下拉)不會初始化——`await style.load` 之後才接線(第一輪 P3-3,未處理)。GPS 判定根本不需要底圖 | `app/src/main.ts:406-411` | 12 |
+| R2-P2-3 | 三層 fill 重疊時 click 依註冊順序「最後贏」,同一點落在 2 個場域只看得到 1 個(第一輪 P3-2,未處理) | `app/src/main.ts:498-503`;`interactions.ts:185` 註解明說「不做 queryRenderedFeatures」 | ✅ **12 已完成並上線**(2026-09-06)。三個 per-layer handler 換成一個 `map.on("click")` + `queryRenderedFeatures` + `resolveClickHits`;其餘命中列在面板「此點另有 N 項」可切換。`scripts/find-overlaps.mjs` 實測交付資料有 **586 對重疊、其中 250 對是市府場域 × 民航局空域** |
+| R2-P2-4 | 底圖不可達時整個地圖 UI(含 GPS、場域下拉)不會初始化——`await style.load` 之後才接線(第一輪 P3-3,未處理)。GPS 判定根本不需要底圖 | `app/src/main.ts:406-411` | ✅ **12 已完成並上線**(2026-09-06)。`mountMap()` 拆成 A 段(不需要 style:GPS、場域下拉、搜尋、視角、還原狀態)與 B 段(需要圖層);B 段等 style.load 但加 8 秒逾時,逾時就在資料橫幅明說底圖沒載到(規則 5),底圖之後到了會自動補掛圖層。`e2e/basemapDown.spec.ts` 把底圖 abort 掉驗證整條路徑 |
 | R2-P2-5 | 375px 版面不溢出,但地圖只有 **351×197 px**(`aspect-ratio: 16/9` 沒有行動版例外),幾乎不能操作 | `base.css:2305-2309`;2026-09-05 實機截圖 | 13 |
 | R2-P2-6 | `如何開啟網站.md` 與 `打開新版網站.bat` 的定位已變(網站上線了,它們只是 dev server 啟動器),文件第一段已改但檔名與 .bat 內文仍像「這是開網站的方法」 | 根目錄 | 14 |
 
@@ -164,7 +164,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | 09 ✅ | `2026-09-05-09-online-correctness.md` | 軟 404 修正(`404.html` / `robots.txt` / `sitemap.xml`)、loader 拒收 HTML、og/canonical meta、圖例標題層級 → a11y 100、部署驗證加 4 項 | 0.5 天 | 無 |
 | 10 ◐ | `2026-09-05-10-performance-first-paint.md` | **先儀表化再動手**:`performance.mark` + Playwright 追蹤腳本 + Lighthouse 腳本;然後 preconnect、首屏不等地圖、區塊分段渲染。驗收:行動 ≥ 70 / 桌機 ≥ 85(達不到就把實測數字記下來,進 11) | 1 天 | 09(部署驗證) |
 | 11 ◐ | `2026-09-05-11-performance-map-init.md` | 依 10 的量測決定:GeoJSON source `maxzoom`/`tolerance`、圖層分幀加入、engine chunk 預載、terrain source 延後。每個 task 都有「量到沒改善就回退」條款 | 1 天 | 10 |
-| 12 | `2026-09-05-12-map-interaction-correctness.md` | 單一 click resolver(`queryRenderedFeatures`)列出全部命中;底圖失敗 GPS 與場域下拉照常可用(style.load 逾時) | 1 天 | 10(同動 `main.ts`,不可平行) |
+| 12 ✅ | `2026-09-05-12-map-interaction-correctness.md` | 單一 click resolver(`queryRenderedFeatures`)列出全部命中;底圖失敗 GPS 與場域下拉照常可用(style.load 逾時) | 1 天 | 10(同動 `main.ts`,不可平行) |
 | 13 | `2026-09-05-13-css-round2-mobile-map.md` | 重複度盤點腳本進 repo;24 個 ≥3 份 + 52 個 2 份合併(快照零回歸);375px 地圖高度 | 1 天 | 無(只動 CSS) |
 | 14 | `2026-09-05-14-project-hygiene.md` | `initMap` 再抽成 wiring 模組(≤ 150 行)、覆蓋率補到 ≥ 93%、README 去寫死數字、歷史文件歸檔、`updatedAt` 刪除、wrangler 釘版、.bat 定位 | 1 天 | 12(同動 `main.ts`) |
 | 15 | `2026-09-05-15-pipeline-reissue-rehearsal.md` | `COLUMN_SEQS` 改由欄頭與主表推導、完整重新公告 dry-run 腳本、CAA 快照保留策略、`docs/RUNBOOK-資料換期.md` | 1 天 | 無 |
@@ -190,6 +190,10 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 **11 已執行完畢(2026-09-06),但四個 task 回退了三個,效能沒有再進步。** Task 1(source 切圖磚選項)、Task 2(圖層分幀)、Task 3(engine chunk 預載)都實作、量測、回退了;只保留 Task 4(地形 source 按需註冊,語意修正)。真正的收穫是**發現並修掉一個計畫 10 部署上去的 bug**:隱藏分頁不觸發 rAF,導致「在新分頁開啟」的使用者地圖永遠不初始化(`8d584a0` 發現與初版修法、`cda9546` 修正初版造成的行動版回歸)。
 
 **做計畫 12 之前必讀 `docs/perf/2026-09-05-baseline.md` 的計畫 11 那一節**,特別是「量測環境已經不可信」:同一個對照網址在同一小時內量到 56 / 56 / 46,preview 上同一份程式碼的 `map:style-loaded` 從 730 漂到 879 ms。**這台機器上小於 10 分的 Lighthouse 差異、小於 100 ms 的 perf-trace 差異都無法判定。**要再做效能工作,先解決量測環境。
+
+**12 已完成並上線(2026-09-06)。** 這是第二輪到目前為止唯一「修掉會誤導使用者的行為」的計畫,不是效能或整理。Task 0 的 `scripts/find-overlaps.mjs`(`c9a9835`)、Task 1 純函式 `resolveClickHits`(`0d62d7d`)、Task 2 單一 click resolver 與面板清單(`a29513a`)、Task 3 底圖掛掉時 A/B 分段(`87ed102`)。E2E 27 → 30。
+
+兩個順帶要知道的事:(a) `waitForAppReady` 補等 `#mapLayerToggles input`——原本等的兩個信號現在都在 A 段就出現,只等它們會讓測試在 B 段還在插 DOM 時開始點;(b) 寫點擊 canvas 的 E2E 要先 `scrollIntoViewIfNeeded`,地圖在頁面約 y=1138,`page.mouse.click` 用視窗座標,不捲進來會點在畫面外而且只表現為斷言逾時。
 
 **建議執行順序**:09 → 10 → 11 → 12 → 13 → 14 → 15。09 先做是因為它是 P0 且最小;10/11/12/14 都動 `main.ts`,**必須依序、不可平行**;13 與 15 不碰 `main.ts`,可以插在任何空檔(例如 10 量測跑很久的時候)。
 
