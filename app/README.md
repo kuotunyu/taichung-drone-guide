@@ -43,9 +43,9 @@ npm install
 npm run dev        # 開發伺服器,預設 http://localhost:5173
 npm run build       # 型別檢查 + production build,輸出到 dist/
 npm run preview     # 本機預覽 build 後的 dist/(PWA service worker 只在這裡啟用,dev 模式不啟用)
-npm run test        # Vitest,344 個單元測試
+npm run test        # Vitest 單元測試(數量以輸出為準)
 npm run coverage    # 同上 + v8 覆蓋率報表(coverage/index.html)
-npm run test:e2e    # Playwright E2E,19 個瀏覽器流程測試(自動啟動 dev server :5190,外部網路全 mock)
+npm run test:e2e    # Playwright E2E(自動啟動 dev server :5190,外部網路全 mock)
 npm run test:e2e:pwa # PWA 離線驗證(需連網;先 build 再以 preview :4190 執行,手動選跑)
 npm run typecheck   # tsc --noEmit(strict 模式)
 npm run lint        # ESLint(typescript-eslint,涵蓋 src/tests/e2e)
@@ -101,7 +101,7 @@ app/
 ├── playwright.config.ts      # E2E 主設定(dev server :5190,外部網路全 mock)
 ├── playwright.pwa.config.ts  # PWA 離線驗證獨立設定(build + preview :4190,真網路,手動選跑)
 ├── e2e/                      # Playwright E2E:9 個 spec(smoke/風險表單/測驗/清單/資料表/主題/放大燈箱/搜尋/GPS/離線)
-└── tests/                    # Vitest,344 個單元測試
+└── tests/                    # Vitest 單元測試
 ```
 
 **設計原則**:每個 UI 區塊都拆成「純函式產生 HTML 字串(可測)」+「薄包裝寫入 DOM」,取代舊站
@@ -315,15 +315,15 @@ hash 命名的 assets 永久快取,`/`(入口 HTML)與 `sw.js` 不快取以確�
 
 ## 測試
 
-**392 個 Vitest 單元測試**涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、11 個 UI
+**Vitest 單元測試**(數量與覆蓋率一律以 `npm run coverage` 的輸出為準;2026-09-06 盤點時 src 語句覆蓋 96.2%)涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、10 個 UI
 區塊的渲染邏輯、官方 GeoJSON 的 zod schema 與硬斷言(seq 覆蓋、bbox、環閉合)、地圖互動邏輯
 (假 Map 物件)、GPS point-in-polygon 比對(用真實 512 筆官方資料驗證,含凹多邊形與
 MultiPolygon 邊界案例)、Geolocation 錯誤處理、地點搜尋(本地比對 + mock Nominatim)、
 3D 地形參數與條件邏輯、DOM/localStorage/資料載入 helper、圖層註冊契約(promoteId/色票/疊放順序)、
 地圖放大燈箱(aria 對話框語意 + Tab 焦點循環)、manifest 推導的版次文案與資料鮮度、
 地圖色票與 tokens.css 圖例色塊的同步(並斷言法律圖層與教學標記絕不同色)、
-民航局空域交付檔與雙來源 GPS 判定。`npm run coverage` 可產出 v8 覆蓋率報表
-(src 語句覆蓋約 95%;`main.ts` bootstrap 由 E2E 覆蓋,不計入單元覆蓋率)。
+民航局空域交付檔與雙來源 GPS 判定。`npm run coverage` 產出 v8 覆蓋率報表
+(`main.ts` 的 bootstrap 由 E2E 覆蓋,不計入單元覆蓋率)。
 
 重複度盤點:`node scripts/css-duplicates.mjs --min=3`(列出同一情境下被宣告多次的 selector);死 class 掃描:`node scripts/css-unused.mjs`(結果要人工確認,動態組出的 class 會被誤判)。
 CSS 整併時用 `scripts/css-snapshot.mjs` 抓 computed-style 快照做零回歸證據:對 25 個代表性
@@ -343,7 +343,7 @@ cd pipeline
 PDF 角色以內容判別(檔名每期都變)、官網列表排序與版次推導、1150724 提報表 4 筆逐欄解析、
 merge 的圓形展開與聯合幾何重編號,以及交付檔與 manifest 的 hash/筆數/分類統計一致性。
 
-**27 個 Playwright E2E 測試**(`npm run test:e2e`,約 1 分鐘)在真 Chromium 中驗證整條使用者
+**Playwright E2E**(`npm run test:e2e`,約 1 分鐘)在真 Chromium 中驗證整條使用者
 流程:smoke(外部底圖全 mock 下 shell 完整渲染且零 console error)、風險檢查表單、測驗評分、
 檢查清單跨 reload 持久化、資料表分頁/排序/搜尋、主題切換持久化、地圖放大燈箱(對話框語意 +
 焦點鎖定)、地點搜尋(本地優先,以請求計數證明不打 Nominatim;fallback 一律 mock)、GPS 判定
