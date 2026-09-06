@@ -16,7 +16,7 @@
 - **第二輪八份計畫全部執行完畢(2026-09-06)**,逐份結果見第 5 節。做到的:軟 404 與 og/canonical、Lighthouse a11y 與 seo 皆 100、線上行動版效能 42 → 56(桌機 85 達標)、重疊法律範圍全部列出、底圖掛掉時 GPS 與場域下拉照常可用、375px 地圖高度、pipeline 換期路徑不再寫死且可演練、覆蓋率 89.9% → 96.2%、歷史文件歸檔;以及使用者拍板後追加的計畫 16——五個教學/demo 區塊降級為預設收合、行動版補回跳段導覽,375px 全頁 62 → 20 個畫面。
 - **沒做到、且已決定不再追的**:行動版效能 70 分(實得 56,瓶頸是 MapLibre 本身的 TBT,剩下手段超出作品集 demo 的合理投入,理由見第 4 節 R2-P1-1);`mountMap` 150 行(實得 289,再抽只會變成一堆三行的包裝函式)。
 - **原本懸而未決的那件事已經決定了**:42 筆 demo 場域與 20 個教學標記**全部保留**,但五個相關區塊改成預設收合(使用者 2026-09-06 選「降級為可收合」,不是移除)。細節與實測數字在第 4 節末尾。
-- **目前沒有待辦計畫**。第 4 節剩下的未結項目只有兩條「已決定不再追」(R2-P1-1 行動版效能、R2-P1-3 `mountMap` 行數)與一條觀察中的偶發(R2-P3-5)。
+- **目前沒有待辦計畫**。第 4 節剩下的未結項目:兩條「已決定不再追」(R2-P1-1 行動版效能、R2-P1-3 `mountMap` 行數)、一條觀察中的偶發(R2-P3-5),以及 2026-09-06 新記的 R2-P1-7(部署閘門會因機器負載逾時而隨機擋下部署,有建議做法但還沒做)。
 
 ---
 
@@ -115,6 +115,8 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P1-5 | pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py:55` 的 `COLUMN_SEQS = [[1],[2],[3],[4],[5],[6,7,8,9],[131],[267]]`——欄與項次的對應寫死,新公告只要項次重編就錯,而且錯了不一定會被抓到(`assemble.py:210-226` 直接信它) | `parse_overflow.py:44-55`;完整重新公告的路徑自 115-1 之後從未在「新快照名稱」下演練過 | ✅ **15 已完成**(2026-09-06)。`derive_column_seqs()` 由欄頭與主表推導,寫死的常數改名 `COLUMN_SEQS_115_1` 並降級為回歸斷言;`rehearse_reissue.py` 用未來日期的快照名跑完整條鏈,演練第一次跑就抓到 `validate.py` 的版次閘門是從目錄名推的 |
 | R2-P1-6 | **`e2e/a11y.spec.ts` 深色主題那條測試有競態:單獨跑會失敗、全套跑會過**。點 `#themeToggle` 之後沒等過場就掃 axe,而 `.map-filter-group button` 帶 `transition: ... color 0.16s ease`——機器夠快時 axe 量到的是過場中途的顏色,報 `button[data-map-level="all"]` 色彩對比 serious。後果:`npm run verify` 會隨機失敗,而它是 `npm run deploy` 的前置關卡,等於部署閘門本身不穩 | 2026-09-05 實測:單獨跑 `npx playwright test e2e/a11y.spec.ts` 連三次失敗(約 7 秒完成),全套 27 個跑則通過(該條耗時 46 秒);把當時的改動 `git stash` 掉、在乾淨樹上一樣失敗,確認與計畫 09 無關;在 click 之後加 400 ms 等待即穩定通過(實驗後已還原) | ✅ **已修**(2026-09-05)。`e2e/a11y.spec.ts` 加 `test.beforeEach` 呼叫 `page.emulateMedia({ reducedMotion: "reduce" })`——axe 量的是靜止狀態,不是動畫途中的每一格。**注意:必須用指令式的 `page.emulateMedia`**,在該檔用 `test.use({ reducedMotion: "reduce" })` 實測不生效(頁面內 `matchMedia` 仍回 false),原因未深究,別改回去。驗證:關掉動畫後實測 3ms 就已是最終色(未關時 84ms 還在中間色 rgb(141,149,147));單獨跑 `--repeat-each=5` 十次全過;另做變異測試——注入一條真的低對比規則,兩條測試都如預期失敗並報出 `color-contrast`,證明修正沒有讓測試失去偵測能力 |
 
+| R2-P1-7 | **部署閘門會因機器負載而隨機擋下部署**。`tests/caaAirspace.test.ts` 那條測試的主體是 `await import("../src/map/layers/caaAirspace.ts")`,吃 vitest 預設的 5000ms `testTimeout`;機器忙的時候光是 transform 就超過 5 秒。這與 R2-P1-6 是同一類問題——閘門本身不穩,而它是 `npm run deploy` 的前置 | 2026-09-06 實測:`npm run deploy` 連續兩次分別在 Vitest 關卡被擋下與通過,失敗那次的訊息是 `Test timed out in 5000ms`,同一批測試單獨跑 469 條全過。當次 vitest 自己報 `transform 160.89s / import 284.61s`(平常約 82s / 145s) | 無計畫。**建議**:給會做動態 import 的測試檔加 `describe.configure({ timeout: 20_000 })`(a11y.spec.ts 對 axe 已經是這個做法),不要調全域 timeout 也不要靠重試 |
+
 ### P2 — 產品與可用性
 
 | # | 問題 | 證據 | 計畫 |
@@ -127,6 +129,8 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P2-6 | `如何開啟網站.md` 與 `打開新版網站.bat` 的定位已變(網站上線了,它們只是 dev server 啟動器),文件第一段已改但檔名與 .bat 內文仍像「這是開網站的方法」 | 根目錄 | ✅ **14 已完成**(2026-09-06)。`.bat` 改名為 `啟動本機開發伺服器.bat`,title 與 echo 都明說「這是本機開發伺服器,正式站在 pages.dev」;說明檔的重新上線那段改指向 RUNBOOK |
 
 | R2-P2-7 | **1180px 以下完全沒有跳段導覽**。`.quick-nav` 的 7 個連結在 `@media (max-width: 1180px)` 內被 `display: none`,而且沒有替代方案(沒有漢堡選單、沒有其他錨點清單)。平板與手機使用者只能從頭捲到尾 | 2026-09-06 對**正式站**實測 375x812:頁面高 **50,149 px ≈ 62 個畫面**、11 個區塊,整頁唯一可見的錨點連結是「跳到主要內容」。`base.css` 的 `@media (max-width: 1180px)` 內 `.quick-nav { display: none }` | ✅ **16 已完成(2026-09-06)**。等到「42 筆 demo 場域去留」決定之後才做是對的:五個區塊改成預設收合後頁面砍到 20 個畫面,導覽形式跟著確定。`.quick-nav` 在 ≤1180px 改成可橫捲的一列 chip,≤820px 與主題切換鈕併第二列——sticky 頁首 139.0 → 141.0px,等於幾乎沒加高就多了一整列跳段導覽 |
+
+| R2-P2-8 | **地圖只佔版面約 26% 的面積,而地圖「上方」的控制項堆疊比地圖本身還高**。地圖是這個站最重要的內容(使用者 2026-09-06),卻被擠在左欄下半部 | 2026-09-06 對正式站 1920x1080 實測:地圖本體 **875x492**(佔視窗高 46%);上方 topbar 97 + 搜尋 118 + 控制列 98 + 圖層 78 + 圖例 144 = **535px**;右欄寬 507 卻只有 **237 高**,有 920px 是空白 | ✅ **17 已完成並上線(2026-09-06)**。圖例與圖層開關搬到右欄那片空白、右欄收成 340px 固定寬、地圖高度改 `clamp(480px, 68vh, 820px)`。正式站實測 1920 下地圖 **1042x734**(面積 430,500 → 764,828,**1.78 倍**),上方堆疊 535 → **380px**;375px 維持原本的 287x420 不變 |
 
 ### P3 — 有更好
 
@@ -184,6 +188,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | 14 ◐ | `2026-09-05-14-project-hygiene.md` | `initMap` 再抽成 wiring 模組(≤ 150 行)、覆蓋率補到 ≥ 93%、README 去寫死數字、歷史文件歸檔、`updatedAt` 刪除、wrangler 釘版、.bat 定位 | 1 天 | 12(同動 `main.ts`) |
 | 15 ✅ | `2026-09-05-15-pipeline-reissue-rehearsal.md` | `COLUMN_SEQS` 改由欄頭與主表推導、完整重新公告 dry-run 腳本、CAA 快照保留策略、`docs/RUNBOOK-資料換期.md` | 1 天 | 無 |
 | 16 ✅ | `2026-09-06-16-demo-collapse-and-mobile-nav.md` | 五個教學/demo 區塊改為預設收合(原生 `details`,不寫 JS)、≤1180px 補回跳段導覽(R2-P2-7)。375px 全頁 62 → 20 個畫面 | 0.5 天 | 使用者對「demo 去留」的決定 |
+| 17 ✅ | `2026-09-06-17-map-gets-the-stage.md` | 圖例與圖層開關移到右欄 rail、右欄收成 340px、地圖高度改視窗比例。1920 下地圖面積 1.78 倍 | 0.5 天 | 使用者對版面方向的選擇 |
 
 **09 已完成並上線(2026-09-05)**。Task 1–5 各自 commit:`b1bf421` 三個靜態檔與 SW 排除清單、`06e6394` loader 拒收 HTML、`c08b946` og/canonical meta、`fa76827` 圖例標題 h4 → h3、`a09f583` 部署驗證加 4 項。部署後實測:
 
@@ -239,6 +244,14 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 
 **這份計畫踩到的排版問題,自動化測試一個都抓不到。** 強調色 bar 壓在 eyebrow 文字上(CSS 快照不取樣 `::before`)、h2 在 375px 折成兩行讓收合列比原標題還高(快照只比對既有選擇器)、平板的主題切換鈕被擠到第三列(這個快照有抓到,靠的是 `.site-header` 的 `grid-template-columns` 變成 `930px 0px`)。**動版面的計畫,部署前一定要對正式站截圖用眼睛看**,只看綠燈會漏。
 
+**17 已完成並上線(2026-09-06)。** `e21f0e1` 圖例與圖層開關移到 `.map-side-rail`、`9555fc5` 欄寬與高度重配(含特異度回歸的修正)。正式站實測見第 4 節 R2-P2-8。
+
+**這份計畫最該記住的是「用 id 提高特異度要付的代價」。** 欄寬與地圖高度都掛在 `#mapBoard` 上(為了不誤傷共用 `.official-map-board` 的 `#gps-check`),結果一併蓋掉了 `@media (max-width: 1180px)` 內用 class 寫的 `grid-template-columns: 1fr`,以及計畫 13 為 375px 訂的 `aspect-ratio: 4/5`。後果是 1024px 地圖從 940 縮到 582、**375px 被壓成 52x612**。兩條都要用同樣的特異度寫回來。
+
+**而當時全套 E2E 仍然全綠。** 既有的 responsive 測試只驗地圖高度(612 >= 380,通過),沒有人驗寬度;是 CSS 快照的 `.maplibre-container` width 287 → 52 抓到的。**這是「快照不是形式,是唯一會看寬度的東西」的第二個實例**(第一個是計畫 13 的 `.site-header`)。修完之後補了三個寬度的守門:地圖寬度必須吃到整塊 board 的一半以上。
+
+**另一個結構性限制:圖例不能放進 `#mapDetailPanel`。** 那個 aside 的內容是 `main.ts:494` 的 `setHtml("mapDetailPanel", html)` 整個換掉 innerHTML 的,放進去等於點一下行政區就被清空——所以要另包一層 `.map-side-rail` 讓它們當兄弟。`mapStage.spec.ts` 有一條專門模擬重繪後兩塊還在不在。
+
 **建議執行順序**:09 → 10 → 11 → 12 → 13 → 14 → 15。09 先做是因為它是 P0 且最小;10/11/12/14 都動 `main.ts`,**必須依序、不可平行**;13 與 15 不碰 `main.ts`,可以插在任何空檔(例如 10 量測跑很久的時候)。
 
 **計畫裡的程式碼都是 2026-09-05 針對當時的檔案內容寫的,沒有實際執行過。** 施工時若貼上去型別不合或測試沒過,先看是不是檔案在計畫寫成之後被前一份計畫改動了(10 之後 `main.ts` 行號會大幅變動,12/14 都有註明)。修正原則是**忠於計畫的意圖與驗收條件**,不是忠於逐字的程式碼。
@@ -265,6 +278,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 14. **10 / 11 / 12 / 14 都動 `app/src/main.ts`,只能依序做**。13 與 15 可插隊。
 15. **用 Bash heredoc 寫檔案時,成對的反斜線會被吃掉一層。** `\\s` 會變成 `\s`,JS 模板字串再把 `\s` 解讀成純字母 `s`,正規表示式就此永遠不匹配。危險的是它不會報錯:計畫 09 Task 3 的 `indexHead.test.ts` 因此讓「meta 文案不含寫死版次/日期/處數」那條斷言讀到 null、拿空字串去比對而**假性通過**——規則 3 的守門員在睡覺。`perl -0pi`、`sed`、Python 字面值三種寫法都中過。寫含正規表示式的檔案時,用 Python 以 `chr(92)` 組出反斜線,寫完一定要回頭數檔案裡的反斜線數量。
 16. **Lighthouse:本機有 Chrome,直接跑就好。** 2026-09-05 實測這台機器裝有 Google Chrome 152(`C:\Program Files\Google\Chrome\Application\chrome.exe`),`npx lighthouse <url>` 會自己找到它,不需要 `CHROME_PATH`、不需要遠端偵錯埠。**注意**:若你是在受限的自動化環境(例如 agent 的沙箱 shell)裡跑,chrome-launcher 可能 spawn 失敗回 `spawn UNKNOWN`——那是沙箱不給起子行程,不是機器沒有 Chrome。該情況下的替代路徑:用 Playwright 開一個帶 `--remote-debugging-port=9222` 的 chromium(實測可行),再用 `npx lighthouse --port=9222` 連上去。
+17. **不要在「剛寫完原始檔」的同一個指令裡立刻起跑 E2E 全套。** `playwright.config.ts` 的 webServer 是 `npm run dev -- --port 5190` 且 `reuseExistingServer: true`——**帶 HMR 而且跨次執行共用**。改完 `base.css` 立刻起跑,HMR 更新會打在測試開頁的瞬間。2026-09-06 計畫 17 撞到兩次,徵狀分別是 `mapEnlarge` 對話框語意失敗、以及 `waitForAppReady` 等 `#mapLayerToggles input` 逾時並伴隨 `SyntaxError: Unexpected end of JSON input`(dev server 回了截斷的回應);兩次都在單獨重跑與後續連三次全套中通過。**同理,不要一邊跑 E2E 一邊跑 `css-snapshot.mjs`**——它會另外開 chromium 打同一批 dev server。這很可能也是 R2-P3-5(`mapEnlarge` 焦點循環偶發)一直重現不了的原因。作法:改完檔案先讓 HMR 靜下來(或分成兩個指令),再跑測試。
 
 ---
 
