@@ -12,8 +12,9 @@
 - 這是一個**純靜態站**(Vite + TypeScript + MapLibre GL)+ 一條 **Python 資料 pipeline**,把臺中市政府公告的無人機禁限飛區 PDF 解析成 GeoJSON 上圖,並提供 GPS「我能在這裡飛嗎」查詢。定位(2026-09-05 使用者再次確認):**求職作品集 demo 為主**——「資料誠實 + 工程品質」與「效果」同等重要;不是要做給飛手在戶外拿手機用的產品。
 - **網站已上線**:https://taichung-drone-guide.pages.dev(Cloudflare Pages,免費方案,純靜態零計費)。
 - 資料**四個來源都是最新的**(2026-09-05 逐一對官方端點實測),以後只要跑 `cd pipeline && python check_freshness.py --all`。
-- 關卡全綠:前端單元 / **98 pipeline pytest** / **30 E2E** / axe 零 critical/serious / `validate.py` / `crosscheck.py`;`npm run deploy` 會強制跑完整關卡才上傳。
-- **第二輪進度**:**計畫 09 已完成並上線**(2026-09-05)——軟 404 修掉(不存在的路徑現在回真正的 404)、Lighthouse accessibility 與 seo 皆 **100**。**還沒做的**(第 4 節有證據、第 5 節有計畫檔):效能(計畫 10 把線上行動版從 42 拉到 **56**、桌機 **85** 達標,但行動版離目標 70 還有 14 分,續由計畫 11 處理)、CSS 仍有 24 個 selector 各有 ≥3 份規則、`initMap()` 又長回 271 行、覆蓋率實測 89.9% 但文件寫 95%、pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py` 的寫死欄對應。
+- 關卡全綠:前端單元 / pipeline pytest / E2E / axe 零 critical/serious / `validate.py` / `crosscheck.py`;`npm run deploy` 會強制跑完整關卡才上傳。**測試數與覆蓋率一律以指令輸出為準**,這份文件不寫死(2026-09-06 盤點:469 單元 / 98 pytest / 31 E2E / 語句覆蓋 96.2%)。
+- **第二輪七份計畫全部執行完畢(2026-09-06)**,逐份結果見第 5 節。做到的:軟 404 與 og/canonical、Lighthouse a11y 與 seo 皆 100、線上行動版效能 42 → 56(桌機 85 達標)、重疊法律範圍全部列出、底圖掛掉時 GPS 與場域下拉照常可用、375px 地圖高度、pipeline 換期路徑不再寫死且可演練、覆蓋率 89.9% → 96.2%、歷史文件歸檔。
+- **沒做到、且已決定不再追的**:行動版效能 70 分(實得 56,瓶頸是 MapLibre 本身的 TBT,剩下手段超出作品集 demo 的合理投入,理由見第 4 節 R2-P1-1);`mountMap` 150 行(實得 289,再抽只會變成一堆三行的包裝函式)。
 - 有一件事**只有你能決定,計畫裡刻意不做**:42 筆 demo 場域與 20 個教學標記要不要保留(第 4 節末尾)。
 
 ---
@@ -37,7 +38,7 @@ cd pipeline && PYTHONIOENCODING=utf-8 .venv/Scripts/python check_freshness.py --
 .venv/Scripts/python validate.py --snapshot 2026-07-24_115-2                          # 交付資料硬斷言
 .venv/Scripts/python crosscheck.py                                                    # 與民航局圖資對帳
 .venv/Scripts/python -m pytest -q                                                     # 82 個,離線
-cd ../app && npm run verify                                                           # 型別 x2 / lint / 408 單元 / pytest / build / 27 E2E
+cd ../app && npm run verify                                                           # 型別 x2 / lint / 單元 / pytest / build / E2E
 ```
 
 Windows 下 Python 印中文要 `PYTHONIOENCODING=utf-8`。首次跑 E2E 要 `npx playwright install chromium`。新機器要 `cd app && npm run hooks:install` 掛 pre-commit hook。
@@ -250,7 +251,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 cd "<專案根目錄>"
 git status --short && git log --oneline | head -3      # 應為乾淨、最新 commit 是你預期的
 cd pipeline && PYTHONIOENCODING=utf-8 .venv/Scripts/python check_freshness.py --all   # 看結論那一行
-cd ../app && npm run verify:fast 2>&1 | tail -8         # 型別 x2 / lint / 399 單元 / 82 pytest,約 90 秒
+cd ../app && npm run verify:fast 2>&1 | tail -8         # 型別 x2 / lint / 單元 / pytest,約 90 秒
 ```
 
 三段都綠再開始。如果 `check_freshness.py` 回報官方有更新,**先處理資料**(照 `docs/RUNBOOK-資料換期.md`),再做計畫裡的事——資料錯的時候,其他改進都是在裝飾一個錯的東西。
