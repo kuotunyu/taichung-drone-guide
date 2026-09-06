@@ -35,6 +35,8 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+import prune_caa_snapshots
+
 PIPELINE_ROOT = Path(__file__).resolve().parent
 RAW_CAA_ROOT = PIPELINE_ROOT / "data" / "raw" / "caa"
 
@@ -183,6 +185,12 @@ def main() -> int:
     print(f"  依空域顏色:{colors}")
     print(f"[3/3] 快照:{geojson_path.name}{geojson_path.stat().st_size:,} bytes gzip / "
           f"{len(payload.encode('utf-8')):,} bytes 原始)")
+
+    # 每份 3 MB 進 repo、每月一份,一年 36 MB;對帳用最近三份就夠(R2-P3-3)。
+    # 舊快照的 source.json 留著,所以「當時抓到什麼」仍有紀錄。
+    pruned = prune_caa_snapshots.prune(RAW_CAA_ROOT, keep=3)
+    if pruned:
+        print(f"  已清理 {len(pruned)} 份舊快照的原始檔(保留最近 3 份):{pruned}")
     return 0
 
 
