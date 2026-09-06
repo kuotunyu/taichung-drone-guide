@@ -51,8 +51,9 @@ EXPECTED_HEADERS = [
     "中157 高美重要濕地",
     "中302 臺中捷運綠線",
 ]
-# 欄 → 主 PDF 項次(第 6 欄為多環,依環序對應 6..9)
-COLUMN_SEQS = [[1], [2], [3], [4], [5], [6, 7, 8, 9], [131], [267]]
+# 115-1 的欄→項次對應。自 2026-09 起**只作回歸斷言**,不再是輸入——
+# 新一期公告項次重編時,對應要跟著主表走(見 derive_column_seqs 與 tests/test_parse_overflow.py)。
+COLUMN_SEQS_115_1 = [[1], [2], [3], [4], [5], [6, 7, 8, 9], [131], [267]]
 HEADER_Y_MAX = 30.0
 
 
@@ -78,6 +79,74 @@ def classify(token: str) -> str | None:
     if DEC_LAT_RE.match(token):
         return "dec_lat"
     return None
+
+
+def _normalize_name(text: str) -> str:
+    """欄頭與主表 rawName 的差異:空白、以及「公路總局」vs「公路局」。
+    後者是兩份官方檔案本身的不一致(座標點過多表寫「公路總局」,主表寫「公路局」)。"""
+    return text.replace(" ", "").replace("公路總局", "公路局")
+
+
+def derive_column_seqs(headers: list, zones: list) -> list:
+    """座標點過多表的每一欄對應到主表哪些項次。
+
+    規則:正規化後欄頭 == rawName → 該項次;否則 rawName 以欄頭為前綴 → 全部**座標在外部表**
+    的項次(升冪)。
+
+    前綴比對只認 external 是資料逼出來的,不是方便:115-1 的「高速公路兩側範圍(中區)」共 6 項,
+    項次 6-9 的座標在這張外部表、項次 10-11 的座標在主表內。前綴比對若不過濾,會把 10、11
+    也算進這一欄的聯合幾何,等於把兩份不同來源的座標混在一起。
+    (官方未區分 6-9 各環的歸屬,故這一欄輸出為聯合幾何 seqs=[6,7,8,9]。)
+
+    三個硬性檢查,任一不成立就 StructuralError——換期時寧可停,不要猜:
+    1. 每一欄都要對到至少一個 external 場域;
+    2. 欄頭**完全等於**某場域名稱時,那個場域必須是 external(座標明明在主表卻出現在外部表,
+       是資料或欄頭有問題,不能兩邊都收);
+    3. 每個 external 場域必須被恰好一欄認領(少一欄 = 這期多了外部參照場域但表少一欄)。
+    """
+    external = [z for z in zones if z.get("coordSource") == "external"]
+    by_norm = {_normalize_name(z["rawName"]): z for z in zones}
+    claimed = {}
+    result = []
+    for header in headers:
+        key = _normalize_name(header)
+        exact = by_norm.get(key)
+        if exact is not None:
+            if exact.get("coordSource") != "external":
+                raise StructuralError(
+                    "欄頭 {!r} 對到項次 {} {!r},但它不是 external(座標在主表內)".format(
+                        header, exact["seq"], exact["rawName"]
+                    )
+                )
+            matched = [exact]
+        else:
+            matched = sorted(
+                (
+                    z
+                    for z in zones
+                    if z.get("coordSource") == "external"
+                    and _normalize_name(z["rawName"]).startswith(key)
+                ),
+                key=lambda z: int(z["seq"]),
+            )
+        if not matched:
+            raise StructuralError(
+                "座標點過多表的欄頭 {!r} 在主表找不到對應的 external 場域".format(header)
+            )
+        for zone in matched:
+            seq = int(zone["seq"])
+            if seq in claimed:
+                raise StructuralError(
+                    "項次 {} 同時被欄 {!r} 與 {!r} 認領".format(seq, claimed[seq], header)
+                )
+            claimed[seq] = header
+        result.append([int(z["seq"]) for z in matched])
+    unclaimed = sorted(int(z["seq"]) for z in external if int(z["seq"]) not in claimed)
+    if unclaimed:
+        raise StructuralError(
+            "主表的 external 場域 {} 未被任何欄認領——本期座標點過多表可能少了欄".format(unclaimed)
+        )
+    return result
 
 
 def build_bands(doc: fitz.Document) -> list[float]:
@@ -123,6 +192,15 @@ def parse(snapshot: str) -> dict:
     pdf_path = find_overflow_pdf(snapshot_dir)
     doc = fitz.open(pdf_path)
     boundaries, header_texts = build_bands(doc)
+
+    # 欄→項次對應由主表推導,不再寫死:換期時項次會重編。
+    zones_path = INTERMEDIATE_ROOT / snapshot / "zones.jsonl"
+    if not zones_path.exists():
+        raise StructuralError(
+            "找不到 {}——parse_overflow 依賴 parse_main 的輸出,請先跑 parse_main.py".format(zones_path)
+        )
+    zones = [json.loads(line) for line in zones_path.read_text("utf-8").splitlines() if line.strip()]
+    column_seqs = derive_column_seqs(EXPECTED_HEADERS, zones)
 
     columns: list[list[list[str]]] = [[] for _ in range(8)]  # 每欄的 (lonRaw, latRaw) 對序列
     stats = {"pages": doc.page_count, "pairsPerColumn": [0] * 8, "skippedHeaderWords": 0}
@@ -199,7 +277,7 @@ def parse(snapshot: str) -> dict:
             {
                 "column": index + 1,
                 "header": EXPECTED_HEADERS[index],
-                "seqs": COLUMN_SEQS[index],
+                "seqs": column_seqs[index],
                 "format": fmt,
                 "pairCount": len(pairs),
                 "ringSizes": [len(r) for r in rings],
@@ -259,6 +337,12 @@ def main() -> int:
     try:
         result = parse(snapshot)
         report = validate(result, expected)
+        if snapshot == "2026-06-24_115-1":
+            # 回歸斷言:欄對應改由主表推導之後,115-1 的結果必須與已交付版本逐項相同。
+            # 這是把寫死的常數從「輸入」翻轉成「輸出的守門員」(docs/ROADMAP.md 規則 4)。
+            assert [c["seqs"] for c in result["columns"]] == COLUMN_SEQS_115_1, (
+                "115-1 的欄對應推導結果與已交付版本不同"
+            )
     except (StructuralError, AssertionError) as error:
         print(f"[stop] 結構斷言失敗:{error}", file=sys.stderr)
         return 2
