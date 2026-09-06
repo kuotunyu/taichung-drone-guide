@@ -136,3 +136,44 @@ describe("bindDistrictClickAndHover", () => {
     expect(map.getCanvas().style.cursor).toBe("");
   });
 });
+
+describe("bindCaaAirspaceClick 與 hover(計畫 12 之後 click 由 main.ts 的 resolver 接手,這裡鎖既有契約)", () => {
+  it("註冊 click / mouseenter / mouseleave 三個 handler,click 帶 name 才回呼", async () => {
+    const { bindCaaAirspaceClick } = await import("../src/map/interactions.ts");
+    const handlers: Record<string, (e: unknown) => void> = {};
+    const canvas = document.createElement("canvas");
+    const map = {
+      on: vi.fn((type: string, _layer: string, handler: (e: unknown) => void) => {
+        handlers[type] = handler;
+      }),
+      getCanvas: () => canvas,
+    };
+    const onSelect = vi.fn();
+    bindCaaAirspaceClick(map as never, "caa-airspace-fill", onSelect);
+    expect(Object.keys(handlers).sort()).toEqual(["click", "mouseenter", "mouseleave"]);
+
+    handlers["click"]!({ features: [{ properties: { name: "紅區A" } }] });
+    expect(onSelect).toHaveBeenCalledWith("紅區A");
+
+    onSelect.mockClear();
+    handlers["click"]!({ features: [] });
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("hover 改游標,離開還原", async () => {
+    const { bindCaaAirspaceClick } = await import("../src/map/interactions.ts");
+    const handlers: Record<string, (e: unknown) => void> = {};
+    const canvas = document.createElement("canvas");
+    const map = {
+      on: vi.fn((type: string, _layer: string, handler: (e: unknown) => void) => {
+        handlers[type] = handler;
+      }),
+      getCanvas: () => canvas,
+    };
+    bindCaaAirspaceClick(map as never, "caa-airspace-fill", vi.fn());
+    handlers["mouseenter"]!({});
+    expect(canvas.style.cursor).toBe("pointer");
+    handlers["mouseleave"]!({});
+    expect(canvas.style.cursor).toBe("");
+  });
+});

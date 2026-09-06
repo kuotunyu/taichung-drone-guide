@@ -104,3 +104,16 @@ describe("色票語意分離", () => {
     expect(MAP_PALETTE.dark.district.label.toLowerCase()).toMatch(/^#[c-f]/);
   });
 });
+
+describe("currentMapTheme / paletteFor", () => {
+  it("依 <html data-theme> 決定主題,沒設就是 light", async () => {
+    const { currentMapTheme, paletteFor, MAP_PALETTE } = await import("../src/map/palette.ts");
+    document.documentElement.removeAttribute("data-theme");
+    expect(currentMapTheme()).toBe("light");
+    expect(paletteFor(currentMapTheme())).toBe(MAP_PALETTE.light);
+    document.documentElement.setAttribute("data-theme", "dark");
+    expect(currentMapTheme()).toBe("dark");
+    expect(paletteFor("dark")).toBe(MAP_PALETTE.dark);
+    document.documentElement.removeAttribute("data-theme");
+  });
+});

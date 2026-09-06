@@ -118,3 +118,19 @@ describe("applyLevelFilter", () => {
     expect(map.setFilter).toHaveBeenCalledWith(MARKERS_LAYER_ID, ["==", ["get", "level"], "極高"]);
   });
 });
+
+describe("addMarkersLayer 的圖層契約", () => {
+  it("以 id 作為 feature-state 識別鍵註冊 source,並疊一個 circle 圖層", async () => {
+    const { addMarkersLayer, MARKERS_LAYER_ID } = await import("../src/map/layers/markers.ts");
+    const { MAP_PALETTE } = await import("../src/map/palette.ts");
+    const map = { addSource: vi.fn(), addLayer: vi.fn() };
+    const collection = riskPointCollectionSchema.parse(JSON.parse(raw));
+    addMarkersLayer(map as never, collection, MAP_PALETTE.light);
+    expect(map.addSource).toHaveBeenCalledTimes(1);
+    expect(map.addSource.mock.calls[0]![1].promoteId).toBe("id");
+    expect(map.addLayer).toHaveBeenCalledTimes(1);
+    const layer = map.addLayer.mock.calls[0]![0];
+    expect(layer.id).toBe(MARKERS_LAYER_ID);
+    expect(layer.type).toBe("circle");
+  });
+});

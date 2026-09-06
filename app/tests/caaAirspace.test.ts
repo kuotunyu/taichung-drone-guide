@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { findMatchingAirspace, findMatchingZones, featureBbox } from "../src/core/geo.ts";
 import { caaAirspaceCollectionSchema, officialZoneCollectionSchema } from "../src/data/schema.ts";
 
@@ -98,5 +98,27 @@ describe("bbox 預篩", () => {
         expect(point[1]).toBeLessThanOrEqual(maxLat);
       }
     }
+  });
+});
+
+describe("addCaaAirspaceLayers 的圖層契約", () => {
+  it("以 name 作為識別鍵,依 fill → line 疊兩層(line 在上,邊界才看得見)", async () => {
+    const { addCaaAirspaceLayers, CAA_AIRSPACE_FILL_LAYER_ID, CAA_AIRSPACE_LINE_LAYER_ID, CAA_AIRSPACE_PROMOTE_ID } =
+      await import("../src/map/layers/caaAirspace.ts");
+    const { MAP_PALETTE } = await import("../src/map/palette.ts");
+    const { caaAirspaceCollectionSchema: schema } = await import("../src/data/schema.ts");
+    const { readFileSync } = await import("node:fs");
+    const { dirname, resolve } = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const dir = dirname(fileURLToPath(import.meta.url));
+    const data = schema.parse(JSON.parse(readFileSync(resolve(dir, "../public/data/caa-airspace.geojson"), "utf-8")));
+    const map = { addSource: vi.fn(), addLayer: vi.fn() };
+    addCaaAirspaceLayers(map as never, data, MAP_PALETTE.light);
+    expect(map.addSource.mock.calls[0]![1].promoteId).toBe(CAA_AIRSPACE_PROMOTE_ID);
+    expect(map.addLayer.mock.calls.map((c) => c[0].id)).toEqual([
+      CAA_AIRSPACE_FILL_LAYER_ID,
+      CAA_AIRSPACE_LINE_LAYER_ID,
+    ]);
+    expect(map.addLayer.mock.calls.map((c) => c[0].type)).toEqual(["fill", "line"]);
   });
 });

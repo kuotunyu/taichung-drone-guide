@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   assessStaleness,
   buildCaaSourceRef,
@@ -124,5 +124,50 @@ describe("文案與來源條目由 manifest 生成", () => {
     expect(buildCaaSourceRef(null)).toBeNull();
     const ref = buildCaaSourceRef(caaManifest);
     expect(ref?.note).toContain(String(caaManifest.featureCount));
+  });
+});
+
+describe("loadDataVersions", () => {
+  it("zones 必須成功;caa 取不到時降級為 null,不讓整個地圖失敗", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { dirname, resolve } = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const dir = dirname(fileURLToPath(import.meta.url));
+    // 用真的交付檔當假回應:手捏一份會在 schema 加欄位時漂移
+    const zonesJson = readFileSync(resolve(dir, "../public/data/zones-manifest.json"), "utf-8");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.includes("zones-manifest")
+          ? new Response(zonesJson, { headers: { "content-type": "application/json" } })
+          : new Response("nope", { status: 404 }),
+      ),
+    );
+    const { loadDataVersions } = await import("../src/data/manifest.ts");
+    const bundle = await loadDataVersions();
+    expect(bundle.zones.zoneCount).toBeGreaterThan(0);
+    expect(bundle.caa).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("兩份都取得時都回傳", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { dirname, resolve } = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const dir = dirname(fileURLToPath(import.meta.url));
+    const zonesJson = readFileSync(resolve(dir, "../public/data/zones-manifest.json"), "utf-8");
+    const caaJson = readFileSync(resolve(dir, "../public/data/caa-manifest.json"), "utf-8");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        new Response(url.includes("caa-manifest") ? caaJson : zonesJson, {
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    );
+    const { loadDataVersions } = await import("../src/data/manifest.ts");
+    const bundle = await loadDataVersions();
+    expect(bundle.caa).not.toBeNull();
+    vi.unstubAllGlobals();
   });
 });

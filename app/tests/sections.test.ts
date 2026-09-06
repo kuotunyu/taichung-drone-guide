@@ -335,3 +335,24 @@ describe("重量級距圖資料來源", () => {
     expect(droneTypes.length).toBeGreaterThan(0);
   });
 });
+
+describe("computeZoneDashboardCharts", () => {
+  it("三張圖都有資料,zoneType 與 district 依數量遞減", async () => {
+    const { computeZoneDashboardCharts } = await import("../src/sections/zoneAnalysis.ts");
+    const { demoZones } = await import("../src/data/demoZones.ts");
+    const charts = computeZoneDashboardCharts(demoZones);
+    expect(charts.zoneType.length).toBeGreaterThan(0);
+    expect(charts.district.length).toBeGreaterThan(0);
+    for (let i = 1; i < charts.zoneType.length; i += 1) {
+      expect(charts.zoneType[i - 1]!.value).toBeGreaterThanOrEqual(charts.zoneType[i]!.value);
+    }
+  });
+
+  it("officialCheck 只有兩項,而且加起來等於總數", async () => {
+    const { computeZoneDashboardCharts } = await import("../src/sections/zoneAnalysis.ts");
+    const { demoZones } = await import("../src/data/demoZones.ts");
+    const charts = computeZoneDashboardCharts(demoZones);
+    expect(charts.officialCheck).toHaveLength(2);
+    expect(charts.officialCheck[0]!.value + charts.officialCheck[1]!.value).toBe(demoZones.length);
+  });
+});

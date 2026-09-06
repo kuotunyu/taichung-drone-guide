@@ -35,3 +35,24 @@ describe("setGpsMarkerPoint 對底圖未就緒的防禦", () => {
     expect(() => setGpsMarkerPoint(map as never, [120.6, 24.2])).not.toThrow();
   });
 });
+
+describe("addGpsMarkerLayer 的圖層契約", () => {
+  it("註冊一個空的 geojson source 與一個 circle 圖層(不帶 promoteId:只有一個點,沒有 feature-state)", async () => {
+    const { addGpsMarkerLayer, GPS_MARKER_LAYER_ID, GPS_MARKER_SOURCE_ID } = await import(
+      "../src/map/layers/gpsMarker.ts"
+    );
+    const { MAP_PALETTE } = await import("../src/map/palette.ts");
+    const map = { addSource: vi.fn(), addLayer: vi.fn() };
+    addGpsMarkerLayer(map as never, MAP_PALETTE.light);
+    expect(map.addSource).toHaveBeenCalledTimes(1);
+    const [sourceId, sourceSpec] = map.addSource.mock.calls[0]!;
+    expect(sourceId).toBe(GPS_MARKER_SOURCE_ID);
+    expect(sourceSpec).not.toHaveProperty("promoteId");
+    expect(sourceSpec.data.features).toEqual([]);
+    expect(map.addLayer).toHaveBeenCalledTimes(1);
+    const layer = map.addLayer.mock.calls[0]![0];
+    expect(layer.id).toBe(GPS_MARKER_LAYER_ID);
+    expect(layer.type).toBe("circle");
+    expect(layer.source).toBe(GPS_MARKER_SOURCE_ID);
+  });
+});
