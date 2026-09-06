@@ -64,3 +64,20 @@ test("深色主題與放大燈箱開啟時亦無 critical/serious 違規", async
   await expect(page.locator("#mapBoard")).toHaveClass(/is-enlarged/);
   expect(await seriousViolations(page)).toEqual([]);
 });
+
+// 收合的內容不在無障礙樹裡,上面兩條掃不到那五個區塊(2026-09-06 起預設收合)。
+// 收合本身沒問題,但不能因此失去對那些內容的 a11y 覆蓋——否則哪天收合區塊裡出現
+// 對比不足或缺 label,測試會安靜地放行。
+test("全部展開後仍無 critical/serious 違規(收合不能變成 a11y 的擋箭牌)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  // 直接設 open,不逐一點擊——這裡要驗的是內容本身,不是展開互動
+  const opened = await page.evaluate(() => {
+    const folds = document.querySelectorAll("details.section-fold");
+    folds.forEach((d) => d.setAttribute("open", ""));
+    return folds.length;
+  });
+  expect(opened).toBe(5);
+  expect(await seriousViolations(page)).toEqual([]);
+});
