@@ -1,0 +1,31 @@
+// 底圖(OpenFreeMap)整個不可達時,GPS 判定與場域下拉不依賴底圖,必須照常可用,
+// 而且面板要明說底圖沒載到(docs/ROADMAP.md 第 6 節規則 5:不能靜默)。
+// 接手時整個地圖區都排在 style.load 之後,底圖掛掉就什麼都不會初始化(R2-P2-4)。
+import { expect, test } from "@playwright/test";
+
+test.describe.configure({ timeout: 120_000 });
+test.use({ geolocation: { longitude: 120.64059, latitude: 24.16261 }, permissions: ["geolocation"] });
+
+test("底圖抓不到:面板明說,GPS 與場域下拉仍可查", async ({ page }) => {
+  await page.route("https://tiles.openfreemap.org/**", (route) => route.abort());
+  await page.route("https://s3.amazonaws.com/**", (route) => route.abort());
+  await page.goto("/");
+
+  // A 段接線不等 style:視角按鈕與場域下拉要在逾時之前就出現
+  await page.waitForSelector("#mapViewFilter [data-map-view]", { state: "attached", timeout: 15_000 });
+  await expect(page.locator("#mapZoneSelect optgroup").first()).toBeAttached();
+
+  // GPS 判定用原始座標,不需要底圖
+  await page.locator("#gpsLocateButton").click();
+  await expect(page.locator("#gpsResult")).toContainText("臺中國家歌劇院", { timeout: 15_000 });
+
+  // 場域下拉照常開面板
+  await page.locator("#mapZoneSelect").selectOption("中1");
+  await expect(page.locator("#mapDetailPanel")).toContainText("臺中國家歌劇院");
+
+  // 規則 5:8 秒逾時之後要明說底圖沒載到
+  await expect(page.locator("#mapDataStatus")).toContainText("底圖", { timeout: 20_000 });
+
+  // 規則 2:任何情況都不得出現准駁用語
+  await expect(page.locator("#mapDetailPanel")).not.toContainText(/可以飛|合法/);
+});

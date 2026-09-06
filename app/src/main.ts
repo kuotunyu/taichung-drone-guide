@@ -437,26 +437,21 @@ async function mountMap(data: MapData): Promise<void> {
   const map = createMapEngine("map");
   const savedMapState = loadMapState();
 
-  // 等 'style.load'(樣式解析完成)而非 'load'(額外等待初始視窗圖磚實際渲染完畢)——
-  // 加自訂 source/layer 只需要樣式就緒,不需要等圖磚畫完,這樣使用者能更快開始互動。
-  await new Promise<void>((resolve) => {
-    if (map.isStyleLoaded()) resolve();
-    else map.once("style.load", () => resolve());
-  });
-  perfMark("map:style-loaded");
   let palette = paletteFor(currentMapTheme());
-  addDistrictsLayers(map, districtCollection, palette);
-  addOfficialZonesLayers(map, zoneCollection, palette);
-  if (caaCollection) addCaaAirspaceLayers(map, caaCollection, palette);
-  addMarkersLayer(map, pointCollection, palette);
-  addGpsMarkerLayer(map, palette);
-  perfMark("map:layers-added");
 
-  // 主題切換時重繪:MapLibre 的 paint 屬性不吃 CSS 變數,必須主動更新。
-  repaintMapLayers = (theme) => {
-    palette = paletteFor(theme);
-    repaintAllLayers(map, palette);
-  };
+  // ---- A 段:不需要底圖 style 就能做的接線 ----
+  // 底圖(OpenFreeMap)不可達時 style.load 永遠不來。接手時整個 mountMap 都排在它後面,
+  // 於是 GPS 判定、場域下拉、搜尋這些根本不需要底圖的功能也一起不初始化,使用者看到
+  // 「地圖載入失敗」就以為整個工具壞了(docs/ROADMAP.md R2-P2-4)。這一段只用資料與 DOM。
+  //
+  // 圖層還沒加時呼叫 setFeatureState / setFilter 會拋錯,所以這類動作先排隊,
+  // B 段完成後補做:面板文字立刻出現,地圖上的高亮晚一點到。
+  let layersReady = false;
+  const pendingAfterLayers: (() => void)[] = [];
+  function whenLayersReady(action: () => void): void {
+    if (layersReady) action();
+    else pendingAfterLayers.push(action);
+  }
 
   const districtSelection = createDistrictSelection(map, districtCollection.features);
   const pointSelection = createMarkerSelection(map, pointCollection.features);
@@ -484,13 +479,26 @@ async function mountMap(data: MapData): Promise<void> {
       const bounds = computeViewBounds(districtCollection.features, view);
       if (bounds) map.fitBounds(bounds, { padding: 24, duration: 600 });
     },
-    applyLevel: (level) => applyLevelFilter(map, level),
+    applyLevel: (level) => whenLayersReady(() => applyLevelFilter(map, level)),
     onViewChosen: () => coordinator.clearAll(),
     persist: (patch) => saveMapState({ ...loadMapState(), ...patch }),
   });
 
   const coordinator = createSelectionCoordinator({
-    layers: { district: districtSelection, point: pointSelection, zone: zoneSelection },
+    layers: {
+      district: {
+        select: (id, o) => whenLayersReady(() => districtSelection.select(id, o)),
+        clear: () => whenLayersReady(() => districtSelection.clear()),
+      },
+      point: {
+        select: (id, o) => whenLayersReady(() => pointSelection.select(id, o)),
+        clear: () => whenLayersReady(() => pointSelection.clear()),
+      },
+      zone: {
+        select: (id, o) => whenLayersReady(() => zoneSelection.select(id, o)),
+        clear: () => whenLayersReady(() => zoneSelection.clear()),
+      },
+    },
     render: {
       district: (name) => {
         const district = index.district(name);
@@ -527,90 +535,8 @@ async function mountMap(data: MapData): Promise<void> {
     },
   });
 
-  // hover 高亮仍是 per-layer;click 改成**一個** handler 看全部命中。
-  // 舊做法是三個 per-layer click handler 靠註冊順序「最後贏」,同一點落在兩個法律範圍
-  // 只看得到一個——實測交付資料有 586 對重疊、其中 250 對是市府場域 × 民航局空域,
-  // 罰則差一個量級,被吃掉的可能正好是重的那個(R2-P2-3)。
-  bindDistrictHover(map);
-  bindOfficialZoneHover(map);
-  bindMarkerHover(map);
-  if (caaCollection) bindCaaAirspaceHover(map, CAA_AIRSPACE_FILL_LAYER_ID);
 
-  const clickLayerIds = {
-    markers: MARKERS_LAYER_ID,
-    airspace: caaCollection ? CAA_AIRSPACE_FILL_LAYER_ID : null,
-    zones: OFFICIAL_ZONES_FILL_LAYER_ID,
-    districts: DISTRICTS_FILL_LAYER_ID,
-  };
 
-  function applyHit(hit: ClickHit): void {
-    if (hit.kind === "marker") {
-      pointSelection.select(hit.id, { fly: false });
-      coordinator.selectPoint(hit.id);
-    } else if (hit.kind === "airspace") {
-      coordinator.selectAirspace(hit.id);
-    } else if (hit.kind === "zone") {
-      zoneSelection.select(hit.id, { fly: false });
-      coordinator.selectZone(hit.id);
-    } else {
-      districtSelection.select(hit.id);
-      coordinator.selectDistrict(hit.id);
-    }
-  }
-
-  function hitLabel(hit: ClickHit): string {
-    if (hit.kind === "zone") {
-      const zone = index.zone(hit.id);
-      return zone ? `${zone.id} ${zone.name}` : hit.id;
-    }
-    const airspace = index.airspace(hit.id);
-    return airspace ? `${airspace.color} ${airspace.name}` : hit.id;
-  }
-
-  map.on("click", (event) => {
-    const layers = Object.values(clickLayerIds).filter(
-      (id): id is string => id !== null && map.getLayer(id) !== undefined,
-    );
-    const hits = resolveClickHits(
-      map.queryRenderedFeatures(event.point, { layers }) as never,
-      clickLayerIds,
-    );
-    const primary = hits[0];
-    if (!primary) return;
-    applyHit(primary);
-    const others = otherLegalHits(hits).map((hit) => ({
-      kind: hit.kind as "zone" | "airspace",
-      id: hit.id,
-      label: hitLabel(hit),
-    }));
-    if (others.length) byId("mapDetailPanel").insertAdjacentHTML("afterbegin", buildOtherHitsHtml(others));
-  });
-
-  // 清單裡的按鈕:切換主選取。用事件委派,因為面板內容每次選取都會被整個換掉。
-  byId("mapDetailPanel").addEventListener("click", (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLElement>("[data-map-hit]");
-    if (!button) return;
-    const [kind, ...rest] = (button.getAttribute("data-map-hit") ?? "").split(":");
-    const id = rest.join(":");
-    if ((kind === "zone" || kind === "airspace") && id) applyHit({ kind, id });
-  });
-
-  if (import.meta.env.DEV) {
-    // 只給 E2E 用:把經緯度換成 canvas 像素要 map.project()。production build 不會有這行。
-    (window as unknown as { __taichungMap?: unknown }).__taichungMap = map;
-  }
-
-  // ---- 圖例與圖層開關 ----
-  setHtml("mapLegend", buildLegendHtml(buildMapLegendGroups(zoneCollection, caaCollection)));
-  createLayerToggleController(map, {
-    container: byId("mapLayerToggles"),
-    caaAvailable: caaCollection !== null,
-    saved: loadMapState().visibleLayers ?? {},
-    persist: (visibleLayers) => saveMapState({ ...loadMapState(), visibleLayers }),
-  });
-
-  // ---- 3D 地形(A11)----
-  createTerrainController(map, byId<HTMLButtonElement>("mapTerrainToggle"));
 
   // ---- 放大檢視(燈箱式)----
   // 狀態機/aria 對話框語意/Escape/Tab 焦點循環全在 map/enlarge.ts(可於 jsdom 單元
@@ -622,7 +548,7 @@ async function mountMap(data: MapData): Promise<void> {
 
   // ---- 地標下拉選單 ----
   populateLandmarkSelect(byId<HTMLSelectElement>("mapPointSelect"), pointCollection.features, (id) => {
-    pointSelection.select(id);
+    whenLayersReady(() => pointSelection.select(id));
     coordinator.selectPoint(id);
   });
 
@@ -635,7 +561,7 @@ async function mountMap(data: MapData): Promise<void> {
   );
   bindZoneSelect(zoneSelect, {
     onZone: (id) => {
-      zoneSelection.select(id, { fly: true });
+      whenLayersReady(() => zoneSelection.select(id, { fly: true }));
       coordinator.selectZone(id);
     },
     onAirspace: (name) => {
@@ -737,6 +663,133 @@ async function mountMap(data: MapData): Promise<void> {
   const hasSavedCamera = restoreCamera(map, savedMapState);
   viewControls.restore(savedMapState, { fitDefault: !hasSavedCamera });
   coordinator.restore(savedMapState);
+
+  // ---- B 段:需要底圖 style 與圖層 ----
+  // 等 'style.load'(樣式解析完成)而非 'load'(額外等待初始視窗圖磚實際渲染完畢)——
+  // 加自訂 source/layer 只需要樣式就緒,不需要等圖磚畫完。
+  const STYLE_TIMEOUT_MS = 8000;
+  const styleReady = new Promise<void>((resolve) => {
+    if (map.isStyleLoaded()) resolve();
+    else map.once("style.load", () => resolve());
+  });
+  const timedOut = await Promise.race([
+    styleReady.then(() => false),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(true), STYLE_TIMEOUT_MS)),
+  ]);
+  if (timedOut) {
+    // 第 6 節規則 5:不能靜默。底圖不是資料——GPS 判定與場域面板都還能用,要講清楚,
+    // 不能讓使用者以為整個工具壞了,也不能讓空白地圖被讀成「這裡沒有限制」。
+    byId("mapDataStatus").insertAdjacentHTML(
+      "beforeend",
+      '<span class="data-status-line">底圖暫時無法載入(可能是網路或 OpenFreeMap 服務問題);' +
+        "GPS 查詢與場域下拉不受影響,底圖恢復後會自動出現。</span>",
+    );
+    await styleReady; // 真的到了再補 B 段;永遠不到就停在這裡,A 段已經可用
+  }
+  perfMark("map:style-loaded");
+  addDistrictsLayers(map, districtCollection, palette);
+  addOfficialZonesLayers(map, zoneCollection, palette);
+  if (caaCollection) addCaaAirspaceLayers(map, caaCollection, palette);
+  addMarkersLayer(map, pointCollection, palette);
+  addGpsMarkerLayer(map, palette);
+  perfMark("map:layers-added");
+
+  // 主題切換時重繪:MapLibre 的 paint 屬性不吃 CSS 變數,必須主動更新。
+  repaintMapLayers = (theme) => {
+    palette = paletteFor(theme);
+    repaintAllLayers(map, palette);
+  };
+
+  // 圖層就緒:把 A 段排隊的高亮/篩選補做完。
+  layersReady = true;
+  for (const action of pendingAfterLayers) action();
+  pendingAfterLayers.length = 0;
+
+  // hover 高亮仍是 per-layer;click 改成**一個** handler 看全部命中。
+  // 舊做法是三個 per-layer click handler 靠註冊順序「最後贏」,同一點落在兩個法律範圍
+  // 只看得到一個——實測交付資料有 586 對重疊、其中 250 對是市府場域 × 民航局空域,
+  // 罰則差一個量級,被吃掉的可能正好是重的那個(R2-P2-3)。
+  bindDistrictHover(map);
+  bindOfficialZoneHover(map);
+  bindMarkerHover(map);
+  if (caaCollection) bindCaaAirspaceHover(map, CAA_AIRSPACE_FILL_LAYER_ID);
+
+  const clickLayerIds = {
+    markers: MARKERS_LAYER_ID,
+    airspace: caaCollection ? CAA_AIRSPACE_FILL_LAYER_ID : null,
+    zones: OFFICIAL_ZONES_FILL_LAYER_ID,
+    districts: DISTRICTS_FILL_LAYER_ID,
+  };
+
+  function applyHit(hit: ClickHit): void {
+    if (hit.kind === "marker") {
+      pointSelection.select(hit.id, { fly: false });
+      coordinator.selectPoint(hit.id);
+    } else if (hit.kind === "airspace") {
+      coordinator.selectAirspace(hit.id);
+    } else if (hit.kind === "zone") {
+      zoneSelection.select(hit.id, { fly: false });
+      coordinator.selectZone(hit.id);
+    } else {
+      districtSelection.select(hit.id);
+      coordinator.selectDistrict(hit.id);
+    }
+  }
+
+  function hitLabel(hit: ClickHit): string {
+    if (hit.kind === "zone") {
+      const zone = index.zone(hit.id);
+      return zone ? `${zone.id} ${zone.name}` : hit.id;
+    }
+    const airspace = index.airspace(hit.id);
+    return airspace ? `${airspace.color} ${airspace.name}` : hit.id;
+  }
+
+  map.on("click", (event) => {
+    const layers = Object.values(clickLayerIds).filter(
+      (id): id is string => id !== null && map.getLayer(id) !== undefined,
+    );
+    const hits = resolveClickHits(
+      map.queryRenderedFeatures(event.point, { layers }) as never,
+      clickLayerIds,
+    );
+    const primary = hits[0];
+    if (!primary) return;
+    applyHit(primary);
+    const others = otherLegalHits(hits).map((hit) => ({
+      kind: hit.kind as "zone" | "airspace",
+      id: hit.id,
+      label: hitLabel(hit),
+    }));
+    if (others.length) byId("mapDetailPanel").insertAdjacentHTML("afterbegin", buildOtherHitsHtml(others));
+  });
+
+  // 清單裡的按鈕:切換主選取。用事件委派,因為面板內容每次選取都會被整個換掉。
+  byId("mapDetailPanel").addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>("[data-map-hit]");
+    if (!button) return;
+    const [kind, ...rest] = (button.getAttribute("data-map-hit") ?? "").split(":");
+    const id = rest.join(":");
+    if ((kind === "zone" || kind === "airspace") && id) applyHit({ kind, id });
+  });
+
+  if (import.meta.env.DEV) {
+    // 只給 E2E 用:把經緯度換成 canvas 像素要 map.project()。production build 不會有這行。
+    (window as unknown as { __taichungMap?: unknown }).__taichungMap = map;
+  }
+
+  // ---- 圖例與圖層開關 ----
+  setHtml("mapLegend", buildLegendHtml(buildMapLegendGroups(zoneCollection, caaCollection)));
+  createLayerToggleController(map, {
+    container: byId("mapLayerToggles"),
+    caaAvailable: caaCollection !== null,
+    saved: loadMapState().visibleLayers ?? {},
+    persist: (visibleLayers) => saveMapState({ ...loadMapState(), visibleLayers }),
+  });
+
+  // ---- 3D 地形(A11)----
+  createTerrainController(map, byId<HTMLButtonElement>("mapTerrainToggle"));
+
   perfMark("map:ready");
 }
 

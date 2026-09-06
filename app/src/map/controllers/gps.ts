@@ -7,6 +7,9 @@ import { buildGpsErrorHtml, buildGpsPromptHtml, buildGpsResultHtml } from "../pa
 
 export interface GpsMap {
   flyTo(options: { center: [number, number]; zoom: number; duration: number }): unknown;
+  /** 底圖 style 沒就緒時 flyTo 沒有意義(也可能拋錯);判定本身不需要它。
+   *  回傳型別跟著 MapLibre 走(它宣告成 boolean | void),取用時當真假值判斷。 */
+  isStyleLoaded(): boolean | void;
   getZoom(): number;
   getCanvas(): HTMLCanvasElement;
   once(type: "click", listener: (event: { lngLat: { lng: number; lat: number } }) => void): unknown;
@@ -34,7 +37,8 @@ export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run
 
   function run(point: [number, number]): void {
     deps.setMarker(point);
-    map.flyTo({ center: point, zoom: Math.max(map.getZoom(), 13), duration: 600 });
+    // 底圖掛掉時仍要出判定結果,只是不飛過去(R2-P2-4)。
+    if (map.isStyleLoaded()) map.flyTo({ center: point, zoom: Math.max(map.getZoom(), 13), duration: 600 });
     // 兩份資料分開比對、分開呈現:市府範圍罰則 3 萬–15 萬,民航局範圍 30 萬–150 萬,
     // 混在一起講會讓使用者低估機場周邊的風險。
     const zoneMatches = findMatchingZones(point, deps.zoneFeatures).map((f) => f.properties);

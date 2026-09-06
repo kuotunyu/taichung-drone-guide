@@ -49,4 +49,9 @@ export function trackConsoleErrors(page: Page): string[] {
 export async function waitForAppReady(page: Page): Promise<void> {
   await page.waitForSelector("#mapViewFilter [data-map-view]", { state: "attached" });
   await page.locator("#mapDetailPanel", { hasText: "尚未選取行政區" }).waitFor();
+  // 計畫 12 起 mountMap 分兩段:上面兩個信號在 A 段(不等底圖 style)就會出現,
+  // 圖例與圖層開關要等 B 段。只等 A 段的話,測試會在 B 段還在插 DOM 時就開始點,
+  // 底下的元素被往下推,Playwright 會報 element is not stable / outside of the viewport。
+  // 圖層開關是 B 段最後插入的 DOM,等它出現才算整個地圖區真的就緒。
+  await page.waitForSelector("#mapLayerToggles input", { state: "attached" });
 }

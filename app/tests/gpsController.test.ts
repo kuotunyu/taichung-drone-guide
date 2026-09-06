@@ -46,10 +46,11 @@ const airspace = square({
   vertexCount: 5,
 });
 
-function fakeMap() {
+function fakeMap(styleLoaded = true) {
   let clickHandler: ((e: { lngLat: { lng: number; lat: number } }) => void) | null = null;
   return {
     flyTo: vi.fn(),
+    isStyleLoaded: () => styleLoaded,
     getZoom: () => 10,
     getCanvas: () => document.createElement("canvas"),
     once: vi.fn((_t: "click", h: (e: { lngLat: { lng: number; lat: number } }) => void) => {
@@ -61,9 +62,9 @@ function fakeMap() {
   };
 }
 
-function mount(caa: boolean) {
+function mount(caa: boolean, options: { styleLoaded?: boolean } = {}) {
   document.body.innerHTML = '<button id="l"></button><button id="c"></button><div id="r"></div>';
-  const map = fakeMap();
+  const map = fakeMap(options.styleLoaded ?? true);
   const setMarker = vi.fn();
   const controller = createGpsController(map as never, {
     locateButton: document.getElementById("l") as HTMLButtonElement,
@@ -110,5 +111,20 @@ describe("createGpsController", () => {
     map.click(120.6, 24.2);
     expect(button.textContent).toBe("改用點擊地圖查詢");
     expect(result.textContent).toContain("測試場域");
+  });
+});
+
+describe("底圖未就緒時的 GPS 判定", () => {
+  it("仍做判定並顯示結果,只是不 flyTo(判定用原始座標,不需要底圖)", () => {
+    const { controller, map, result } = mount(true, { styleLoaded: false });
+    controller.run([120.6, 24.2]);
+    expect(map.flyTo).not.toHaveBeenCalled();
+    expect(result.textContent).toContain("測試場域");
+  });
+
+  it("底圖就緒時照常 flyTo", () => {
+    const { controller, map } = mount(true, { styleLoaded: true });
+    controller.run([120.6, 24.2]);
+    expect(map.flyTo).toHaveBeenCalled();
   });
 });

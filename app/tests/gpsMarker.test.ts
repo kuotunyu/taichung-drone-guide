@@ -27,3 +27,11 @@ describe("setGpsMarkerPoint", () => {
     expect(map._setData).toHaveBeenCalledWith({ type: "FeatureCollection", features: [] });
   });
 });
+
+describe("setGpsMarkerPoint 對底圖未就緒的防禦", () => {
+  it("source 尚未存在(底圖未就緒、圖層還沒加)時不拋錯、不做事", async () => {
+    const { setGpsMarkerPoint } = await import("../src/map/layers/gpsMarker.ts");
+    const map = { getSource: () => undefined };
+    expect(() => setGpsMarkerPoint(map as never, [120.6, 24.2])).not.toThrow();
+  });
+});

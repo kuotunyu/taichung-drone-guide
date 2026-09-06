@@ -25,7 +25,10 @@ export function addGpsMarkerLayer(map: maplibregl.Map, palette: MapPalette): voi
 
 /** 更新查詢點位置;傳 null 清除標記(尚未查詢或查詢失敗時)。 */
 export function setGpsMarkerPoint(map: maplibregl.Map, point: [number, number] | null): void {
-  const source = map.getSource(GPS_MARKER_SOURCE_ID) as maplibregl.GeoJSONSource;
+  // 底圖未就緒、圖層尚未加入時 source 不存在:GPS 判定照做(它用原始座標),
+  // 只是標記畫不出來。這裡安靜退出,不能讓「畫不出標記」把整個判定流程弄壞。
+  const source = map.getSource(GPS_MARKER_SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
+  if (!source) return;
   const collection: GeoJSON.FeatureCollection = point
     ? { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Point", coordinates: point }, properties: {} }] }
     : EMPTY_COLLECTION;
