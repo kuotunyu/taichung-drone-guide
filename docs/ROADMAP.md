@@ -108,8 +108,8 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 |---|---|---|---|
 | R2-P1-1 | **效能**:Lighthouse 行動版 **48 分**——TBT 3,530 ms、TTI 7.0 s、主執行緒 6.9 s(Script Evaluation 4,636 ms、Style & Layout 1,837 ms);桌機 dev server 實測首次繪製 **2,008 ms**、單一 long task **1,317 ms**。主因是 `engine` chunk(MapLibre)腳本 3,663 ms + 12 個區塊同步渲染 + 2,539 個 DOM 節點。**不是**第一輪 P3-1 猜的 zod:實測 zod 驗 514 處只要 **9.9 ms**,那條已作廢 | `npx lighthouse https://taichung-drone-guide.pages.dev`;Playwright `PerformanceObserver('longtask')`;in-browser 計時 `officialZoneCollectionSchema.parse` | **10 已完成並上線**(2026-09-06,行動 42 → 56、桌機 85 達標)。**11 也做完了,但四個 task 回退了三個,行動版沒有再進步**(仍 49–56,視機器狀態)。11 的前提「掛載是 1.3 秒的 long task」實測不成立——`map:style-loaded` 到 `map:layers-added` 只有 **7 ms**,四個手法都建立在錯誤前提上。**建議停在這裡**:瓶頸是 MapLibre 建立與 style 解析造成的 TBT 約 2,300–2,800 ms,剩下的手段(預切 PMTiles、換底圖樣式、不用 MapLibre)超出作品集 demo 的合理投入。逐項結果與量測環境的限制見 `docs/perf/2026-09-05-baseline.md` |
 | R2-P1-2 | CSS 整併第一輪只做了 3 組;仍有 **24 個 selector 在同一情境下有 ≥3 份規則**(`select` 5 份、`.tab`/`.card`/`h2`/`.notice` 各 4 份、`.map-detail-panel` 在 ≤1180 內 5 份…)、**52 個有 2 份**。快照工具已就位,剩下是體力活 | `base.css` 2,560 行;盤點腳本 `app/scripts/css-duplicates.mjs` 已進 repo | ✅ **13 已完成**(2026-09-06)。**計畫記的數字是錯的**——實測是 16 個 >=3 份、37 個 2 份,不是 24/52;差額是把群組規則(`button, input, select {`)誤算成單獨宣告。合併 10 組(2 個 4 份 + 8 個 3 份),**剩下 6 組刻意不合併並加註解**:它們中間夾著同樣涉及該 selector 的 @media 覆寫,合併會反過來蓋掉它。base.css 2,565 → 2,530 行(未達計畫寫的2,300,因為母數本來就只有一半)。全程 css-snapshot 零視覺回歸 |
-| R2-P1-3 | ~~`initMap()` 又長回 **271 行**~~ **描述已過時**:計畫 10 Task 3 把 `initMap()` 拆成 `loadMapData()`(只做網路與驗證)與 `mountMap()`(掛 MapLibre、加圖層、接線),`initMap` 這個名字已不存在。`mountMap` 仍然很長、`main.ts` 仍在 800 行上下。**做計畫 14 之前要先重新盤點行數**,不要照抄這一列的數字 | `app/src/main.ts` 的 `mountMap` | 14 |
-| R2-P1-4 | 文件過度宣稱:`app/README.md` 寫覆蓋率「約 95%」,實測 **89.9%**(`palette.ts` 40%、`engine.ts` 52%、`sortHelpers.ts` 67%、`markers.ts` 71%);測試數寫 344/19,實際 408/27 | `npm run coverage`;`app/README.md:46,48,104,323` | 14 |
+| R2-P1-3 | ~~`initMap()` 又長回 **271 行**~~ **描述已過時**:計畫 10 Task 3 把 `initMap()` 拆成 `loadMapData()`(只做網路與驗證)與 `mountMap()`(掛 MapLibre、加圖層、接線),`initMap` 這個名字已不存在。`mountMap` 仍然很長、`main.ts` 仍在 800 行上下。**做計畫 14 之前要先重新盤點行數**,不要照抄這一列的數字 | `app/src/main.ts` 的 `mountMap` | ◐ **14 已執行**(2026-09-06)。抽出六個 wiring 模組,`mountMap` **376 → 289 行**、`main.ts` 927 → 828。**未達計畫寫的 150 行**:剩下的是十來個各 10-25 行的接線區塊,再抽只會變成一堆三行的包裝函式,是把行數搬到別處而不是讓程式更好讀 |
+| R2-P1-4 | 文件過度宣稱:`app/README.md` 寫覆蓋率「約 95%」,實測 **89.9%**(`palette.ts` 40%、`engine.ts` 52%、`sortHelpers.ts` 67%、`markers.ts` 71%);測試數寫 344/19,實際 408/27 | `npm run coverage`;`app/README.md:46,48,104,323` | ✅ **14 已完成**(2026-09-06)。覆蓋率補到 **96.24%**(重構後一度掉到 90.05%,新模組沒測試);README 改成「數量與覆蓋率一律以 `npm run coverage` 輸出為準」,只留一個帶日期的快照 |
 | R2-P1-5 | pipeline 下次「完整重新公告」會先炸在 `parse_overflow.py:55` 的 `COLUMN_SEQS = [[1],[2],[3],[4],[5],[6,7,8,9],[131],[267]]`——欄與項次的對應寫死,新公告只要項次重編就錯,而且錯了不一定會被抓到(`assemble.py:210-226` 直接信它) | `parse_overflow.py:44-55`;完整重新公告的路徑自 115-1 之後從未在「新快照名稱」下演練過 | ✅ **15 已完成**(2026-09-06)。`derive_column_seqs()` 由欄頭與主表推導,寫死的常數改名 `COLUMN_SEQS_115_1` 並降級為回歸斷言;`rehearse_reissue.py` 用未來日期的快照名跑完整條鏈,演練第一次跑就抓到 `validate.py` 的版次閘門是從目錄名推的 |
 | R2-P1-6 | **`e2e/a11y.spec.ts` 深色主題那條測試有競態:單獨跑會失敗、全套跑會過**。點 `#themeToggle` 之後沒等過場就掃 axe,而 `.map-filter-group button` 帶 `transition: ... color 0.16s ease`——機器夠快時 axe 量到的是過場中途的顏色,報 `button[data-map-level="all"]` 色彩對比 serious。後果:`npm run verify` 會隨機失敗,而它是 `npm run deploy` 的前置關卡,等於部署閘門本身不穩 | 2026-09-05 實測:單獨跑 `npx playwright test e2e/a11y.spec.ts` 連三次失敗(約 7 秒完成),全套 27 個跑則通過(該條耗時 46 秒);把當時的改動 `git stash` 掉、在乾淨樹上一樣失敗,確認與計畫 09 無關;在 click 之後加 400 ms 等待即穩定通過(實驗後已還原) | ✅ **已修**(2026-09-05)。`e2e/a11y.spec.ts` 加 `test.beforeEach` 呼叫 `page.emulateMedia({ reducedMotion: "reduce" })`——axe 量的是靜止狀態,不是動畫途中的每一格。**注意:必須用指令式的 `page.emulateMedia`**,在該檔用 `test.use({ reducedMotion: "reduce" })` 實測不生效(頁面內 `matchMedia` 仍回 false),原因未深究,別改回去。驗證:關掉動畫後實測 3ms 就已是最終色(未關時 84ms 還在中間色 rgb(141,149,147));單獨跑 `--repeat-each=5` 十次全過;另做變異測試——注入一條真的低對比規則,兩條測試都如預期失敗並報出 `color-contrast`,證明修正沒有讓測試失去偵測能力 |
 
@@ -128,10 +128,10 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 
 | # | 問題 | 證據 | 建議 / 計畫 |
 |---|---|---|---|
-| R2-P3-1 | `docs/history/2026-07-03-PROJECT_RECOVERY_PLAN.md`(503 行,2026-07-03)是歷史文件卻仍被 `ROADMAP` §9、`ACCEPTANCE`、三個 `.ts` 檔註解當現行文件引用;`ACCEPTANCE.md` 866 行、24 個章節,接手前的 9 輪紀錄與本輪混在一起 | `docs/` | 14:歸檔到 `docs/history/`,`ACCEPTANCE.md` 只留本輪 |
-| R2-P3-2 | `content.ts` 的 `metadata.updatedAt = "2026-06-29"` 已過時且無人渲染(第一輪 P3-6) | `app/src/data/content.ts:20`、`schema.ts:27`、`types.ts:113` | 14 |
+| R2-P3-1 | `docs/history/2026-07-03-PROJECT_RECOVERY_PLAN.md`(503 行,2026-07-03)是歷史文件卻仍被 `ROADMAP` §9、`ACCEPTANCE`、三個 `.ts` 檔註解當現行文件引用;`ACCEPTANCE.md` 866 行、24 個章節,接手前的 9 輪紀錄與本輪混在一起 | `docs/` | ✅ **14 已完成**(2026-09-06)。`docs/history/` 下兩個檔;`ACCEPTANCE.md` 866 → 170 行 |
+| R2-P3-2 | `content.ts` 的 `metadata.updatedAt = "2026-06-29"` 已過時且無人渲染(第一輪 P3-6) | `app/src/data/content.ts:20`、`schema.ts:27`、`types.ts:113` | ✅ **14 已完成**(2026-09-06)。三處定義各刪一行(content.ts 的值、schema.ts 的欄位、types.ts 的型別) |
 | R2-P3-3 | CAA 原始快照每次 3 MB(gzip)進 repo,每月抓一次一年 36 MB(第一輪 P3-4) | `pipeline/data/raw/caa/` | ✅ **15 已完成**(2026-09-06)。`prune_caa_snapshots.py` 保留最近 3 份的 gzip,舊的留 `source.json`(sha256 與抓取時間仍在);`fetch_caa.py` 抓完自動呼叫 |
-| R2-P3-4 | `wrangler` 是 `^4.129.0` 浮動版本;其餘 dev 依賴也是 caret。部署工具鏈飄移不會被任何測試抓到 | `app/package.json:35` | 14:wrangler 釘死;其餘維持(有 lockfile) |
+| R2-P3-4 | `wrangler` 是 `^4.129.0` 浮動版本;其餘 dev 依賴也是 caret。部署工具鏈飄移不會被任何測試抓到 | `app/package.json` | ✅ **14 已完成**(2026-09-06)。wrangler 釘死 4.129.0;其餘維持 caret |
 | R2-P3-5 | `mapEnlarge.spec.ts` 焦點循環測試曾在全套並行時失敗一次,未重現、產物已覆蓋,現以 `test.slow()` 處理。**若再發生一次就是真 bug** | `app/e2e/mapEnlarge.spec.ts:40` | 無計畫;記在這裡 |
 | R2-P3-6 | Lighthouse `unused-javascript` 148 KiB(MapLibre 內未用到的功能)、`valid-source-maps`(engine chunk 無 source map) | Lighthouse | ✅ **已評估(2026-09-06,計畫 11)**:`unused-javascript` 是 MapLibre 內部未用到的功能,要處理只能換掉或自訂建置 MapLibre,不成比例;source map 對正式站非必需。**兩項都不處理** |
 | R2-P3-7 | 計畫 13 的檔案 `2026-09-05-13-css-round2-mobile-map.md` 內含 **3 個真正的 NUL 位元組**,git 因此把它判定為二進位檔(commit d0b58d9 顯示 `Bin 0 -> 15973 bytes`),diff 看不到內容,之後修訂這份計畫時無法審查改了什麼 | 第 46、66、76 行,都在內嵌的 JS 片段裡當 key 分隔字元用(原意應是跳脫序列,卻寫成了實際位元組) | ✅ **已修**(2026-09-06,commit 9f1bd5d)。改成 `\u0000` 跳脫寫法,`file` 從 data 變回 UTF-8 text,之後的 diff 是純文字 |
@@ -166,7 +166,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | 11 ◐ | `2026-09-05-11-performance-map-init.md` | 依 10 的量測決定:GeoJSON source `maxzoom`/`tolerance`、圖層分幀加入、engine chunk 預載、terrain source 延後。每個 task 都有「量到沒改善就回退」條款 | 1 天 | 10 |
 | 12 ✅ | `2026-09-05-12-map-interaction-correctness.md` | 單一 click resolver(`queryRenderedFeatures`)列出全部命中;底圖失敗 GPS 與場域下拉照常可用(style.load 逾時) | 1 天 | 10(同動 `main.ts`,不可平行) |
 | 13 ✅ | `2026-09-05-13-css-round2-mobile-map.md` | 重複度盤點腳本進 repo;24 個 ≥3 份 + 52 個 2 份合併(快照零回歸);375px 地圖高度 | 1 天 | 無(只動 CSS) |
-| 14 | `2026-09-05-14-project-hygiene.md` | `initMap` 再抽成 wiring 模組(≤ 150 行)、覆蓋率補到 ≥ 93%、README 去寫死數字、歷史文件歸檔、`updatedAt` 刪除、wrangler 釘版、.bat 定位 | 1 天 | 12(同動 `main.ts`) |
+| 14 ◐ | `2026-09-05-14-project-hygiene.md` | `initMap` 再抽成 wiring 模組(≤ 150 行)、覆蓋率補到 ≥ 93%、README 去寫死數字、歷史文件歸檔、`updatedAt` 刪除、wrangler 釘版、.bat 定位 | 1 天 | 12(同動 `main.ts`) |
 | 15 ✅ | `2026-09-05-15-pipeline-reissue-rehearsal.md` | `COLUMN_SEQS` 改由欄頭與主表推導、完整重新公告 dry-run 腳本、CAA 快照保留策略、`docs/RUNBOOK-資料換期.md` | 1 天 | 無 |
 
 **09 已完成並上線(2026-09-05)**。Task 1–5 各自 commit:`b1bf421` 三個靜態檔與 SW 排除清單、`06e6394` loader 拒收 HTML、`c08b946` og/canonical meta、`fa76827` 圖例標題 h4 → h3、`a09f583` 部署驗證加 4 項。部署後實測:
@@ -208,6 +208,12 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 **做這份計畫學到最重要的一件事:CSS 重複不一定能合併。** 14 組看似重複的規則裡有 6 組是為了 cascade 才分開的——第一份與最後一份之間夾著同樣涉及該 selector 的 @media 覆寫,把區塊搬到最後就會反過來蓋掉 media query。這是實際撞出來的:合併 `.site-header` 之後快照抓到 820px/375px 的頁首從單欄變三欄。那 6 組現在都有註解寫明原因。
 
 **也別再嘗試自動化合併。** 試過一次,弄壞 118 處:`body` 第二份的 `background` 簡寫會把`background-size` 重設成 auto,自動工具照搬第一份的 `background-size` 就改變了背景。正確性取決於「這個屬性在這個位置被誰蓋掉」,那不是解析宣告就能判斷的。
+
+**14 已執行(2026-09-06),六件事做完五件半。** `ab542d3` wiring 抽出、`c6ce717` 覆蓋率、`89baa88` README 去寫死數字、`ddcce4b` 歷史歸檔、`156161f` 刪 updatedAt、`1d99877` wrangler 釘版與 .bat 定位。
+
+**沒做到的是 `mountMap` <= 150 行**(實得 289)。開工時實測 376 行,不是計畫寫的 271——計畫 12 的 click resolver 與 A/B 兩段分割都加在裡面。抽出六個 wiring 模組之後剩下的是十來個各 10-25 行的接線區塊,每個都只是「把某個 DOM 交給某個 factory」,再抽會變成一堆三行的包裝函式。**行數搬到別處不等於程式更好讀**,所以停在這裡。
+
+順帶記一個做重構時容易忽略的事:**抽模組會讓覆蓋率先掉**。六個 wiring 模組剛抽出來時沒有測試,總體從 93.45% 掉到 90.05%,補完才回到 96.24%。重構與補測試要當成同一件事,不然數字會在中間那個 commit 難看。
 
 **建議執行順序**:09 → 10 → 11 → 12 → 13 → 14 → 15。09 先做是因為它是 P0 且最小;10/11/12/14 都動 `main.ts`,**必須依序、不可平行**;13 與 15 不碰 `main.ts`,可以插在任何空檔(例如 10 量測跑很久的時候)。
 
