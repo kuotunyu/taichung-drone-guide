@@ -31,16 +31,9 @@
   <body>
     <a class="skip-link" href="#main">跳到主要內容</a>
     <header class="site-header">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">TC</span>
-        <div>
-          <strong>Drone Safety Console</strong>
-          <span>Taichung pre-flight risk system</span>
-        </div>
-      </div>
+      <h1 class="brand">臺中無人機飛行指南</h1>
       <nav class="quick-nav" aria-label="主要區塊">
         <a href="#taichung-map">地圖</a>
-        <a href="#gps-check">GPS 查詢</a>
         <a href="#risk-checker">風險檢查</a>
         <a href="#rule-brief">法規</a>
         <a href="#checklist">Checklist</a>
@@ -48,7 +41,9 @@
         <a href="#data-tables">資料表</a>
       </nav>
       <button class="theme-toggle" id="themeToggle" type="button" aria-label="切換為深色模式">
-        <span id="themeLabel">深色模式</span>
+        <svg class="theme-icon theme-icon--moon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        <svg class="theme-icon theme-icon--sun" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>
+        <span id="themeLabel" class="visually-hidden">深色模式</span>
       </button>
     </header>
 
@@ -56,7 +51,6 @@
       <section class="section-shell city-map-section" id="taichung-map">
         <div class="map-command-header">
           <div>
-            <p class="eyebrow">Taichung GIS Console</p>
             <h1>臺中無人機地圖查詢台</h1>
             <p>
               真實地圖疊加三份資料:內政部行政區界線、臺中市政府公告的禁限飛區官方圖層,
@@ -77,7 +71,6 @@
           <div class="map-canvas-panel">
             <div class="map-topbar">
               <div class="map-title-block">
-                <span class="eyebrow">Drone Risk Map</span>
                 <h2>臺中行政區界線地圖</h2>
                 <p>點擊行政區查看摘要,或用上方搜尋定位地標與行政區。</p>
               </div>
@@ -125,7 +118,6 @@
           <div class="map-canvas-panel">
             <div class="map-topbar">
               <div class="map-title-block">
-                <span class="eyebrow">GPS Check</span>
                 <h2>我能在這裡飛嗎?(僅供參考)</h2>
                 <p>
                   使用目前定位或點擊地圖任一位置,同時比對臺中市政府公告的禁限飛區與
@@ -147,7 +139,6 @@
 
       <section class="section-shell panel-grid" id="risk-checker">
         <div class="section-heading">
-          <p class="eyebrow">Risk Checker</p>
           <h2>飛行風險檢查器</h2>
           <p>輸入任務條件後，系統會產生 0 到 100 的教學用風險分數與謹慎建議。</p>
         </div>
@@ -185,7 +176,6 @@
 
       <section class="section-shell" id="rule-brief">
         <div class="section-heading">
-          <p class="eyebrow">Rule Brief</p>
           <h2>法規懶人包</h2>
         </div>
         <div class="card-grid" id="ruleCards"></div>
@@ -200,7 +190,6 @@
         <details class="section-fold">
           <summary class="section-fold-summary">
             <div class="section-heading">
-              <p class="eyebrow">Taichung Risk Zones</p>
               <h2>臺中風險場域分析</h2>
               <p>以下為教學 demo data，不是真實完整禁航區資料。</p>
             </div>
@@ -268,7 +257,6 @@
         <details class="section-fold">
           <summary class="section-fold-summary">
             <div class="section-heading">
-              <p class="eyebrow">Pre-flight Checklist</p>
               <h2>飛行前 checklist</h2>
               <p>勾選狀態會保存在 localStorage，可重設或匯出 CSV。</p>
             </div>
@@ -295,7 +283,6 @@
         <details class="section-fold">
           <summary class="section-fold-summary">
             <div class="section-heading">
-              <p class="eyebrow">Scenario Analysis</p>
               <h2>情境範例分析</h2>
             </div>
             <span class="fold-badge">教學示意，非官方資料</span>
@@ -320,7 +307,6 @@
         <details class="section-fold">
           <summary class="section-fold-summary">
             <div class="section-heading">
-              <p class="eyebrow">Safety Quiz</p>
               <h2>安全知識測驗</h2>
               <p>10 題選擇題，提交後顯示分數與錯題解析。</p>
             </div>
@@ -340,7 +326,6 @@
 
       <section class="section-shell" id="data-tables">
         <div class="section-heading">
-          <p class="eyebrow">Data Tables</p>
           <h2>資料表</h2>
         </div>
         <div class="card table-card">
@@ -373,7 +358,6 @@
         <details class="section-fold">
           <summary class="section-fold-summary">
             <div class="section-heading">
-              <p class="eyebrow">Auto Insights</p>
               <h2>自動洞察區</h2>
             </div>
             <span class="fold-badge">教學示意，非官方資料</span>
@@ -386,7 +370,6 @@
 
       <section class="section-shell conclusion" id="conclusion">
         <div class="section-heading">
-          <p class="eyebrow">Project Conclusion</p>
           <h2>專題結論</h2>
         </div>
         <div class="conclusion-grid">

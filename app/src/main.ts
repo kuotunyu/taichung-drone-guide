@@ -6,6 +6,7 @@
 // Phase A8 加入 GPS「我能在這裡飛嗎」即時 point-in-polygon 判定。
 import "./styles/tokens.css";
 import "./styles/base.css";
+import "./styles/stage.css"; // 計畫 18:舞台/工具列/側欄/header;必須在 base.css 之後
 
 import { byId, downloadCsv, fillSelect, setHtml, setText } from "./core/dom.ts";
 import { calculateRisk } from "./core/rules.ts";

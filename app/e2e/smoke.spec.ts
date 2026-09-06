@@ -41,7 +41,8 @@ test("外部底圖全 mock 下,shell 完整渲染且零 console error", async ({
   await expect(page.locator("#mapLayerToggles input[data-map-layer]")).toHaveCount(4);
 
   // 導覽涵蓋主要區塊(接手時 12 個區塊只連 4 個)
-  await expect(page.locator(".quick-nav a")).toHaveCount(7);
+  // 2026-09-06 計畫 18:「GPS 查詢」連結刪除(定位鈕在地圖工具列上,#gps-check 卡片不再存在)
+  await expect(page.locator(".quick-nav a")).toHaveCount(6);
   await expect(page.locator("#gps-check")).toHaveCount(1);
 
   // §charts 已移除(它是 §5/§6/§7 的重複渲染);重量級距圖搬進法規區
