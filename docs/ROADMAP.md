@@ -108,6 +108,7 @@ npx wrangler login
 5. **Windows 下 Python 印中文要 `PYTHONIOENCODING=utf-8`**,專案路徑含中文,指令裡的路徑記得加引號。
 6. **wrangler 的登入憑證在使用者家目錄,不在專案裡**,所以新機器一定要重新 `npx wrangler login`。沒登入時 `npm run deploy` 會在七道關卡都跑完之後才失敗。
 7. **`python` 不一定是 3.9,而且建錯版本不會有任何錯誤訊息。** 2026-09-06 實際換機器時,新機器的 `python` 是 Anaconda 的 3.11.7(其餘只有 uv 管的 3.11 / 3.12,沒有 3.9)。照原本的 `python -m venv .venv` 會安靜地建出一個 3.11 的 venv,`pip install` 也會成功——但 requirements 釘死的 PyMuPDF 1.24.14 / shapely 2.0.7 是 3.9 年代的輪子,而整個 pipeline 是照 3.9 的限制寫的(第 6 節規則 9)。**`verify-all.mjs` 只檢查 venv 存不存在、不檢查版本**(`app/scripts/verify-all.mjs` 的 `existsSync`),所以版本錯了關卡也不會擋你,問題會拖到很後面才爆。解法是用 uv 另外裝一支 3.9,不會動到系統或 Anaconda 的 python。實測 uv 0.9.22 裝出 CPython 3.9.25,四個釘死的套件版本全部裝得起來,98 個 pipeline 測試全過。
+8. **PowerShell 顯示中文亂碼,是主控台編碼不是資料壞掉。** zh-TW 的 PowerShell 預設主控台編碼是 CP950(Big5),而 git 與 pipeline 腳本都吐 UTF-8,於是 `git log` 會印出 `docs: 禮1.5 鋆??ython 銝?摰 3.9` 這種東西。2026-09-06 換機器時實際遇到,當下已用 `od -c` 確認 repo 裡存的是正確的 UTF-8(`§` = `0xC2A7`),**只有顯示壞掉**。當場修:`[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $OutputEncoding = [System.Text.Encoding]::UTF8`;永久修就把這兩行加進 `$PROFILE`。**這條不是美觀問題**:`$OutputEncoding` 管的是送給外部程式的參數編碼,不修的話 `git commit -m "中文訊息"` 有機會把壞掉的位元組寫進 commit,那才是救不回來的。注意 VS Code 內建終端機讀的是另一個 profile(`Microsoft.VSCode_profile.ps1`),要另外設。
 
 ---
 
@@ -362,6 +363,33 @@ cd ../app && npm run verify:fast 2>&1 | tail -8         # 型別 x2 / lint / 單
 ```
 
 三段都綠再開始。如果 `check_freshness.py` 回報官方有更新,**先處理資料**(照 `docs/RUNBOOK-資料換期.md`),再做計畫裡的事——資料錯的時候,其他改進都是在裝飾一個錯的東西。
+
+### PowerShell 版(上面那段是 Git Bash 的,貼進 PowerShell 會壞)
+
+本文件的指令一律以 Git Bash 為準(第 6 節規則 10),但實際操作的人多半開的是 PowerShell。整段可直接貼:
+
+```powershell
+cd "<專案根目錄>"
+"===== 1/3  git 狀態(這行下面沒東西 = 工作區乾淨) ====="
+git status --short
+git log --oneline | Select-Object -First 3
+"===== 2/3  資料時效(看最後的「結論」那行) ====="
+Set-Location pipeline
+$env:PYTHONIOENCODING='utf-8'
+.\.venv\Scripts\python.exe check_freshness.py --all
+"===== 3/3  五道關卡(約 90 秒) ====="
+Set-Location ..\app
+npm run verify:fast
+Set-Location ..
+```
+
+三處非改不可的地方,照抄 Git Bash 寫法會直接失敗:
+
+| Git Bash | PowerShell | 不改會怎樣 |
+|---|---|---|
+| `PYTHONIOENCODING=utf-8 python x.py` | `$env:PYTHONIOENCODING='utf-8'` 另起一句 | 語法錯誤,PowerShell 沒有行內環境變數前綴 |
+| `.venv/Scripts/python` | `.\.venv\Scripts\python.exe` | 少了開頭的 `.\` 就不認相對路徑執行檔 |
+| `cmd1 && cmd2` | PowerShell 7 可用;5.1 要改 `;` | 5.1 會報 token 錯誤。用 `$PSVersionTable.PSVersion` 確認 |
 
 ---
 
