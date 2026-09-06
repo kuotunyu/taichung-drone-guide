@@ -28,7 +28,7 @@
 | 版控 | git,分支 `master`(**不要改名**,理由見第 6 節第 12 條)。**沒有 remote、沒有雲端 CI**(使用者 2026-09-05 決定暫不放 GitHub);關卡改以本機強制(`app/scripts/verify-all.mjs` 三層 + pre-commit hook + deploy 前置) |
 | 開網站 | 線上:https://taichung-drone-guide.pages.dev。本機開發:`cd app && npm run dev`(或雙擊根目錄 `打開新版網站.bat`,那只是 dev server 啟動器) |
 | 部署 | `cd app && npm run deploy`(= `npm run verify` 七道關卡 + `wrangler pages deploy`)→ `npm run deploy:verify`(**16 項**線上驗證)。首次在新機器要 `npx wrangler login` |
-| 資料更新 | 流程在 `app/README.md`〈資料更新〉;第二輪計畫 15 會把它整理成 `docs/RUNBOOK-資料換期.md` |
+| 資料更新 | **換期當天照 `docs/RUNBOOK-資料換期.md`**(給負責人本人,每步都有「應該看到什麼」);原理說明在 `app/README.md`〈資料更新〉 |
 
 **一次跑完所有關卡**(接手時、每次改完都跑;`npm run verify` 就是這一串的前端部分):
 
@@ -233,7 +233,7 @@ cd pipeline && PYTHONIOENCODING=utf-8 .venv/Scripts/python check_freshness.py --
 cd ../app && npm run verify:fast 2>&1 | tail -8         # 型別 x2 / lint / 399 單元 / 82 pytest,約 90 秒
 ```
 
-三段都綠再開始。如果 `check_freshness.py` 回報官方有更新,**先處理資料**(`app/README.md`〈資料更新〉;計畫 15 完成後改看 `docs/RUNBOOK-資料換期.md`),再做計畫裡的事——資料錯的時候,其他改進都是在裝飾一個錯的東西。
+三段都綠再開始。如果 `check_freshness.py` 回報官方有更新,**先處理資料**(照 `docs/RUNBOOK-資料換期.md`),再做計畫裡的事——資料錯的時候,其他改進都是在裝飾一個錯的東西。
 
 ---
 
