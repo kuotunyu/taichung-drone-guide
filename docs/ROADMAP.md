@@ -38,7 +38,7 @@
 cd pipeline && PYTHONIOENCODING=utf-8 .venv/Scripts/python check_freshness.py --all   # 四個來源是否最新;exit 0/1/2
 .venv/Scripts/python validate.py --snapshot 2026-07-24_115-2                          # 交付資料硬斷言
 .venv/Scripts/python crosscheck.py                                                    # 與民航局圖資對帳
-.venv/Scripts/python -m pytest -q                                                     # 82 個,離線
+.venv/Scripts/python -m pytest -q                                                     # 98 個,離線
 cd ../app && npm run verify                                                           # 型別 x2 / lint / 單元 / pytest / build / E2E
 ```
 
@@ -83,7 +83,11 @@ cd app && npm ci
 npx playwright install chromium
 
 # 3. pipeline 依賴(需要 Python 3.9,見 pipeline/.python-version)
-cd ../pipeline && python -m venv .venv
+cd ../pipeline
+python --version                     # 先看手上這支是不是 3.9.x,決定用下面哪一行
+python -m venv .venv                                              # 是 3.9.x 用這行
+uv python install 3.9 && "$(uv python find 3.9)" -m venv .venv    # 不是 3.9.x 用這行(見注意事項 7)
+.venv/Scripts/python --version       # 關卡:必須印出 Python 3.9.x,不是就砍掉 .venv 重建
 .venv/Scripts/python -m pip install -r requirements.txt -r requirements-dev.txt
 
 # 4. 掛回 pre-commit 閘門(關鍵,見注意事項 1)
@@ -103,6 +107,7 @@ npx wrangler login
 4. **慢機器會讓部署閘門隨機失敗**(第 4 節 R2-P1-7)。`caaAirspace.test.ts` 吃 vitest 預設的 5000ms timeout,而它的主體是動態 import;機器忙的時候光 transform 就超過 5 秒。看到 `Test timed out in 5000ms` 就重跑一次,不是程式壞了。
 5. **Windows 下 Python 印中文要 `PYTHONIOENCODING=utf-8`**,專案路徑含中文,指令裡的路徑記得加引號。
 6. **wrangler 的登入憑證在使用者家目錄,不在專案裡**,所以新機器一定要重新 `npx wrangler login`。沒登入時 `npm run deploy` 會在七道關卡都跑完之後才失敗。
+7. **`python` 不一定是 3.9,而且建錯版本不會有任何錯誤訊息。** 2026-09-06 實際換機器時,新機器的 `python` 是 Anaconda 的 3.11.7(其餘只有 uv 管的 3.11 / 3.12,沒有 3.9)。照原本的 `python -m venv .venv` 會安靜地建出一個 3.11 的 venv,`pip install` 也會成功——但 requirements 釘死的 PyMuPDF 1.24.14 / shapely 2.0.7 是 3.9 年代的輪子,而整個 pipeline 是照 3.9 的限制寫的(第 6 節規則 9)。**`verify-all.mjs` 只檢查 venv 存不存在、不檢查版本**(`app/scripts/verify-all.mjs` 的 `existsSync`),所以版本錯了關卡也不會擋你,問題會拖到很後面才爆。解法是用 uv 另外裝一支 3.9,不會動到系統或 Anaconda 的 python。實測 uv 0.9.22 裝出 CPython 3.9.25,四個釘死的套件版本全部裝得起來,98 個 pipeline 測試全過。
 
 ---
 
@@ -203,6 +208,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P3-5 | `mapEnlarge.spec.ts` 焦點循環測試曾在全套並行時失敗一次,未重現、產物已覆蓋,現以 `test.slow()` 處理。**若再發生一次就是真 bug** | `app/e2e/mapEnlarge.spec.ts:40` | 無計畫;記在這裡 |
 | R2-P3-6 | Lighthouse `unused-javascript` 148 KiB(MapLibre 內未用到的功能)、`valid-source-maps`(engine chunk 無 source map) | Lighthouse | ✅ **已評估(2026-09-06,計畫 11)**:`unused-javascript` 是 MapLibre 內部未用到的功能,要處理只能換掉或自訂建置 MapLibre,不成比例;source map 對正式站非必需。**兩項都不處理** |
 | R2-P3-7 | 計畫 13 的檔案 `2026-09-05-13-css-round2-mobile-map.md` 內含 **3 個真正的 NUL 位元組**,git 因此把它判定為二進位檔(commit d0b58d9 顯示 `Bin 0 -> 15973 bytes`),diff 看不到內容,之後修訂這份計畫時無法審查改了什麼 | 第 46、66、76 行,都在內嵌的 JS 片段裡當 key 分隔字元用(原意應是跳脫序列,卻寫成了實際位元組) | ✅ **已修**(2026-09-06,commit 9f1bd5d)。改成 `\u0000` 跳脫寫法,`file` 從 data 變回 UTF-8 text,之後的 diff 是純文字 |
+| R2-P3-8 | `verify-all.mjs` 只檢查 `pipeline/.venv` 存不存在、**不檢查 Python 版本**。venv 若建成錯的版本(例如新機器只有 3.11),七道關卡照樣全綠,版本不符會拖到執行期才爆 | `app/scripts/verify-all.mjs:70` 的 `existsSync`;2026-09-06 換機器時實際踩到,見 §1.5 注意事項 7 | 未做,範圍外先記著。作法:讀 `pipeline/.python-version`,跟 `.venv/Scripts/python --version` 比對,不符就比照現有寫法印 `[stop]` 中止 |
 
 ### 已重新評估、關閉的舊項目
 
@@ -342,7 +348,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 14. **10 / 11 / 12 / 14 都動 `app/src/main.ts`,只能依序做**。13 與 15 可插隊。
 15. **用 Bash heredoc 寫檔案時,成對的反斜線會被吃掉一層。** `\\s` 會變成 `\s`,JS 模板字串再把 `\s` 解讀成純字母 `s`,正規表示式就此永遠不匹配。危險的是它不會報錯:計畫 09 Task 3 的 `indexHead.test.ts` 因此讓「meta 文案不含寫死版次/日期/處數」那條斷言讀到 null、拿空字串去比對而**假性通過**——規則 3 的守門員在睡覺。`perl -0pi`、`sed`、Python 字面值三種寫法都中過。寫含正規表示式的檔案時,用 Python 以 `chr(92)` 組出反斜線,寫完一定要回頭數檔案裡的反斜線數量。
 16. **Lighthouse:本機有 Chrome,直接跑就好。** 2026-09-05 實測這台機器裝有 Google Chrome 152(`C:\Program Files\Google\Chrome\Application\chrome.exe`),`npx lighthouse <url>` 會自己找到它,不需要 `CHROME_PATH`、不需要遠端偵錯埠。**注意**:若你是在受限的自動化環境(例如 agent 的沙箱 shell)裡跑,chrome-launcher 可能 spawn 失敗回 `spawn UNKNOWN`——那是沙箱不給起子行程,不是機器沒有 Chrome。該情況下的替代路徑:用 Playwright 開一個帶 `--remote-debugging-port=9222` 的 chromium(實測可行),再用 `npx lighthouse --port=9222` 連上去。
-17. **不要在「剛寫完原始檔」的同一個指令裡立刻起跑 E2E 全套。** `playwright.config.ts` 的 webServer 是 `npm run dev -- --port 5190` 且 `reuseExistingServer: true`——**帶 HMR 而且跨次執行共用**。改完 `base.css` 立刻起跑,HMR 更新會打在測試開頁的瞬間。2026-09-06 計畫 17 撞到兩次,徵狀分別是 `mapEnlarge` 對話框語意失敗、以及 `waitForAppReady` 等 `#mapLayerToggles input` 逾時並伴隨 `SyntaxError: Unexpected end of JSON input`(dev server 回了截斷的回應);兩次都在單獨重跑與後續連三次全套中通過。**同理,不要一邊跑 E2E 一邊跑 `css-snapshot.mjs`**——它會另外開 chromium 打同一批 dev server。這很可能也是 R2-P3-5(`mapEnlarge` 焦點循環偶發)一直重現不了的原因。作法:改完檔案先讓 HMR 靜下來(或分成兩個指令),再跑測試。
+17. **不要在「剛寫完原始檔」的同一個指令裡立刻起跑 E2E 全套。** `playwright.config.ts` 的 webServer 是 `npm run dev -- --port 5190` 且 `reuseExistingServer: true`——**帶 HMR 而且跨次執行共用**。改完 `base.css` 立刻起跑,HMR 更新會打在測試開頁的瞬間。2026-09-06 計畫 17 撞到兩次,徵狀分別是 `mapEnlarge` 對話框語意失敗、以及 `waitForAppReady` 等 `#mapLayerToggles input` 逾時並伴隨 `SyntaxError: Unexpected end of JSON input`(dev server 回了截斷的回應);兩次都在單獨重跑與後續連三次全套中通過。**同理,不要一邊跑 E2E 一邊跑 `css-snapshot.mjs`**——它會另外開 chromium 打同一批 dev server。這很可能也是 R2-P3-5(`mapEnlarge` 焦點循環偶發)一直重現不了的原因。作法:改完檔案先讓 HMR 靜下來(或分成兩個指令),再跑測試。**2026-09-06 換機器後又見第三次**:`a11y.spec.ts:48` 的 `waitForAppReady` 等 `#mapViewFilter [data-map-view]` 逾時,但 call log 同時寫著 `locator resolved to 5 elements`——選擇器明明找到了卻仍然 attached 逾時,那是元素在等待期間被反覆重建的徵狀。當時同一台機器上並行跑著別的指令。單獨重跑 47 passed、隨後完整七道關卡也全過,兩次都沒重現。**所以判斷準則是:E2E 要單獨跑,不要一邊跑一邊做別的事**——否則你會拿到一個無法重現的紅燈,然後浪費時間找不存在的 bug。
 
 ---
 
