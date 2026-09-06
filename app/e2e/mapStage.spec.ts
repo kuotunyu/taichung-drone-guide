@@ -103,3 +103,45 @@ test("寬螢幕:地圖區塊比其他區塊寬(full-bleed),窄螢幕則與其他
   expect(narrow.mapSection).toBe(narrow.other);
   expect(narrow.overflow).toBe(false);
 });
+
+// 2026-09-06 使用者回報:民航局黃區的詳情面板文字互相重疊。原因是 .map-detail-panel
+// 是 display: grid 且帶 max-height(sticky 面板不能超過視窗),grid 容器有了確定的
+// 高度上限之後,Chromium 會把 auto 列壓到裝得下的大小,內容更高的列不會長高,
+// 文字就溢出蓋到下一列。守門的方式是直接量:任何兩個相鄰子元素都不得重疊。
+test("詳情面板:長內容不得溢出蓋到下一列(民航局黃區的 22 個行政區)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  // 一定要選到那筆長內容的。用 index 選會挑到短的,測試就會在沒修的情況下也通過
+  // (第一版就是這樣寫的,變異測試當場抓到)。
+  const value = await page.evaluate(() => {
+    const opt = Array.from(document.querySelectorAll("#mapZoneSelect option")).find((o) =>
+      o.textContent?.includes("200呎"),
+    );
+    return opt instanceof HTMLOptionElement ? opt.value : null;
+  });
+  expect(value, "找不到民航局黃區那筆場域").not.toBeNull();
+  await page.selectOption("#mapZoneSelect", value as string);
+  await page.waitForTimeout(400);
+  // 自我檢查:確認真的渲染出多行內容,否則這條守門會是空的
+  await expect(page.locator("#mapDetailPanel")).toContainText("龍井區");
+
+  const result = await page.evaluate(() => {
+    const panel = document.getElementById("mapDetailPanel");
+    if (!panel) return { overlaps: ["找不到面板"], count: 0 };
+    const kids = Array.from(panel.children);
+    const overlaps: string[] = [];
+    for (let i = 0; i < kids.length - 1; i += 1) {
+      const a = kids[i].getBoundingClientRect();
+      const b = kids[i + 1].getBoundingClientRect();
+      // scrollHeight 比 height 大代表內容溢出了自己的盒子
+      const spill = kids[i].scrollHeight - Math.round(a.height);
+      if (a.bottom > b.top + 0.5 || spill > 2) {
+        overlaps.push(`${i}:${kids[i].tagName}.${kids[i].className} 溢出 ${spill}px`);
+      }
+    }
+    return { overlaps, count: kids.length };
+  });
+  expect(result.count).toBeGreaterThan(0);
+  expect(result.overlaps, JSON.stringify(result.overlaps)).toEqual([]);
+});

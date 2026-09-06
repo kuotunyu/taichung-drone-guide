@@ -564,16 +564,26 @@ tbody tr:hover {
   margin: 16px 0;
 }
 
+/* 2026-09-06:原本是 inline-flex + align-items: center。那會踩到 flexbox 的一個陷阱——
+   flex 線的高度是用「文字還沒被壓縮換行前」的假想高度算的,也就是一行;文字接著才折成
+   多行,於是內容比盒子高,align-items: center 把它上下各溢出一半,壓到相鄰元素身上。
+   實測民航局黃區的「適用範圍」有 22 個行政區共 82 字:盒子 34px、內容 121px,
+   上下各溢出約 43px(正式站可見,右欄縮窄前是溢出 18px,一樣是壞的,只是不明顯)。
+
+   改成 inline-block,盒子就會跟著內容長高。line-height 收到 1.2 是為了讓單行膠囊
+   維持原本的 34px(19.95px x 1.2 + 上下 padding 10 = 33.9,由 min-height 補到 34)。
+   border-radius 從 999px 改 17px:單行時兩者一模一樣(都被夾到高度的一半),
+   但多行時 999px 會把盒子畫成一顆大橢圓。 */
 .meta-pill {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
   min-height: 34px;
   padding: 5px 10px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 17px;
   color: var(--muted);
   font-size: 0.96rem;
   font-weight: 800;
+  line-height: 1.2;
 }
 
 details {
@@ -2776,4 +2786,21 @@ td {
     flex: 0 1 560px;
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
+}
+
+/* ---- 詳情面板的列高(2026-09-06)----
+   .map-detail-panel 是 display: grid 而且帶 max-height: calc(100vh - 92px)
+   (sticky 面板不能超過視窗)。grid 容器一旦有了確定的高度上限,Chromium 會把
+   auto 列壓到容器裝得下的大小,內容需要更高的列不會長高——文字直接溢出蓋到下一列。
+
+   實測民航局黃區的「適用範圍」(22 個行政區、82 字):膠囊盒子 34px、內容 6 行 149px,
+   上下各溢出約 43px 壓在「主管機關」與「會商機關」上面(使用者 2026-09-06 回報)。
+   把同一顆膠囊複製到沒有 max-height 的容器量是 155.6px,證明 class 本身沒問題;
+   對面板單獨關掉 max-height 也立刻回到 155.6px。
+
+   grid-auto-rows: max-content 讓列一律照內容量,不參與容器高度的分配;
+   面板本來就有 overflow: auto,超出的部分照常捲動。
+   #gpsResult 用同一個 class,同樣的潛在問題一併修掉。 */
+.map-detail-panel {
+  grid-auto-rows: max-content;
 }

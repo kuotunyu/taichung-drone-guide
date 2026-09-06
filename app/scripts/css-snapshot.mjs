@@ -32,6 +32,9 @@ const SELECTORS = [
   ".section-shell",
   ".section-heading",
   ".map-detail-panel",
+  // 2026-09-06 加入:.meta-pill 的多行溢出 bug 當初快照看不到,因為它不在取樣清單裡
+  ".meta-pill",
+  ".map-side-rail",
   ".map-command-stats",
   ".map-command-stats span",
   ".quick-nav",
