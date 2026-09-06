@@ -46,6 +46,66 @@ Windows 下 Python 印中文要 `PYTHONIOENCODING=utf-8`。首次跑 E2E 要 `np
 
 ---
 
+## 1.5 換一台電腦繼續做(2026-09-06 新增)
+
+**這個專案沒有 git remote**(使用者決定暫不放 GitHub),所以**版本歷史只存在 `.git/` 這個資料夾裡**。搬移時漏掉它 = 115 個 commit 與全部的決策紀錄一起消失,而且沒有任何地方救得回來。這是唯一一件做錯就無法復原的事。
+
+### 搬什麼
+
+整個專案 661 MB,但其中 588 MB 是可以重裝的東西。**先刪掉再複製**,剩下約 73 MB:
+
+| 一定要帶 | 不要帶(到新機器重建) |
+|---|---|
+| `.git/`(31 MB,**最重要**) | `app/node_modules/`(446 MB) |
+| 全部原始碼與 `docs/` | `pipeline/.venv/`(142 MB) |
+| `pipeline/data/`(含 CAA 快照,已進版控) | `app/dist/`、`app/coverage/`、`app/test-results/`、`app/playwright-report/` |
+| `.claude/launch.json`(已進版控) | `app/.css-snapshot/`(見下方注意事項 3) |
+| | `__pycache__/`、`.pytest_cache/` |
+
+`.claude/settings.local.json` 沒進版控,裡面是本機的權限授權,路徑還是舊的絕對路徑;**不用帶**,新機器讓 Claude Code 重新問一次就好。
+
+**更保險的做法**:複製資料夾之外,另外做一份 `git bundle`——單一檔案、內含完整歷史、而且可以驗證:
+
+```bash
+git bundle create ../台中無人機-歷史備份.bundle --all
+git bundle verify ../台中無人機-歷史備份.bundle   # 新機器上先驗這個再解開
+```
+
+### 新機器要做的事(依序)
+
+```bash
+# 1. 先確認搬過來的歷史是完整的
+git log --oneline | head -3          # 最新 commit 應該與舊機器一致
+git status --short                   # 應為空
+
+# 2. 前端依賴(需要 Node 22,見 app/.nvmrc)
+cd app && npm ci
+npx playwright install chromium
+
+# 3. pipeline 依賴(需要 Python 3.9,見 pipeline/.python-version)
+cd ../pipeline && python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt -r requirements-dev.txt
+
+# 4. 掛回 pre-commit 閘門(關鍵,見注意事項 1)
+cd ../app && npm run hooks:install
+
+# 5. 部署授權(只有要部署時才需要)
+npx wrangler login
+
+# 6. 跑第 7 節的接手健檢,三段都綠才開工
+```
+
+### 注意事項
+
+1. **`npm run hooks:install` 一定要跑。** pre-commit 的掛載方式是 `git config core.hooksPath scripts/git-hooks`——那是**本機 git 設定,不會跟著檔案走**。鉤子腳本本身有進版控,但不裝設定的話它永遠不會被呼叫,型別與 lint 的閘門就靜默失效了,而且不會有任何錯誤訊息。
+2. **分支必須維持 `master`,不要改名。** 見第 6 節規則 12:`wrangler pages deploy` 用目前分支名決定正式 / 預覽部署。
+3. **CSS 快照是機器相依的,不要跨機器比對。** `css-snapshot.mjs` 量的是 computed style,含字型度量;不同機器的字型與 DPI 會讓同一份 CSS 產生不同數字。新機器上要重新抓 `before.json`,**絕對不要拿舊機器的 before 跟新機器的 after 比**——那會產生一堆假的「回歸」。
+4. **慢機器會讓部署閘門隨機失敗**(第 4 節 R2-P1-7)。`caaAirspace.test.ts` 吃 vitest 預設的 5000ms timeout,而它的主體是動態 import;機器忙的時候光 transform 就超過 5 秒。看到 `Test timed out in 5000ms` 就重跑一次,不是程式壞了。
+5. **Windows 下 Python 印中文要 `PYTHONIOENCODING=utf-8`**,專案路徑含中文,指令裡的路徑記得加引號。
+6. **wrangler 的登入憑證在使用者家目錄,不在專案裡**,所以新機器一定要重新 `npx wrangler login`。沒登入時 `npm run deploy` 會在七道關卡都跑完之後才失敗。
+
+---
+
 ## 2. 資料現況(2026-09-05,四個來源皆獨立對官方端點實測)
 
 | 資料 | 版本 | 來源 | 狀態 |
