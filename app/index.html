@@ -108,8 +108,6 @@
               <button type="button" class="ghost-action" id="mapResetView">重設</button>
               <button type="button" class="ghost-action" id="mapTerrainToggle">3D 地形</button>
             </div>
-            <div class="map-layer-toggles" id="mapLayerToggles" role="group" aria-label="圖層顯示"></div>
-            <div class="map-legend" id="mapLegend" aria-label="圖例"></div>
             <div class="map-frame" id="mapFrame">
               <div id="map" class="maplibre-container"></div>
               <button type="button" class="ghost-action map-enlarge-overlay" id="mapEnlargeToggle" aria-pressed="false">
@@ -117,7 +115,11 @@
               </button>
             </div>
           </div>
-          <aside class="map-detail-panel" id="mapDetailPanel" aria-label="地圖選取結果" aria-live="polite"></aside>
+          <div class="map-side-rail">
+            <aside class="map-detail-panel" id="mapDetailPanel" aria-label="地圖選取結果" aria-live="polite"></aside>
+            <div class="map-layer-toggles" id="mapLayerToggles" role="group" aria-label="圖層顯示"></div>
+            <div class="map-legend" id="mapLegend" aria-label="圖例"></div>
+          </div>
         </div>
         <div class="official-map-board card gps-check-card" id="gps-check">
           <div class="map-canvas-panel">

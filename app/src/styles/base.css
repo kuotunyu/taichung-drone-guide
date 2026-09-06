@@ -2672,3 +2672,26 @@ td {
     font-size: 1.8rem;
   }
 }
+
+/* ---- 地圖右欄 rail(2026-09-06)----
+   使用者:「這個地圖是使用者最想看的內容,請給這張地圖完整的版面。」
+   改前實測 1920x1080:地圖本體只有 875x492,而地圖「上方」的控制項堆疊
+   (topbar 97 + 搜尋 118 + 控制列 98 + 圖層 78 + 圖例 144)高達 535px,
+   比地圖本身還高;右欄寬 507 卻只有 237 高,有 920px 是空白。
+   圖例與圖層開關搬到右欄那片空白,是同時解決兩邊的浪費。
+
+   為什麼要多包一層而不是直接放進 #mapDetailPanel:那個 aside 的內容是
+   src/main.ts 的 setHtml("mapDetailPanel", html) 整個換掉 innerHTML 的,
+   放進去等於點一下行政區就被清空。 */
+.map-side-rail {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+/* rail 裡的圖例與圖層開關原本橫躺在寬 900px 的地圖上方,現在在 340px 的直欄裡,
+   外距是為了前者調的,拿掉才不會在 rail 裡多出一段空隙。 */
+.map-side-rail .map-legend {
+  margin: 0;
+}
