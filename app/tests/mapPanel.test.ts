@@ -572,7 +572,8 @@ describe("buildZoneSelectOptionsHtml", () => {
   });
 });
 
-describe("buildOtherHitsHtml", () => {
+// 動態 import 的 transform 成本算進這條測試的 timeout,機器忙時會破 vitest 預設的 5000ms(第 4 節 R2-P1-7)。
+describe("buildOtherHitsHtml", { timeout: 20_000 }, () => {
   it("列出主選取以外的法律範圍,每項一顆可切換的按鈕", async () => {
     const { buildOtherHitsHtml } = await import("../src/map/panel.ts");
     const html = buildOtherHitsHtml([

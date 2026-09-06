@@ -336,7 +336,8 @@ describe("重量級距圖資料來源", () => {
   });
 });
 
-describe("computeZoneDashboardCharts", () => {
+// 動態 import 的 transform 成本算進這條測試的 timeout,機器忙時會破 vitest 預設的 5000ms(第 4 節 R2-P1-7)。
+describe("computeZoneDashboardCharts", { timeout: 20_000 }, () => {
   it("三張圖都有資料,zoneType 與 district 依數量遞減", async () => {
     const { computeZoneDashboardCharts } = await import("../src/sections/zoneAnalysis.ts");
     const { demoZones } = await import("../src/data/demoZones.ts");

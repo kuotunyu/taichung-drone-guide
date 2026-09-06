@@ -127,7 +127,8 @@ describe("文案與來源條目由 manifest 生成", () => {
   });
 });
 
-describe("loadDataVersions", () => {
+// 動態 import 的 transform 成本算進這條測試的 timeout,機器忙時會破 vitest 預設的 5000ms(第 4 節 R2-P1-7)。
+describe("loadDataVersions", { timeout: 20_000 }, () => {
   it("zones 必須成功;caa 取不到時降級為 null,不讓整個地圖失敗", async () => {
     const { readFileSync } = await import("node:fs");
     const { dirname, resolve } = await import("node:path");

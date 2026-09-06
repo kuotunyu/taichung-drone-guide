@@ -41,7 +41,8 @@ beforeEach(() => {
   MapCtor.mockClear();
 });
 
-describe("createMapEngine", () => {
+// 動態 import 的 transform 成本算進這條測試的 timeout,機器忙時會破 vitest 預設的 5000ms(第 4 節 R2-P1-7)。
+describe("createMapEngine", { timeout: 20_000 }, () => {
   it("以台中中心、zoom 9 建 Map,並關掉預設的 attribution 控制項", async () => {
     const { createMapEngine } = await import("../src/map/engine.ts");
     createMapEngine("map");

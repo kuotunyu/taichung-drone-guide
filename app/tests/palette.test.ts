@@ -105,7 +105,8 @@ describe("色票語意分離", () => {
   });
 });
 
-describe("currentMapTheme / paletteFor", () => {
+// 動態 import 的 transform 成本算進這條測試的 timeout,機器忙時會破 vitest 預設的 5000ms(第 4 節 R2-P1-7)。
+describe("currentMapTheme / paletteFor", { timeout: 20_000 }, () => {
   it("依 <html data-theme> 決定主題,沒設就是 light", async () => {
     const { currentMapTheme, paletteFor, MAP_PALETTE } = await import("../src/map/palette.ts");
     document.documentElement.removeAttribute("data-theme");

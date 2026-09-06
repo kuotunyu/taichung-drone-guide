@@ -101,7 +101,8 @@ describe("bbox 預篩", () => {
   });
 });
 
-describe("addCaaAirspaceLayers 的圖層契約", () => {
+// 動態 import 的 transform 成本算進這條測試的 timeout,機器忙時會破 vitest 預設的 5000ms(第 4 節 R2-P1-7)。
+describe("addCaaAirspaceLayers 的圖層契約", { timeout: 20_000 }, () => {
   it("以 name 作為識別鍵,依 fill → line 疊兩層(line 在上,邊界才看得見)", async () => {
     const { addCaaAirspaceLayers, CAA_AIRSPACE_FILL_LAYER_ID, CAA_AIRSPACE_LINE_LAYER_ID, CAA_AIRSPACE_PROMOTE_ID } =
       await import("../src/map/layers/caaAirspace.ts");

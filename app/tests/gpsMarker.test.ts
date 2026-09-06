@@ -28,7 +28,8 @@ describe("setGpsMarkerPoint", () => {
   });
 });
 
-describe("setGpsMarkerPoint 對底圖未就緒的防禦", () => {
+// 動態 import 的 transform 成本算進這條測試的 timeout,機器忙時會破 vitest 預設的 5000ms(第 4 節 R2-P1-7)。
+describe("setGpsMarkerPoint 對底圖未就緒的防禦", { timeout: 20_000 }, () => {
   it("source 尚未存在(底圖未就緒、圖層還沒加)時不拋錯、不做事", async () => {
     const { setGpsMarkerPoint } = await import("../src/map/layers/gpsMarker.ts");
     const map = { getSource: () => undefined };
@@ -36,7 +37,8 @@ describe("setGpsMarkerPoint 對底圖未就緒的防禦", () => {
   });
 });
 
-describe("addGpsMarkerLayer 的圖層契約", () => {
+// 動態 import 的 transform 成本算進這條測試的 timeout,機器忙時會破 vitest 預設的 5000ms(第 4 節 R2-P1-7)。
+describe("addGpsMarkerLayer 的圖層契約", { timeout: 20_000 }, () => {
   it("註冊一個空的 geojson source 與一個 circle 圖層(不帶 promoteId:只有一個點,沒有 feature-state)", async () => {
     const { addGpsMarkerLayer, GPS_MARKER_LAYER_ID, GPS_MARKER_SOURCE_ID } = await import(
       "../src/map/layers/gpsMarker.ts"

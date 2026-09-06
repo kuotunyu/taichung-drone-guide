@@ -119,7 +119,8 @@ describe("applyLevelFilter", () => {
   });
 });
 
-describe("addMarkersLayer 的圖層契約", () => {
+// 動態 import 的 transform 成本算進這條測試的 timeout,機器忙時會破 vitest 預設的 5000ms(第 4 節 R2-P1-7)。
+describe("addMarkersLayer 的圖層契約", { timeout: 20_000 }, () => {
   it("以 id 作為 feature-state 識別鍵註冊 source,並疊一個 circle 圖層", async () => {
     const { addMarkersLayer, MARKERS_LAYER_ID } = await import("../src/map/layers/markers.ts");
     const { MAP_PALETTE } = await import("../src/map/palette.ts");

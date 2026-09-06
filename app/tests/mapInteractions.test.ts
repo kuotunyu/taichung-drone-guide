@@ -137,7 +137,8 @@ describe("bindDistrictClickAndHover", () => {
   });
 });
 
-describe("bindCaaAirspaceClick 與 hover(計畫 12 之後 click 由 main.ts 的 resolver 接手,這裡鎖既有契約)", () => {
+// 動態 import 的 transform 成本算進這條測試的 timeout,機器忙時會破 vitest 預設的 5000ms(第 4 節 R2-P1-7)。
+describe("bindCaaAirspaceClick 與 hover(計畫 12 之後 click 由 main.ts 的 resolver 接手,這裡鎖既有契約)", { timeout: 20_000 }, () => {
   it("註冊 click / mouseenter / mouseleave 三個 handler,click 帶 name 才回呼", async () => {
     const { bindCaaAirspaceClick } = await import("../src/map/interactions.ts");
     const handlers: Record<string, (e: unknown) => void> = {};
