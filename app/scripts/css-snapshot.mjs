@@ -92,6 +92,11 @@ const PROPS = [
   "border-top-width",
   "border-top-color",
   "border-bottom-width",
+  // 2026-09-06(計畫 18 Task 1)補上:這兩個原本沒取樣,而 Task 1 做的正是「圓角收斂成
+  // token、刪全部 box-shadow」——等於這個 task 的守門員在睡覺(同規則 15 那類假性通過)。
+  // border-radius 取四角簡寫,不對稱的情況也抓得到。
+  "border-radius",
+  "box-shadow",
   "opacity",
   "transform",
   "grid-template-columns",

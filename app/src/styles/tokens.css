@@ -30,10 +30,12 @@
   --warning: #bd770f;
   --danger: #ba3d35;
   --ink: #101918;
-  --shadow: 0 18px 50px rgba(17, 34, 30, 0.12);
-  --shadow-soft: 0 10px 24px rgba(17, 34, 30, 0.09);
   --chart-track: rgba(20, 32, 30, 0.11);
   --radius: 8px;
+  --radius-sm: 4px;
+  --radius-pill: 999px;
+  /* header 高;≤820px 時 stage.css 改成 96px(brand 列 56 + 導覽列 40) */
+  --header-h: 56px;
   --font: "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Heiti TC", sans-serif;
   --mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
   --runway: #202a27;
@@ -74,8 +76,6 @@
   --warning: #ffc15d;
   --danger: #ff746c;
   --ink: #f8fffc;
-  --shadow: 0 22px 70px rgba(0, 0, 0, 0.38);
-  --shadow-soft: 0 12px 32px rgba(0, 0, 0, 0.26);
   --chart-track: rgba(238, 247, 244, 0.13);
   --runway: #0e1514;
   --swatch-official-prohibited: #ff7a6e;

@@ -8,7 +8,6 @@
  * 檔尾往回找最後一次宣告。 */
 
 
-
 * {
   box-sizing: border-box;
 }
@@ -21,7 +20,6 @@ html {
   font-size: 19px;
   scroll-padding-top: 88px;
 }
-
 
 a {
   color: inherit;
@@ -65,7 +63,7 @@ button {
   padding: 18px clamp(18px, 4vw, 56px);
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface) 88%, transparent);
-  box-shadow: 0 12px 32px rgba(12, 17, 18, 0.08);
+
   backdrop-filter: blur(18px);
 }
 
@@ -76,7 +74,6 @@ button {
   min-width: 0;
 }
 
-
 .brand strong,
 .brand span {
   display: block;
@@ -86,7 +83,6 @@ button {
   font-size: 1.08rem;
   line-height: 1.25;
 }
-
 
 .quick-nav {
   display: flex;
@@ -128,7 +124,7 @@ button {
 .tab:hover {
   transform: translateY(-2px);
   border-color: var(--accent);
-  box-shadow: var(--shadow-soft);
+
 }
 
 .theme-toggle,
@@ -155,12 +151,12 @@ button {
   color: var(--on-accent);
   font-size: 1.05rem;
   font-weight: 900;
-  box-shadow: 0 14px 30px color-mix(in srgb, var(--accent) 26%, transparent);
+
 }
 
 .primary-action:hover {
   transform: translateY(-2px);
-  box-shadow: 0 18px 36px color-mix(in srgb, var(--accent) 34%, transparent);
+
 }
 
 .section-shell {
@@ -173,9 +169,8 @@ button {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--surface) 96%, transparent);
-  box-shadow: var(--shadow);
-}
 
+}
 
 h1,
 h2,
@@ -198,7 +193,6 @@ h1 {
   text-wrap: balance;
 }
 
-
 h3 {
   margin-bottom: 14px;
   color: var(--ink);
@@ -211,14 +205,12 @@ p {
   font-size: 1.06rem;
 }
 
-
 .panel-grid {
   display: grid;
   grid-template-columns: minmax(260px, 0.65fr) minmax(420px, 1.2fr) minmax(330px, 0.9fr);
   gap: 22px;
   align-items: start;
 }
-
 
 .section-heading p:not(.eyebrow) {
   color: var(--muted);
@@ -235,7 +227,6 @@ p {
 .card {
   padding: 26px;
 }
-
 
 label span,
 .filters span {
@@ -310,7 +301,6 @@ a:focus-visible {
   min-height: 100%;
 }
 
-
 .score-ring strong {
   font-family: var(--mono);
   font-size: 4.1rem;
@@ -322,7 +312,7 @@ a:focus-visible {
   min-height: 34px;
   padding: 5px 12px;
   border: 1px solid currentColor;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 0.96rem;
   font-weight: 900;
   line-height: 1.2;
@@ -386,7 +376,7 @@ a:focus-visible {
 .insight-card:hover {
   transform: translateY(-3px);
   border-color: var(--accent);
-  box-shadow: 0 24px 60px color-mix(in srgb, var(--accent) 14%, transparent);
+
 }
 
 .rule-card p,
@@ -431,7 +421,6 @@ a:focus-visible {
   border-bottom: 1px solid var(--line);
   font-size: 1.03rem;
 }
-
 
 .card-title-row,
 .table-toolbar,
@@ -579,7 +568,7 @@ tbody tr:hover {
   min-height: 34px;
   padding: 5px 10px;
   border: 1px solid var(--line);
-  border-radius: 17px;
+  border-radius: var(--radius);
   color: var(--muted);
   font-size: 0.96rem;
   font-weight: 800;
@@ -663,7 +652,7 @@ summary {
 .bar-track,
 .weight-track {
   height: 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--chart-track);
   overflow: hidden;
 }
@@ -734,7 +723,7 @@ summary {
 .stacked-bar {
   display: flex;
   height: 38px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--chart-track);
   overflow: hidden;
   margin-bottom: 14px;
@@ -949,7 +938,6 @@ summary {
 /* Second-pass visual direction: flight operations console */
 
 
-
 body::before {
   content: "";
   position: fixed;
@@ -968,7 +956,6 @@ body::before {
     color-mix(in srgb, var(--surface) 92%, transparent);
 }
 
-
 .brand-mark::after {
   content: "";
   position: absolute;
@@ -984,7 +971,7 @@ body::before {
   background:
     linear-gradient(180deg, color-mix(in srgb, #fff 56%, transparent), transparent),
     var(--surface);
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.04);
+
 }
 
 .quick-nav a::before {
@@ -1000,7 +987,6 @@ body::before {
   position: relative;
 }
 
-
 .section-heading::before {
   content: "";
   position: absolute;
@@ -1008,16 +994,15 @@ body::before {
   bottom: 8px;
   left: 0;
   width: 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: linear-gradient(180deg, var(--accent), var(--accent-3));
 }
-
 
 
 .kpi-card,
 .card {
   border-color: color-mix(in srgb, var(--line) 82%, transparent);
-  box-shadow: var(--shadow-soft);
+
 }
 
 .kpi-card:nth-child(2) {
@@ -1055,7 +1040,6 @@ body::before {
   top: 104px;
 }
 
-
 .risk-form > label {
   padding: 14px;
   border: 1px solid var(--line);
@@ -1066,13 +1050,13 @@ body::before {
 input,
 select {
   border-color: color-mix(in srgb, var(--line-strong) 72%, var(--line));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.58);
+
 }
 
 .toggle-grid label,
 .quiz-options label,
 .checklist-item {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+
 }
 
 .toggle-grid label:has(input:checked),
@@ -1088,10 +1072,9 @@ select {
   border-top: 6px solid var(--accent-3);
 }
 
-
 .badge {
   letter-spacing: 0;
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.04);
+
 }
 
 .card-grid {
@@ -1159,9 +1142,8 @@ select {
   height: 10px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 14%, transparent);
-}
 
+}
 
 table {
   border-collapse: separate;
@@ -1251,12 +1233,12 @@ details {
 .bar-track,
 .weight-track,
 .stacked-bar {
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.11);
+
 }
 
 .bar-fill,
 .weight-track span {
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .donut-wrap svg,
@@ -1331,7 +1313,6 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-
 h3 {
   font-size: 1.48rem;
 }
@@ -1348,7 +1329,6 @@ p,
   line-height: 1.75;
 }
 
-
 .brand strong,
 .quick-nav a,
 .theme-toggle,
@@ -1358,7 +1338,6 @@ p,
 .primary-action {
   font-size: 1.08rem;
 }
-
 
 .kpi-card span,
 label span,
@@ -1461,7 +1440,7 @@ summary {
   background:
     radial-gradient(circle at center, var(--surface) 56%, transparent 58%),
     conic-gradient(var(--accent) var(--score-deg, 0deg), var(--chart-track) 0);
-  box-shadow: var(--shadow-soft);
+
 }
 
 .score-ring strong {
@@ -1503,7 +1482,7 @@ summary {
   border: 1px solid transparent;
   border-radius: var(--radius);
   background: var(--runway);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+
   color: #ffffff;
   font-family: var(--mono);
   font-size: 1.05rem;
@@ -1570,7 +1549,7 @@ summary {
   border-left: 8px solid var(--warning);
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--warning) 12%, var(--surface));
-  box-shadow: 0 12px 28px color-mix(in srgb, var(--warning) 13%, transparent);
+
   color: var(--text);
   font-size: 1rem;
   font-weight: 700;
@@ -1849,7 +1828,6 @@ td {
 
 /* 2026.06 Taichung map: dense, legible, offline cartographic dashboard. */
 
-
 .city-map-section {
   padding-top: 22px;
 }
@@ -1915,7 +1893,7 @@ td {
 .map-layer-toggles {
   min-width: 0;
   border: 1px solid color-mix(in srgb, var(--line) 76%, transparent);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--surface) 78%, transparent);
 }
 
@@ -1958,7 +1936,7 @@ td {
   min-height: 34px;
   padding: 5px 10px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text);
   font-size: 0.84rem;
   font-weight: 900;
@@ -1976,7 +1954,7 @@ td {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   color: var(--ink);
   background: color-mix(in srgb, var(--accent) 13%, var(--surface));
-  box-shadow: inset 0 -2px 0 var(--accent);
+
 }
 
 .map-filter-group button::after {
@@ -1986,7 +1964,7 @@ td {
   height: 1.35em;
   place-items: center;
   margin-left: 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--accent);
   font-family: var(--mono);
   font-size: 0.72rem;
@@ -2012,7 +1990,7 @@ td {
   gap: 5px;
   min-height: 32px;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text);
   font-size: 0.82rem;
   font-weight: 850;
@@ -2035,7 +2013,7 @@ td {
     linear-gradient(0deg, rgba(70, 132, 105, 0.045) 1px, transparent 1px),
     color-mix(in srgb, var(--surface-2) 54%, #fbfbf4);
   background-size: 34px 34px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--surface) 60%, transparent), var(--shadow-soft);
+
 }
 
 .map-detail-panel {
@@ -2110,15 +2088,15 @@ td {
   padding: 0;
   border: 0;
   background: transparent;
-  box-shadow: none;
+
 }
 
 .map-canvas-panel,
 .map-detail-panel {
   border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--surface) 96%, transparent);
-  box-shadow: 0 18px 42px color-mix(in srgb, var(--ink) 8%, transparent);
+
 }
 
 .map-canvas-panel {
@@ -2179,7 +2157,7 @@ td {
   border: 0;
   border-radius: 0;
   background: transparent;
-  box-shadow: none;
+
 }
 
 .map-control-panel .map-point-jump {
@@ -2230,13 +2208,13 @@ td {
   min-height: 0;
   isolation: isolate;
   border-color: color-mix(in srgb, var(--line-strong) 78%, transparent);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background:
     linear-gradient(90deg, rgba(87, 121, 117, 0.07) 1px, transparent 1px),
     linear-gradient(0deg, rgba(87, 121, 117, 0.055) 1px, transparent 1px),
     #edf1e8;
   background-size: 28px 28px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--surface) 76%, transparent);
+
 }
 
 .map-detail-panel {
@@ -2357,7 +2335,7 @@ td {
   z-index: 5;
   min-height: 40px;
   padding: 0 14px;
-  box-shadow: var(--shadow-soft);
+
 }
 
 /* 放大檢視:第一版用瀏覽器原生 Fullscreen API 做「沉浸模式」,使用者實際想要的其實是
@@ -2398,7 +2376,7 @@ td {
 #mapBoard.is-enlarged .map-frame {
   border: 0;
   border-radius: 0;
-  box-shadow: none;
+
   background: none;
 }
 
@@ -2456,7 +2434,7 @@ td {
   max-height: 100%;
   overflow: auto;
   border-radius: 0;
-  box-shadow: none;
+
 }
 
 @media (max-width: 720px) {
@@ -2468,7 +2446,6 @@ td {
     height: 100%;
   }
 }
-
 
 /* 圖例、圖層開關與雙來源 GPS 結果(2026-09-05 接手改版)。
  * 接手前地圖沒有圖例:官方層 506/512 是同一個紅色,「限高」與「有條件」共用同一個
@@ -2482,7 +2459,7 @@ td {
   margin: 8px 0 10px;
   padding: 9px 11px;
   border: 1px solid color-mix(in srgb, var(--line) 76%, transparent);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--surface) 78%, transparent);
 }
 
@@ -2520,7 +2497,7 @@ td {
   display: inline-block;
   width: 14px;
   height: 14px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
 }
 
@@ -2577,7 +2554,7 @@ td {
   margin: 10px 0;
   padding: 9px 11px;
   border-left: 3px solid color-mix(in srgb, var(--accent) 62%, transparent);
-  border-radius: 0 7px 7px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: color-mix(in srgb, var(--surface-2) 70%, transparent);
 }
 
@@ -2651,7 +2628,7 @@ td {
 .fold-badge {
   padding: 3px 10px;
   border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--line));
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--warning) 12%, transparent);
   color: var(--text);
   font-size: 0.82rem;
@@ -2804,3 +2781,9 @@ td {
 .map-detail-panel {
   grid-auto-rows: max-content;
 }
+
+/* 計畫 18 Task 1(規格 §9.3)原本要在這裡把卡片的邊框一併拿掉(border-color: transparent),
+   施工時被 CSS 快照擋下來:.risk-form / .table-card / .checklist-summary 的 HTML 同時帶
+   class="card",那條規則會連帶把它們 4-6px 的彩色強調條變成透明——那是設計過的視覺層級,
+   不是使用者抱怨的「邊框太多」(他指的是地圖區塊的 40 個邊框,由 Task 4 的 stage.css 處理)。
+   所以這裡不動邊框,規格 §9.3 已同步更正。 */
