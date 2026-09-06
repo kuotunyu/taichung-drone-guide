@@ -34,3 +34,12 @@ for (const width of [375, 820]) {
     expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
   });
 }
+
+test("375px:地圖高度至少 380px(16/9 在窄螢幕只剩約 197px,連縮放手勢都放不下)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  const box = await page.locator("#map").boundingBox();
+  expect(box?.height ?? 0, `實得 ${box?.width}x${box?.height}`).toBeGreaterThanOrEqual(380);
+});

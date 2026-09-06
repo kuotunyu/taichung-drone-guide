@@ -2292,6 +2292,16 @@ td {
   min-height: 320px;
 }
 
+/* 窄螢幕:16/9 配上 375px 視窗只剩 287x320,縮放手勢與拖曳都很勉強,
+   而作品集的訪客有一部分是直接用手機開連結。改直式比例,min-height 保證
+   就算容器更窄也有可操作的高度。放大燈箱不受影響(is-enlarged 另有規則)。 */
+@media (max-width: 480px) {
+  .maplibre-container {
+    aspect-ratio: 4 / 5;
+    min-height: 420px;
+  }
+}
+
 .map-detail-panel h3 {
   margin-top: 0;
 }
