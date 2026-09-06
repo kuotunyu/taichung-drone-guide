@@ -11,6 +11,7 @@ import type {
   RiskPointFeature,
 } from "../data/schema.ts";
 import type { SearchResult } from "./search.ts";
+import { CAA_BADGE_CLASS, RESTRICTION_BADGE_CLASS, RESTRICTION_LABELS } from "./badges.ts";
 import { VIEW_LABELS } from "./views.ts";
 
 const GROUP_LABELS: Record<DistrictGroup, string> = {
@@ -82,28 +83,8 @@ export function buildLevelFilterButtonsHtml(): string {
 }
 
 // ---- 官方場域(A7)----
-
-const RESTRICTION_LABELS: Record<OfficialZoneFeature["properties"]["restriction"], string> = {
-  prohibited: "禁止飛航",
-  altitude: "限高",
-  conditional: "有條件許可",
-  "event-restricted": "演習/重大事件期間限制",
-  other: "其他",
-};
-
-const RESTRICTION_BADGE_CLASS: Record<OfficialZoneFeature["properties"]["restriction"], string> = {
-  prohibited: "badge danger",
-  altitude: "badge high",
-  conditional: "badge medium",
-  "event-restricted": "badge medium",
-  other: "badge low",
-};
-
-const CAA_BADGE_CLASS: Record<CaaAirspaceFeature["properties"]["severity"], string> = {
-  prohibited: "badge danger",
-  altitude: "badge high",
-  other: "badge low",
-};
+// 徽章的文字與 class 搬到 map/badges.ts(計畫 18):hitList.ts 也要用,
+// 留在這裡會變成 hitList → panel → hitList 的循環引用。
 
 function officialZoneNotice(zoneCountPhrase: string): string {
   return (

@@ -1,57 +1,120 @@
+// 一次點擊回傳全部命中,依「嚴重度 → bbox 面積小者優先」排序(規格 §5.1)。
+// 2026-09-06 使用者實測:在民航局 13.9x34.4 km 的 200 呎黃區裡點到哪都先冒出清泉崗,
+// 真正點到的小型禁止區被降級成「此點另有」。這裡把新規則釘住。
 import { describe, expect, it } from "vitest";
-import { otherLegalHits, resolveClickHits } from "../src/map/clickResolver.ts";
+import {
+  districtOf,
+  legalHits,
+  resolveClickHits,
+  SEVERITY_BY_CAA,
+  SEVERITY_BY_RESTRICTION,
+  type HitMeta,
+} from "../src/map/clickResolver.ts";
 
 const ids = {
   markers: "risk-points-circle",
   airspace: "caa-airspace-fill",
-  zones: "official-zones-fill",
+  zones: ["official-zones-fill", "official-zones-dots"],
   districts: "districts-fill",
 };
 const feat = (layer: string, properties: Record<string, unknown>) => ({ layer: { id: layer }, properties });
+const m = (severity: HitMeta["severity"], specificity: number): HitMeta => ({
+  severity,
+  specificity,
+  center: [120.6, 24.2],
+});
+// 數字取自真實交付資料的 bbox 面積(km²),見規格 §1.2 與計畫檔頭的量測
+const meta = {
+  zoneMeta: (id: string) =>
+    ({
+      中1: m(0, 0.077), // 歌劇院,禁止
+      中509: m(0, 0.249), // 中科變電所,禁止
+      "中509-1": m(1, 99.6), // 中科演習期間限制
+      "臺鐵-臺中": m(0, 787.9), // 鐵路走廊,禁止,bbox 很大
+    })[id] ?? null,
+  airspaceMeta: (name: string) =>
+    ({
+      臺中清泉崗機場禁止施放範圍: m(0, 87.7), // 紅區
+      臺中清泉崗機場200呎以上禁止施放範圍: m(3, 479.7), // 黃區,限高
+    })[name] ?? null,
+};
 
 describe("resolveClickHits", () => {
-  it("依 標記 > 民航局 > 場域 > 行政區 排序,與 queryRenderedFeatures 回傳順序無關", () => {
+  it("點在黃區裡的小型禁止區:禁止區排第一,黃區在後,行政區最後——與 queryRenderedFeatures 的順序無關", () => {
     const hits = resolveClickHits(
       [
         feat(ids.districts, { name: "西屯區" }),
-        feat(ids.zones, { id: "中1" }),
-        feat(ids.airspace, { name: "臺中清泉崗機場禁止施放範圍" }),
-        feat(ids.markers, { id: "map-001" }),
+        feat(ids.airspace, { name: "臺中清泉崗機場200呎以上禁止施放範圍" }),
+        feat(ids.zones[0]!, { id: "中509-1" }),
+        feat(ids.zones[0]!, { id: "中509" }),
       ],
       ids,
+      meta,
     );
     expect(hits.map((h) => `${h.kind}:${h.id}`)).toEqual([
-      "marker:map-001",
-      "airspace:臺中清泉崗機場禁止施放範圍",
-      "zone:中1",
+      "zone:中509",
+      "zone:中509-1",
+      "airspace:臺中清泉崗機場200呎以上禁止施放範圍",
       "district:西屯區",
     ]);
   });
 
-  it("同一圖徵出現兩次(fill 與 line 都命中)只算一次", () => {
-    const hits = resolveClickHits([feat(ids.zones, { id: "中1" }), feat(ids.zones, { id: "中1" })], ids);
+  it("同一嚴重度時面積小者優先:紅區(87.7)排在臺鐵走廊(787.9)前面", () => {
+    const hits = resolveClickHits(
+      [feat(ids.zones[0]!, { id: "臺鐵-臺中" }), feat(ids.airspace, { name: "臺中清泉崗機場禁止施放範圍" })],
+      ids,
+      meta,
+    );
+    expect(hits.map((h) => h.id)).toEqual(["臺中清泉崗機場禁止施放範圍", "臺鐵-臺中"]);
+  });
+
+  it("教學標記嚴重度 4、面積 0:排在所有法律範圍之後、行政區之前", () => {
+    const hits = resolveClickHits(
+      [feat(ids.districts, { name: "西屯區" }), feat(ids.markers, { id: "map-001" }), feat(ids.zones[0]!, { id: "中1" })],
+      ids,
+      meta,
+    );
+    expect(hits.map((h) => h.kind)).toEqual(["zone", "marker", "district"]);
+  });
+
+  it("同一場域在 polygon 層與 dot 層都命中只算一次", () => {
+    const hits = resolveClickHits([feat(ids.zones[0]!, { id: "中1" }), feat(ids.zones[1]!, { id: "中1" })], ids, meta);
     expect(hits).toHaveLength(1);
   });
 
   it("民航局圖層缺席(airspace: null)時不會誤判", () => {
-    const hits = resolveClickHits([feat("caa-airspace-fill", { name: "x" })], { ...ids, airspace: null });
+    const hits = resolveClickHits([feat("caa-airspace-fill", { name: "x" })], { ...ids, airspace: null }, meta);
     expect(hits).toEqual([]);
   });
 
-  it("缺 id/name 的圖徵略過,不拋錯", () => {
-    expect(resolveClickHits([feat(ids.zones, {}), feat(ids.markers, { id: 3 })], ids)).toEqual([]);
+  it("缺 id/name、或索引查不到 meta 的圖徵一律略過,不猜、不拋錯", () => {
+    expect(
+      resolveClickHits([feat(ids.zones[0]!, {}), feat(ids.markers, { id: 3 }), feat(ids.zones[0]!, { id: "不存在" })], ids, meta),
+    ).toEqual([]);
   });
 
-  it("otherLegalHits:主選取以外、只留場域與民航局(行政區永遠命中,列了是噪音)", () => {
+  it("每個命中都帶 severity 與 specificity(面板要用)", () => {
+    const [hit] = resolveClickHits([feat(ids.zones[0]!, { id: "中1" })], ids, meta);
+    expect(hit).toEqual({ kind: "zone", id: "中1", severity: 0, specificity: 0.077 });
+  });
+});
+
+describe("legalHits / districtOf", () => {
+  it("清單只列法律範圍與標記;行政區永遠命中,拿去 head 顯示", () => {
     const hits = resolveClickHits(
-      [
-        feat(ids.districts, { name: "西屯區" }),
-        feat(ids.zones, { id: "中1" }),
-        feat(ids.zones, { id: "中2" }),
-        feat(ids.airspace, { name: "A" }),
-      ],
+      [feat(ids.districts, { name: "霧峰區" }), feat(ids.zones[0]!, { id: "中1" }), feat(ids.markers, { id: "map-001" })],
       ids,
+      meta,
     );
-    expect(otherLegalHits(hits).map((h) => h.id)).toEqual(["中1", "中2"]);
+    expect(legalHits(hits).map((h) => h.id)).toEqual(["中1", "map-001"]);
+    expect(districtOf(hits)).toBe("霧峰區");
+    expect(districtOf([])).toBeNull();
+  });
+});
+
+describe("嚴重度對照表(跨市府與民航局用同一把尺)", () => {
+  it("禁止 = 紅區 = 0;演習期間 1;有條件 = other 2;限高 = 黃區 3", () => {
+    expect(SEVERITY_BY_RESTRICTION).toEqual({ prohibited: 0, "event-restricted": 1, conditional: 2, other: 2, altitude: 3 });
+    expect(SEVERITY_BY_CAA).toEqual({ prohibited: 0, other: 2, altitude: 3 });
   });
 });

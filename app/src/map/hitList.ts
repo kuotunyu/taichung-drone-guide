@@ -1,0 +1,191 @@
+// 「這一點適用 N 項範圍」清單的純函式(規格 §5.2)。
+// 一次點擊或一次定位查詢的結果都是這個清單:每項一個 <details class="hit">,summary 一行
+// (徽章 + 名稱 + 關鍵事實),展開後才是適用範圍、官方原文、連結。預設只展開第一項。
+//
+// 關鍵事實只用資料裡有的東西:民航局有 penalty 官方原文;市府場域**沒有罰則欄位**,
+// 「3 萬至 15 萬」只存在程式註解裡,所以市府這行顯示限高或官方原文第一句,不編金額
+// (規格 §2 決策表、ROADMAP 第 6 節規則 3 的精神)。
+//
+// 免責聲明不在這裡:它在側欄 foot 只出現一次(規格 §3 原則 4)。
+import { badgeClass, escapeHtml, numberText } from "../core/utils.ts";
+import type { CaaAirspaceFeature, OfficialZoneFeature, RiskPointFeature } from "../data/schema.ts";
+import { CAA_BADGE_CLASS, RESTRICTION_BADGE_CLASS, RESTRICTION_LABELS } from "./badges.ts";
+import type { HitMeta, Severity } from "./clickResolver.ts";
+
+// 換行字元用 fromCharCode 而不用跳脫寫法:這個檔若經 heredoc 寫入,成對反斜線會被吃掉一層
+// (ROADMAP 規則 15)。
+const NEWLINE = String.fromCharCode(10);
+const KEY_FACT_MAX = 24;
+
+export const ZONE_SOURCE_LINK_TEXT = "查看臺中市政府官方公告";
+export const OFFICIAL_MAP_LINK_TEXT = "前往民航局無人機資訊系統查詢即時狀態";
+
+export const SHEET_EMPTY_HTML = '<p class="muted">點地圖任一處查詢,或用工具列搜尋地標、行政區與場域。</p>';
+export const HIT_LIST_EMPTY_HTML =
+  '<p class="muted">這一點不在本工具收錄的任何公告範圍內(不含臨時管制與演習公告)。</p>';
+export const CAA_UNAVAILABLE_NOTICE_HTML =
+  '<p class="notice">民航局空域圖層未載入,本次查詢未能比對機場周邊與限航空域。</p>';
+
+export interface HitListItem {
+  kind: "zone" | "airspace" | "marker";
+  id: string;
+  severity: Severity;
+  specificity: number;
+  badgeClass: string;
+  badgeLabel: string;
+  name: string;
+  keyFact: string;
+  bodyHtml: string;
+}
+
+export function firstSentence(text: string, max = KEY_FACT_MAX): string {
+  const first = (text.split("。")[0] ?? "").trim();
+  return first.length > max ? `${first.slice(0, max)}…` : first;
+}
+
+export function penaltyLines(penalty: string): string[] {
+  return penalty
+    .split(NEWLINE)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+export function zoneKeyFact(properties: OfficialZoneFeature["properties"]): string {
+  if (properties.altitudeLimitFt != null) return `限高 ${numberText(properties.altitudeLimitFt)} 呎`;
+  return firstSentence(properties.restrictionText);
+}
+
+export function airspaceKeyFact(properties: CaaAirspaceFeature["properties"]): string {
+  const line = penaltyLines(properties.penalty)[0] ?? properties.category;
+  return properties.severity === "altitude" ? `${line} · 限高` : line;
+}
+
+function link(href: string, text: string): string {
+  return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(text)}</a>`;
+}
+
+function sourceDetails(summary: string, innerHtml: string): string {
+  return `<details class="hit__source"><summary>${summary}</summary>${innerHtml}</details>`;
+}
+
+export function buildZoneHitItem(
+  properties: OfficialZoneFeature["properties"],
+  meta: HitMeta,
+  zoneSourceUrl: string,
+  officialMapUrl: string,
+): HitListItem {
+  const seqLabel =
+    properties.seqs.length > 1
+      ? `公告項次 ${properties.seqs.join("、")}(單一官方座標範圍涵蓋多項次)`
+      : `公告項次 ${properties.seqs[0]}`;
+  const metaLines = [seqLabel];
+  if (properties.geometrySource === "circle" && properties.radiusM) {
+    metaLines.push(`官方以圓心加半徑 ${numberText(properties.radiusM)} 公尺公告,界線為依此推導`);
+  }
+  if (properties.changeAction) {
+    metaLines.push(
+      `本期公告${properties.changeAction}${properties.sourceVersion ? `:${properties.sourceVersion}` : ""}`,
+    );
+  }
+  if (properties.degenerate) metaLines.push("官方座標經自動修復處理(退化幾何),範圍為概略呈現");
+
+  const bodyHtml =
+    `<p class="hit__districts">適用範圍:${escapeHtml(properties.districts.join("、"))}</p>` +
+    metaLines.map((line) => `<p class="hit__meta">${escapeHtml(line)}</p>`).join("") +
+    sourceDetails("官方原文", `<p>${escapeHtml(properties.restrictionText)}</p>`) +
+    `<p class="hit__links">${link(zoneSourceUrl, ZONE_SOURCE_LINK_TEXT)} · ${link(officialMapUrl, OFFICIAL_MAP_LINK_TEXT)}</p>` +
+    `<button type="button" class="ghost-action" data-apply-map-zone="${escapeHtml(properties.id)}">帶入風險檢查器</button>`;
+
+  return {
+    kind: "zone",
+    id: properties.id,
+    severity: meta.severity,
+    specificity: meta.specificity,
+    badgeClass: RESTRICTION_BADGE_CLASS[properties.restriction],
+    badgeLabel: RESTRICTION_LABELS[properties.restriction],
+    name: `${properties.id} ${properties.name}`,
+    keyFact: zoneKeyFact(properties),
+    bodyHtml,
+  };
+}
+
+export function buildAirspaceHitItem(
+  properties: CaaAirspaceFeature["properties"],
+  meta: HitMeta,
+  officialMapUrl: string,
+): HitListItem {
+  const authorities = [`主管機關:${properties.authority}`];
+  if (properties.coordAuthority) authorities.push(`會商機關:${properties.coordAuthority}`);
+  const lines = penaltyLines(properties.penalty);
+  const penaltyHtml = lines.length
+    ? sourceDetails("罰則原文", `<ul class="reason-list">${lines.map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul>`)
+    : "";
+  const bodyHtml =
+    `<p class="hit__districts">適用範圍:${escapeHtml(properties.districts.join("、"))}</p>` +
+    `<p class="hit__meta">${escapeHtml(properties.category)}</p>` +
+    `<p class="hit__meta">${escapeHtml(authorities.join(" · "))}</p>` +
+    (properties.description ? sourceDetails("官方原文", `<p>${escapeHtml(properties.description)}</p>`) : "") +
+    penaltyHtml +
+    `<p class="hit__links">${link(officialMapUrl, OFFICIAL_MAP_LINK_TEXT)}</p>`;
+
+  return {
+    kind: "airspace",
+    id: properties.name,
+    severity: meta.severity,
+    specificity: meta.specificity,
+    badgeClass: CAA_BADGE_CLASS[properties.severity],
+    badgeLabel: properties.color,
+    name: properties.name,
+    keyFact: airspaceKeyFact(properties),
+    bodyHtml,
+  };
+}
+
+export function buildMarkerHitItem(properties: RiskPointFeature["properties"]): HitListItem {
+  const bodyHtml =
+    `<p class="hit__meta">${escapeHtml(properties.district)} · ${escapeHtml(properties.category)}</p>` +
+    `<p>${escapeHtml(properties.reason)}</p>` +
+    `<p class="hit__meta">建議:${escapeHtml(properties.action)}</p>` +
+    `<button type="button" class="ghost-action" data-apply-map-point="${escapeHtml(properties.id)}">帶入風險檢查器</button>`;
+  return {
+    kind: "marker",
+    id: properties.id,
+    severity: 4,
+    specificity: 0,
+    badgeClass: badgeClass(properties.level),
+    badgeLabel: `${properties.level}風險`,
+    name: properties.title,
+    keyFact: "教學示意,非官方範圍",
+    bodyHtml,
+  };
+}
+
+/** 嚴重度 → 面積小者優先。回新陣列,不動輸入。 */
+export function sortHitItems(items: HitListItem[]): HitListItem[] {
+  return [...items].sort((a, b) => a.severity - b.severity || a.specificity - b.specificity);
+}
+
+export function buildHitListHtml(
+  items: HitListItem[],
+  options: { caaUnavailable: boolean; emptyHtml?: string },
+): string {
+  const notice = options.caaUnavailable ? CAA_UNAVAILABLE_NOTICE_HTML : "";
+  if (items.length === 0) return notice + (options.emptyHtml ?? HIT_LIST_EMPTY_HTML);
+  const sorted = sortHitItems(items);
+  return (
+    notice +
+    `<p class="hit-list__count">這一點適用 ${sorted.length} 項範圍</p>` +
+    '<ol class="hit-list">' +
+    sorted
+      .map(
+        (item, index) =>
+          `<li><details class="hit"${index === 0 ? " open" : ""} data-hit="${escapeHtml(`${item.kind}:${item.id}`)}">` +
+          `<summary><span class="${item.badgeClass}">${escapeHtml(item.badgeLabel)}</span>` +
+          `<strong class="hit__name">${escapeHtml(item.name)}</strong>` +
+          `<span class="hit__fact">${escapeHtml(item.keyFact)}</span></summary>` +
+          `<div class="hit__body">${item.bodyHtml}</div></details></li>`,
+      )
+      .join("") +
+    "</ol>"
+  );
+}

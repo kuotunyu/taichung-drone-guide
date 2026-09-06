@@ -5,13 +5,21 @@
 // 一個——實測交付資料有 586 對重疊、其中 250 對是市府場域 x 民航局空域,罰則差一個
 // 量級,被吃掉的可能正好是重的那個(docs/ROADMAP.md R2-P2-3)。
 import type maplibregl from "maplibre-gl";
-import { otherLegalHits, resolveClickHits, type ClickHit, type ClickLayerIds } from "../clickResolver.ts";
+import {
+  otherLegalHits,
+  resolveClickHits,
+  type ClickHit,
+  type ClickLayerIds,
+  type HitMetaLookup,
+} from "../clickResolver.ts";
 import { buildOtherHitsHtml } from "../panel.ts";
 
 export interface MapClickDeps {
   map: maplibregl.Map;
   panel: HTMLElement;
   layerIds: ClickLayerIds;
+  /** 命中的嚴重度與 bbox 面積(計畫 18 Task 3):由 dataIndex 提供 */
+  meta: HitMetaLookup;
   /** 把主選取套用到選取狀態與面板 */
   applyHit(hit: ClickHit): void;
   /** 「此點另有」清單上要顯示的文字 */
@@ -23,10 +31,10 @@ export function wireMapClick(deps: MapClickDeps): void {
 
   map.on("click", (event) => {
     // 只查真的存在的圖層:民航局圖層可能沒載入,B 段也可能還沒把圖層加上去。
-    const layers = Object.values(layerIds).filter(
+    const layers = [layerIds.markers, layerIds.airspace, ...layerIds.zones, layerIds.districts].filter(
       (id): id is string => id !== null && map.getLayer(id) !== undefined,
     );
-    const hits = resolveClickHits(map.queryRenderedFeatures(event.point, { layers }) as never, layerIds);
+    const hits = resolveClickHits(map.queryRenderedFeatures(event.point, { layers }) as never, layerIds, deps.meta);
     const primary = hits[0];
     if (!primary) return;
     deps.applyHit(primary);
@@ -44,6 +52,11 @@ export function wireMapClick(deps: MapClickDeps): void {
     if (!button) return;
     const [kind, ...rest] = (button.getAttribute("data-map-hit") ?? "").split(":");
     const id = rest.join(":");
-    if ((kind === "zone" || kind === "airspace") && id) deps.applyHit({ kind, id });
+    if ((kind === "zone" || kind === "airspace") && id) {
+      // meta 查得到才切換:ClickHit 現在帶 severity / specificity(計畫 18 Task 3)。
+      // 這整段是計畫 12 的過渡實作,Task 5 會換成 wireHitAccordion。
+      const found = kind === "zone" ? deps.meta.zoneMeta(id) : deps.meta.airspaceMeta(id);
+      if (found) deps.applyHit({ kind, id, severity: found.severity, specificity: found.specificity });
+    }
   });
 }

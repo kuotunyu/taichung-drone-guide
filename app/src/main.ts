@@ -639,7 +639,8 @@ async function mountMap(data: MapData): Promise<void> {
   const clickLayerIds = {
     markers: MARKERS_LAYER_ID,
     airspace: caaCollection ? CAA_AIRSPACE_FILL_LAYER_ID : null,
-    zones: OFFICIAL_ZONES_FILL_LAYER_ID,
+    // 陣列:Task 8 起市府場域有多個圖層(polygon / 大場域 / 低 zoom 的點),任一命中都算場域
+    zones: [OFFICIAL_ZONES_FILL_LAYER_ID],
     districts: DISTRICTS_FILL_LAYER_ID,
   };
 
@@ -671,6 +672,7 @@ async function mountMap(data: MapData): Promise<void> {
     map,
     panel: byId("mapDetailPanel"),
     layerIds: clickLayerIds,
+    meta: index,
     applyHit,
     hitLabel,
   });
