@@ -45,3 +45,33 @@ test("詳情面板被重繪之後,圖例與圖層開關仍在", async ({ page })
   await expect(page.locator("#mapLegend")).toBeAttached();
   await expect(page.locator("#mapLayerToggles")).toBeAttached();
 });
+
+// 這三條守的就是「用 #mapBoard 提高特異度」會踩到的坑:它會蓋掉 @media 內用
+// class 寫的單欄與直式比例規則。實測踩過一次——1024px 地圖從 940 縮到 582、
+// 375px 被壓成 52x612,而當時全套 E2E 仍然全綠(既有測試只驗高度不驗寬度)。
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 800],
+  [375, 812],
+] as const) {
+  test(`${width}px:地圖至少佔版面主體,且無水平溢出`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await installMapMocks(page);
+    await page.goto("/");
+    await waitForAppReady(page);
+    const m = await page.evaluate(() => {
+      const map = document.querySelector("#map")?.getBoundingClientRect();
+      const board = document.querySelector("#mapBoard")?.getBoundingClientRect();
+      return {
+        mapW: map?.width ?? 0,
+        mapH: map?.height ?? 0,
+        boardW: board?.width ?? 0,
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+    expect(m.overflow, "整頁不得有水平捲軸").toBe(false);
+    // 地圖寬度至少要吃到整塊 board 的一半以上(改前 1920 下只有 61%)
+    expect(m.mapW / m.boardW, `map ${m.mapW} / board ${m.boardW}`).toBeGreaterThan(0.5);
+    expect(m.mapH, `地圖高度 ${m.mapH}`).toBeGreaterThanOrEqual(380);
+  });
+}

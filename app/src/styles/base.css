@@ -2695,3 +2695,43 @@ td {
 .map-side-rail .map-legend {
   margin: 0;
 }
+
+/* 右欄從 minmax(380px, 0.82fr) 改成固定區間:它裝的是詳情面板 + 圖例 + 圖層開關,
+   這些內容有自然的易讀寬度,再寬只是把空白撐大(改前實測寬 507、高 237)。
+   地圖欄改 minmax(0, 1fr) 吃掉其餘全部,螢幕越寬地圖分到越多。
+
+   掛在 #mapBoard 而不是 .official-map-board:那個 class 同時也是 #gps-check
+   的容器,改它會把 GPS 查詢結果欄一起從 507px 縮到 340px。 */
+#mapBoard {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+}
+
+/* 高度改用視窗比例而不是 16/9 的等比。16/9 的問題是「地圖越窄就越矮」——
+   欄寬被右欄吃掉之後,地圖高度也跟著被吃掉兩次。clamp 的三個值:
+   下限 480px 保證矮視窗(筆電 768px 高)仍可操作;68vh 是主要值;
+   上限 820px 免得在 4K 直立螢幕上變成一條過長的走廊。
+   放大燈箱不受影響——#mapBoard.is-enlarged .maplibre-container 的特異度
+   (1 id + 2 class)高於這裡的 (1 id + 1 class),仍然是 height: 100%。 */
+#mapBoard .maplibre-container {
+  aspect-ratio: auto;
+  height: clamp(480px, 68vh, 820px);
+}
+
+/* 上面兩條用 #mapBoard 提高特異度換來的代價:它們也蓋掉了 @media (max-width: 1180px)
+   內 `.official-map-board { grid-template-columns: 1fr }` 的單欄規則,以及計畫 13 為
+   375px 訂的 `.maplibre-container { aspect-ratio: 4/5; min-height: 420px }`。
+   實測後果:1024px 地圖從 940 縮到 582、820px 從 732 縮到 374、
+   375px 直接被壓成 52x612。兩條都要用同樣的特異度寫回來。 */
+@media (max-width: 1180px) {
+  #mapBoard {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  #mapBoard .maplibre-container {
+    height: auto;
+    aspect-ratio: 4 / 5;
+    min-height: 420px;
+  }
+}
