@@ -1424,6 +1424,9 @@ summary {
 }
 
 /* Density pass: reduce dead space and make each viewport carry more useful controls. */
+/* 刻意不與前面那 2 份合併(計畫 13):第一份與這一份之間夾著 @media (max-width: 1180px) 與 (max-width: 820px) 內的 .site-header,
+   同樣涉及 .site-header。把區塊搬到這裡會反過來蓋掉那個 @media 覆寫。
+   實測過:合併 .site-header 讓 820px/375px 的頁首從單欄變三欄。 */
 .site-header {
   padding: 12px 36px;
 }
@@ -1469,6 +1472,9 @@ summary {
   font-size: 0.98rem;
 }
 
+/* 刻意不與前面那 2 份合併(計畫 13):第一份與這一份之間夾著 @media (max-width: 820px) 內的 .section-shell,
+   同樣涉及 .section-shell。把區塊搬到這裡會反過來蓋掉那個 @media 覆寫。
+   實測過:合併 .site-header 讓 820px/375px 的頁首從單欄變三欄。 */
 .section-shell {
   width: min(1440px, calc(100% - 44px));
   padding: 30px 0;
@@ -1511,6 +1517,9 @@ summary {
   line-height: 1.58;
 }
 
+/* 刻意不與前面那 2 份合併(計畫 13):第一份與這一份之間夾著 @media (max-width: 1180px) 內的 .panel-grid,
+   同樣涉及 .panel-grid。把區塊搬到這裡會反過來蓋掉那個 @media 覆寫。
+   實測過:合併 .site-header 讓 820px/375px 的頁首從單欄變三欄。 */
 .panel-grid {
   grid-template-columns: minmax(560px, 1.08fr) minmax(360px, 0.92fr);
   gap: 18px;
@@ -1560,6 +1569,9 @@ h2 {
   line-height: 1.6;
 }
 
+/* 刻意不與前面那 2 份合併(計畫 13):第一份與這一份之間夾著 @media (max-width: 820px) 內的 .card 與一條 .kpi-card, .card 群組規則,
+   同樣涉及 .card。把區塊搬到這裡會反過來蓋掉那個 @media 覆寫。
+   實測過:合併 .site-header 讓 820px/375px 的頁首從單欄變三欄。 */
 .card {
   padding: 20px;
 }
@@ -1632,6 +1644,9 @@ select {
   min-height: 230px;
 }
 
+/* 刻意不與前面那 2 份合併(計畫 13):第一份與這一份之間夾著 @media (max-width: 820px) 內的 .filters,
+   同樣涉及 .filters。把區塊搬到這裡會反過來蓋掉那個 @media 覆寫。
+   實測過:合併 .site-header 讓 820px/375px 的頁首從單欄變三欄。 */
 .filters {
   gap: 12px;
   margin-bottom: 14px;
@@ -1647,6 +1662,9 @@ select {
   gap: 14px;
 }
 
+/* 刻意不與前面那 2 份合併(計畫 13):第一份與這一份之間夾著 @media (max-width: 820px) 內的 .checklist-summary,
+   同樣涉及 .checklist-summary。把區塊搬到這裡會反過來蓋掉那個 @media 覆寫。
+   實測過:合併 .site-header 讓 820px/375px 的頁首從單欄變三欄。 */
 .checklist-summary {
   grid-template-columns: 150px 1fr;
 }
