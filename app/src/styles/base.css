@@ -22,21 +22,6 @@ html {
   scroll-padding-top: 88px;
 }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  background:
-    linear-gradient(115deg, transparent 0 78%, rgba(0, 139, 122, 0.08) 78% 79%, transparent 79% 100%),
-    linear-gradient(90deg, rgba(28, 102, 214, 0.06) 1px, transparent 1px),
-    linear-gradient(0deg, rgba(0, 139, 122, 0.055) 1px, transparent 1px),
-    linear-gradient(180deg, var(--bg), var(--bg-2));
-  background-size: 100% 100%, 42px 42px, 42px 42px, 100% 100%;
-  color: var(--text);
-  font-family: var(--font);
-  font-size: 1rem;
-  line-height: 1.72;
-  text-rendering: optimizeLegibility;
-}
 
 a {
   color: inherit;
@@ -91,21 +76,6 @@ button {
   min-width: 0;
 }
 
-.brand-mark {
-  display: grid;
-  width: 54px;
-  height: 54px;
-  place-items: center;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--accent) 24%, transparent), transparent),
-    var(--surface-2);
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 1.05rem;
-  font-weight: 900;
-}
 
 .brand strong,
 .brand span {
@@ -117,12 +87,6 @@ button {
   line-height: 1.25;
 }
 
-.brand div > span {
-  margin-top: 2px;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.86rem;
-}
 
 .quick-nav {
   display: flex;
@@ -212,15 +176,6 @@ button {
   box-shadow: var(--shadow);
 }
 
-.eyebrow {
-  margin: 0 0 14px;
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 0.95rem;
-  font-weight: 900;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
 
 h1,
 h2,
@@ -264,9 +219,6 @@ p {
   align-items: start;
 }
 
-.section-heading {
-  max-width: 760px;
-}
 
 .section-heading p:not(.eyebrow) {
   color: var(--muted);
@@ -284,10 +236,6 @@ p {
   padding: 26px;
 }
 
-.risk-form {
-  display: grid;
-  gap: 18px;
-}
 
 label span,
 .filters span {
@@ -362,18 +310,6 @@ a:focus-visible {
   min-height: 100%;
 }
 
-.score-ring {
-  display: grid;
-  width: 190px;
-  height: 190px;
-  place-items: center;
-  margin-bottom: 22px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at center, var(--surface) 56%, transparent 58%),
-    conic-gradient(var(--accent) var(--score-deg, 0deg), var(--chart-track) 0);
-  box-shadow: var(--shadow-soft);
-}
 
 .score-ring strong {
   font-family: var(--mono);
@@ -496,9 +432,6 @@ a:focus-visible {
   font-size: 1.03rem;
 }
 
-.table-card {
-  margin-top: 20px;
-}
 
 .card-title-row,
 .table-toolbar,
@@ -956,15 +889,6 @@ summary {
 /* Second-pass visual direction: flight operations console */
 
 
-body {
-  position: relative;
-  background:
-    linear-gradient(128deg, transparent 0 56%, rgba(199, 121, 18, 0.08) 56.2% 56.9%, transparent 57.2% 100%),
-    linear-gradient(43deg, transparent 0 64%, rgba(23, 87, 184, 0.08) 64.2% 64.8%, transparent 65% 100%),
-    repeating-linear-gradient(90deg, rgba(0, 127, 115, 0.055) 0 1px, transparent 1px 48px),
-    repeating-linear-gradient(0deg, rgba(23, 87, 184, 0.04) 0 1px, transparent 1px 48px),
-    linear-gradient(180deg, var(--bg), var(--bg-2));
-}
 
 body::before {
   content: "";
@@ -984,13 +908,6 @@ body::before {
     color-mix(in srgb, var(--surface) 92%, transparent);
 }
 
-.brand-mark {
-  position: relative;
-  background: var(--runway);
-  color: #ffffff;
-  border-color: transparent;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-}
 
 .brand-mark::after {
   content: "";
@@ -1023,10 +940,6 @@ body::before {
   position: relative;
 }
 
-.section-heading {
-  position: relative;
-  padding-left: 24px;
-}
 
 .section-heading::before {
   content: "";
@@ -1082,12 +995,6 @@ body::before {
   top: 104px;
 }
 
-.risk-form {
-  border-top: 6px solid var(--accent);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 30%),
-    var(--surface);
-}
 
 .risk-form > label {
   padding: 14px;
@@ -1121,10 +1028,6 @@ select {
   border-top: 6px solid var(--accent-3);
 }
 
-.score-ring {
-  margin-inline: auto;
-  border: 10px solid var(--surface-2);
-}
 
 .badge {
   letter-spacing: 0;
@@ -1199,9 +1102,6 @@ select {
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
-.table-card {
-  border-top: 6px solid var(--runway);
-}
 
 table {
   border-collapse: separate;
@@ -1351,9 +1251,24 @@ details {
 }
 
 /* Readability correction from screenshot feedback */
+/* 三份合併為一(計畫 13);位置留在原本最後一份的地方。
+   注意:第二份的 background 簡寫會把 background-size 重設成 auto,所以第一份那行
+   background-size 在合併後**不能保留**——它原本就已經被蓋掉了,寫回來會改變背景。 */
 body {
+  margin: 0;
+  min-width: 320px;
+  position: relative;
+  background:
+    linear-gradient(128deg, transparent 0 56%, rgba(199, 121, 18, 0.08) 56.2% 56.9%, transparent 57.2% 100%),
+    linear-gradient(43deg, transparent 0 64%, rgba(23, 87, 184, 0.08) 64.2% 64.8%, transparent 65% 100%),
+    repeating-linear-gradient(90deg, rgba(0, 127, 115, 0.055) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, rgba(23, 87, 184, 0.04) 0 1px, transparent 1px 48px),
+    linear-gradient(180deg, var(--bg), var(--bg-2));
+  color: var(--text);
+  font-family: var(--font);
   font-size: 1.05rem;
   line-height: 1.78;
+  text-rendering: optimizeLegibility;
 }
 
 
@@ -1373,9 +1288,6 @@ p,
   line-height: 1.75;
 }
 
-.eyebrow {
-  font-size: 1.02rem;
-}
 
 .brand strong,
 .quick-nav a,
@@ -1387,9 +1299,6 @@ p,
   font-size: 1.08rem;
 }
 
-.brand div > span {
-  font-size: 0.94rem;
-}
 
 .kpi-card span,
 label span,
@@ -1479,9 +1388,20 @@ summary {
   padding-bottom: 24px;
 }
 
+/* 3 份合併為一(計畫 13);位置留在原本最後一份的地方。 */
 .score-ring {
+  display: grid;
   width: 154px;
   height: 154px;
+  place-items: center;
+  margin-bottom: 22px;
+  margin-inline: auto;
+  border: 10px solid var(--surface-2);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, var(--surface) 56%, transparent 58%),
+    conic-gradient(var(--accent) var(--score-deg, 0deg), var(--chart-track) 0);
+  box-shadow: var(--shadow-soft);
 }
 
 .score-ring strong {
@@ -1508,16 +1428,34 @@ summary {
   padding: 12px 36px;
 }
 
+/* 三份合併為一(計畫 13);位置留在原本最後一份的地方。
+   border 的效果值是 1px solid transparent:第一份寫 var(--line-strong),
+   第二份用 border-color: transparent 蓋掉,合併後直接寫成效果值。 */
 .brand-mark {
+  position: relative;
+  display: grid;
   width: 44px;
   height: 44px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--runway);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-family: var(--mono);
+  font-size: 1.05rem;
+  font-weight: 900;
 }
 
 .brand strong {
   font-size: 1rem;
 }
 
+/* 3 份合併為一(計畫 13);位置留在原本最後一份的地方。 */
 .brand div > span {
+  margin-top: 2px;
+  color: var(--muted);
+  font-family: var(--mono);
   font-size: 0.86rem;
 }
 
@@ -1544,9 +1482,16 @@ summary {
   scroll-margin-top: 88px;
 }
 
+/* 三份合併為一(計畫 13)。margin 簡寫 0 0 14px 之後被 margin-bottom: 8px 蓋掉,
+   合併後直接寫成效果值 margin: 0 0 8px。 */
 .eyebrow {
-  margin-bottom: 8px;
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-family: var(--mono);
   font-size: 0.86rem;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-transform: uppercase;
 }
 
 /* 四份合併為一(計畫 13)。效果值以「後蓋前」算出,位置留在原本最後一份的地方——
@@ -1588,7 +1533,10 @@ summary {
   top: auto;
 }
 
+/* 3 份合併為一(計畫 13);位置留在原本最後一份的地方。 */
 .section-heading {
+  position: relative;
+  max-width: 760px;
   padding-left: 18px;
 }
 
@@ -1616,9 +1564,15 @@ h2 {
   padding: 20px;
 }
 
+/* 3 份合併為一(計畫 13);位置留在原本最後一份的地方。 */
 .risk-form {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  border-top: 6px solid var(--accent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 30%),
+    var(--surface);
 }
 
 .risk-form .toggle-grid,
@@ -1683,8 +1637,10 @@ select {
   margin-bottom: 14px;
 }
 
+/* 3 份合併為一(計畫 13);位置留在原本最後一份的地方。 */
 .table-card {
   margin-top: 14px;
+  border-top: 6px solid var(--runway);
 }
 
 .checklist-groups {
