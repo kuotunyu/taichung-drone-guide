@@ -23,16 +23,17 @@ import {
 } from "./data/content.ts";
 import { demoZones } from "./data/demoZones.ts";
 import { createMapDataIndex } from "./map/dataIndex.ts";
+import { wireZoneBrowser } from "./map/wiring/zoneBrowser.ts";
+import { wireApplyToChecker } from "./map/wiring/applyToChecker.ts";
+import { createLayerGate, waitForStyle } from "./map/wiring/lifecycle.ts";
 import { createSelectionCoordinator } from "./map/selectionCoordinator.ts";
 import { buildMapLegendGroups } from "./map/controllers/legend.ts";
 import { createLayerToggleController } from "./map/controllers/layerToggles.ts";
 import { createViewControls } from "./map/controllers/viewControls.ts";
 import { createTerrainController } from "./map/controllers/terrain.ts";
 import { populateLandmarkSelect } from "./map/controllers/landmarkSelect.ts";
-import { bindZoneSelect } from "./map/controllers/zoneSelect.ts";
 import { createViewportPersistence, restoreCamera } from "./map/controllers/viewport.ts";
 import { createSearchController } from "./map/controllers/search.ts";
-import { bindApplyToChecker } from "./map/controllers/applyToChecker.ts";
 import { createGpsController } from "./map/controllers/gps.ts";
 import { createDataStatusController } from "./map/controllers/dataStatus.ts";
 import { loadValidatedGeoJson } from "./data/loader.ts";
@@ -61,15 +62,11 @@ import {
 // createMapEngine 動態載入(見 loadMapData):它是唯一實際引入 maplibre-gl 執行期程式碼的模組
 // (其餘 map/* 檔案只以 `import type` 引用 maplibregl 型別,建置時會被消除),
 // 動態載入讓 maplibre-gl(~1MB)獨立成一個 chunk,不拖慢首屏其餘 10 個 section 的載入。
-import { DISTRICTS_FILL_LAYER_ID, addDistrictsLayers } from "./map/layers/districts.ts";
-import { addGpsMarkerLayer, setGpsMarkerPoint } from "./map/layers/gpsMarker.ts";
-import { MARKERS_LAYER_ID, addMarkersLayer, applyLevelFilter } from "./map/layers/markers.ts";
-import { OFFICIAL_ZONES_FILL_LAYER_ID, addOfficialZonesLayers } from "./map/layers/officialZones.ts";
-import {
-  CAA_AIRSPACE_FILL_LAYER_ID,
-  addCaaAirspaceLayers,
-} from "./map/layers/caaAirspace.ts";
-import { repaintAllLayers } from "./map/layers/repaint.ts";
+import { DISTRICTS_FILL_LAYER_ID } from "./map/layers/districts.ts";
+import { setGpsMarkerPoint } from "./map/layers/gpsMarker.ts";
+import { MARKERS_LAYER_ID, applyLevelFilter } from "./map/layers/markers.ts";
+import { OFFICIAL_ZONES_FILL_LAYER_ID } from "./map/layers/officialZones.ts";
+import { CAA_AIRSPACE_FILL_LAYER_ID } from "./map/layers/caaAirspace.ts";
 import { currentMapTheme, paletteFor, type MapTheme } from "./map/palette.ts";
 import { createMapEnlargeController } from "./map/enlarge.ts";
 import {
@@ -81,28 +78,19 @@ import {
   createMarkerSelection,
   createOfficialZoneSelection,
 } from "./map/interactions.ts";
-import { otherLegalHits, resolveClickHits, type ClickHit } from "./map/clickResolver.ts";
+import { type ClickHit } from "./map/clickResolver.ts";
+import { wireMapClick } from "./map/wiring/mapClick.ts";
+import { createPanelRenderers } from "./map/wiring/panelRenderers.ts";
+import { addAllMapLayers } from "./map/wiring/mapLayers.ts";
 import { computeViewBounds } from "./map/views.ts";
 import { featureBbox } from "./core/geo.ts";
 import {
-  buildDistrictPanel,
-  buildCaaAirspacePanel,
   buildLegendHtml,
-  buildNoSelectionPanel,
-  buildOfficialZonePanel,
-  buildOtherHitsHtml,
-  buildRiskPointPanel,
-  buildZoneSelectOptionsHtml,
 } from "./map/panel.ts";
 import { loadMapState, saveMapState } from "./map/mapState.ts";
 
 import { buildKpiCards, computeKpiCards, heroOfficialState, heroRiskScore } from "./sections/kpis.ts";
-import {
-  buildRiskResult,
-  getPrimaryDistrict,
-  inferRiskFlagsFromText,
-  readRiskInput,
-} from "./sections/riskChecker.ts";
+import { buildRiskResult, readRiskInput } from "./sections/riskChecker.ts";
 import { buildRuleCards } from "./sections/ruleCards.ts";
 import {
   buildTopZonesList,
@@ -437,7 +425,7 @@ async function mountMap(data: MapData): Promise<void> {
   const map = createMapEngine("map");
   const savedMapState = loadMapState();
 
-  let palette = paletteFor(currentMapTheme());
+  const palette = paletteFor(currentMapTheme());
 
   // ---- A 段:不需要底圖 style 就能做的接線 ----
   // 底圖(OpenFreeMap)不可達時 style.load 永遠不來。接手時整個 mountMap 都排在它後面,
@@ -446,12 +434,8 @@ async function mountMap(data: MapData): Promise<void> {
   //
   // 圖層還沒加時呼叫 setFeatureState / setFilter 會拋錯,所以這類動作先排隊,
   // B 段完成後補做:面板文字立刻出現,地圖上的高亮晚一點到。
-  let layersReady = false;
-  const pendingAfterLayers: (() => void)[] = [];
-  function whenLayersReady(action: () => void): void {
-    if (layersReady) action();
-    else pendingAfterLayers.push(action);
-  }
+  const layerGate = createLayerGate();
+  const whenLayersReady = layerGate.whenReady;
 
   const districtSelection = createDistrictSelection(map, districtCollection.features);
   const pointSelection = createMarkerSelection(map, pointCollection.features);
@@ -499,34 +483,14 @@ async function mountMap(data: MapData): Promise<void> {
         clear: () => whenLayersReady(() => zoneSelection.clear()),
       },
     },
-    render: {
-      district: (name) => {
-        const district = index.district(name);
-        if (!district) return null;
-        const relatedZones = filterZones(demoZones, { district: name, zoneType: "", riskLevel: "" });
-        return buildDistrictPanel(name, district.group, relatedZones);
-      },
-      point: (id) => {
-        const point = index.point(id);
-        return point ? buildRiskPointPanel(point) : null;
-      },
-      zone: (id) => {
-        const zone = index.zone(id);
-        return zone
-          ? buildOfficialZonePanel(
-              zone,
-              zoneCollection.metadata.sourceUrl,
-              metadata.officialSnapshot.officialMapUrl,
-              zoneCountPhrase(),
-            )
-          : null;
-      },
-      airspace: (name) => {
-        const airspace = index.airspace(name);
-        return airspace ? buildCaaAirspacePanel(airspace, metadata.officialSnapshot.officialMapUrl) : null;
-      },
-      none: buildNoSelectionPanel,
-    },
+    render: createPanelRenderers({
+      index,
+      demoZones,
+      filterZones,
+      zoneSourceUrl: zoneCollection.metadata.sourceUrl,
+      officialMapUrl: metadata.officialSnapshot.officialMapUrl,
+      zoneCountPhrase,
+    }),
     setPanel: (html) => setHtml("mapDetailPanel", html),
     persist: (patch) => saveMapState({ ...loadMapState(), ...patch }),
     onDistrictChosen: (name) => {
@@ -553,21 +517,15 @@ async function mountMap(data: MapData): Promise<void> {
   });
 
   // ---- 官方場域下拉(514 處 + 民航局 4 處)----
-  // 鍵盤使用者選取官方場域的唯一路徑:接手時只有 canvas 點擊,沒有任何鍵盤入口。
-  const zoneSelect = byId<HTMLSelectElement>("mapZoneSelect");
-  zoneSelect.insertAdjacentHTML(
-    "beforeend",
-    buildZoneSelectOptionsHtml(zoneCollection.features, caaCollection?.features ?? []),
-  );
-  bindZoneSelect(zoneSelect, {
+  wireZoneBrowser({
+    select: byId<HTMLSelectElement>("mapZoneSelect"),
+    zones: zoneCollection.features,
+    airspace: caaCollection?.features ?? [],
     onZone: (id) => {
       whenLayersReady(() => zoneSelection.select(id, { fly: true }));
       coordinator.selectZone(id);
     },
-    onAirspace: (name) => {
-      // 民航局只有 4 筆,線性 find 可接受(市府 514 處走 dataIndex 的 Map)。
-      const feature = caaCollection?.features.find((f) => f.properties.name === name);
-      if (!feature) return;
+    onAirspace: (feature) => {
       const [minLon, minLat, maxLon, maxLat] = featureBbox(feature);
       map.fitBounds(
         [
@@ -576,7 +534,7 @@ async function mountMap(data: MapData): Promise<void> {
         ],
         { padding: 48, duration: 600 },
       );
-      coordinator.selectAirspace(name);
+      coordinator.selectAirspace(feature.properties.name);
     },
   });
 
@@ -607,38 +565,15 @@ async function mountMap(data: MapData): Promise<void> {
   });
 
   // ---- 帶入風險檢查器(行政區 + 風險標記 + 官方場域共用面板,依 data-attribute 分流)----
-  function applyInferredFlags(inferenceText: string): void {
-    const nightInput = document.getElementById("nightInput") as HTMLInputElement;
-    const flags = inferRiskFlagsFromText(inferenceText, nightInput.checked);
-    (document.getElementById("airportInput") as HTMLInputElement).checked = flags.nearAirport;
-    (document.getElementById("crowdInput") as HTMLInputElement).checked = flags.nearCrowd;
-    (document.getElementById("roadInput") as HTMLInputElement).checked = flags.nearRoad;
-    (document.getElementById("buildingInput") as HTMLInputElement).checked = flags.nearBuilding;
-    nightInput.checked = flags.isNight;
-    state.lastRisk = calculateRisk(readRiskInput(), demoZones);
-    renderRiskResultSection();
-    renderKpisSection();
-    renderInsightsSection();
-  }
-
-  bindApplyToChecker({
+  wireApplyToChecker({
     panel: byId("mapDetailPanel"),
     index,
-    onDistrict: (name) => {
-      setDistrictSelectValue(name);
+    setDistrictSelectValue,
+    onChanged: () => {
       state.lastRisk = calculateRisk(readRiskInput(), demoZones);
       renderRiskResultSection();
       renderKpisSection();
       renderInsightsSection();
-    },
-    onPoint: (point) => {
-      const primaryDistrict = getPrimaryDistrict(point.district);
-      if (primaryDistrict) setDistrictSelectValue(primaryDistrict);
-      applyInferredFlags([point.title, point.district, point.category, point.reason].join(" "));
-    },
-    onZone: (zone) => {
-      if (zone.district) setDistrictSelectValue(zone.district);
-      applyInferredFlags([zone.name, zone.district, zone.restrictionText].join(" "));
     },
   });
 
@@ -668,15 +603,8 @@ async function mountMap(data: MapData): Promise<void> {
   // 等 'style.load'(樣式解析完成)而非 'load'(額外等待初始視窗圖磚實際渲染完畢)——
   // 加自訂 source/layer 只需要樣式就緒,不需要等圖磚畫完。
   const STYLE_TIMEOUT_MS = 8000;
-  const styleReady = new Promise<void>((resolve) => {
-    if (map.isStyleLoaded()) resolve();
-    else map.once("style.load", () => resolve());
-  });
-  const timedOut = await Promise.race([
-    styleReady.then(() => false),
-    new Promise<boolean>((resolve) => setTimeout(() => resolve(true), STYLE_TIMEOUT_MS)),
-  ]);
-  if (timedOut) {
+  const style = waitForStyle(map, STYLE_TIMEOUT_MS);
+  if (await style.timedOut) {
     // 第 6 節規則 5:不能靜默。底圖不是資料——GPS 判定與場域面板都還能用,要講清楚,
     // 不能讓使用者以為整個工具壞了,也不能讓空白地圖被讀成「這裡沒有限制」。
     byId("mapDataStatus").insertAdjacentHTML(
@@ -684,26 +612,19 @@ async function mountMap(data: MapData): Promise<void> {
       '<span class="data-status-line">底圖暫時無法載入(可能是網路或 OpenFreeMap 服務問題);' +
         "GPS 查詢與場域下拉不受影響,底圖恢復後會自動出現。</span>",
     );
-    await styleReady; // 真的到了再補 B 段;永遠不到就停在這裡,A 段已經可用
+    await style.ready; // 真的到了再補 B 段;永遠不到就停在這裡,A 段已經可用
   }
   perfMark("map:style-loaded");
-  addDistrictsLayers(map, districtCollection, palette);
-  addOfficialZonesLayers(map, zoneCollection, palette);
-  if (caaCollection) addCaaAirspaceLayers(map, caaCollection, palette);
-  addMarkersLayer(map, pointCollection, palette);
-  addGpsMarkerLayer(map, palette);
+  repaintMapLayers = addAllMapLayers(map, palette, {
+    districts: districtCollection,
+    zones: zoneCollection,
+    points: pointCollection,
+    caa: caaCollection,
+  });
   perfMark("map:layers-added");
 
-  // 主題切換時重繪:MapLibre 的 paint 屬性不吃 CSS 變數,必須主動更新。
-  repaintMapLayers = (theme) => {
-    palette = paletteFor(theme);
-    repaintAllLayers(map, palette);
-  };
-
   // 圖層就緒:把 A 段排隊的高亮/篩選補做完。
-  layersReady = true;
-  for (const action of pendingAfterLayers) action();
-  pendingAfterLayers.length = 0;
+  layerGate.markReady();
 
   // hover 高亮仍是 per-layer;click 改成**一個** handler 看全部命中。
   // 舊做法是三個 per-layer click handler 靠註冊順序「最後贏」,同一點落在兩個法律範圍
@@ -745,32 +666,12 @@ async function mountMap(data: MapData): Promise<void> {
     return airspace ? `${airspace.color} ${airspace.name}` : hit.id;
   }
 
-  map.on("click", (event) => {
-    const layers = Object.values(clickLayerIds).filter(
-      (id): id is string => id !== null && map.getLayer(id) !== undefined,
-    );
-    const hits = resolveClickHits(
-      map.queryRenderedFeatures(event.point, { layers }) as never,
-      clickLayerIds,
-    );
-    const primary = hits[0];
-    if (!primary) return;
-    applyHit(primary);
-    const others = otherLegalHits(hits).map((hit) => ({
-      kind: hit.kind as "zone" | "airspace",
-      id: hit.id,
-      label: hitLabel(hit),
-    }));
-    if (others.length) byId("mapDetailPanel").insertAdjacentHTML("afterbegin", buildOtherHitsHtml(others));
-  });
-
-  // 清單裡的按鈕:切換主選取。用事件委派,因為面板內容每次選取都會被整個換掉。
-  byId("mapDetailPanel").addEventListener("click", (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLElement>("[data-map-hit]");
-    if (!button) return;
-    const [kind, ...rest] = (button.getAttribute("data-map-hit") ?? "").split(":");
-    const id = rest.join(":");
-    if ((kind === "zone" || kind === "airspace") && id) applyHit({ kind, id });
+  wireMapClick({
+    map,
+    panel: byId("mapDetailPanel"),
+    layerIds: clickLayerIds,
+    applyHit,
+    hitLabel,
   });
 
   if (import.meta.env.DEV) {
