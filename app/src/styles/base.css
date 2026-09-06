@@ -2537,3 +2537,66 @@ td {
     gap: 8px 12px;
   }
 }
+
+/* ---- 可收合的教學/demo 區塊(2026-09-06)----
+   使用者選擇把教學與 demo 內容「降級為可收合」而不是刪除:作品集敘事保留,
+   但預設不佔捲動。實測 375px 下這五個區塊佔全頁 68%(50,152 px 中的 34,314 px)。
+   用原生 details/summary:鍵盤可操作、螢幕閱讀器有 disclosure 語意、沒有 JS 也能展開。 */
+.section-fold {
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+.section-fold-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: baseline;
+  padding: 18px 20px;
+  cursor: pointer;
+  list-style: none;
+}
+
+/* 預設三角標記在 Safari 走 ::-webkit-details-marker,兩個都關掉,改用自己的箭頭 */
+.section-fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+.section-fold-summary::after {
+  content: "▾";
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 1.2rem;
+  transition: transform 0.16s ease;
+}
+
+.section-fold[open] > .section-fold-summary::after {
+  transform: rotate(180deg);
+}
+
+.section-fold-summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* summary 內的 heading 不要再帶自己的外距,否則收合列會過高 */
+.section-fold-summary .section-heading {
+  margin: 0;
+  padding-left: 0;
+}
+
+.fold-badge {
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.section-fold-body {
+  padding: 0 20px 20px;
+}
