@@ -988,9 +988,9 @@ body::before {
   align-items: stretch;
 }
 
-#risk-checker .section-heading,
-#checklist .section-heading,
-#quiz .section-heading {
+/* checklist 與 quiz 的 heading 2026-09-06 起搬進 <summary>,收合列本身不捲動,
+   sticky 沒有意義還會讓收合列高度跳動,所以只留 #risk-checker。 */
+#risk-checker .section-heading {
   position: sticky;
   top: 104px;
 }

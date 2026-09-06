@@ -262,24 +262,31 @@
         </details>
       </section>
 
-      <section class="section-shell panel-grid" id="checklist">
-        <div class="section-heading">
-          <p class="eyebrow">Pre-flight Checklist</p>
-          <h2>飛行前 checklist</h2>
-          <p>勾選狀態會保存在 localStorage，可重設或匯出 CSV。</p>
-          <div class="inline-actions">
-            <button type="button" class="ghost-action" id="resetChecklist">重設 checklist</button>
-            <button type="button" class="ghost-action" id="exportChecklist">匯出 checklist CSV</button>
+      <section class="section-shell" id="checklist">
+        <details class="section-fold">
+          <summary class="section-fold-summary">
+            <div class="section-heading">
+              <p class="eyebrow">Pre-flight Checklist</p>
+              <h2>飛行前 checklist</h2>
+              <p>勾選狀態會保存在 localStorage，可重設或匯出 CSV。</p>
+            </div>
+            <span class="fold-badge">教學內容</span>
+          </summary>
+          <div class="section-fold-body panel-grid">
+            <div class="inline-actions">
+              <button type="button" class="ghost-action" id="resetChecklist">重設 checklist</button>
+              <button type="button" class="ghost-action" id="exportChecklist">匯出 checklist CSV</button>
+            </div>
+            <div class="card checklist-summary">
+              <div id="checklistGauge"></div>
+              <div>
+                <h3 id="checklistPercentText">0% 完成</h3>
+                <p id="checklistWarning">必要項目尚未完成。</p>
+              </div>
+            </div>
+            <div class="checklist-groups" id="checklistGroups"></div>
           </div>
-        </div>
-        <div class="card checklist-summary">
-          <div id="checklistGauge"></div>
-          <div>
-            <h3 id="checklistPercentText">0% 完成</h3>
-            <p id="checklistWarning">必要項目尚未完成。</p>
-          </div>
-        </div>
-        <div class="checklist-groups" id="checklistGroups"></div>
+        </details>
       </section>
 
       <section class="section-shell" id="scenario-analysis">
@@ -307,19 +314,26 @@
         </details>
       </section>
 
-      <section class="section-shell panel-grid" id="quiz">
-        <div class="section-heading">
-          <p class="eyebrow">Safety Quiz</p>
-          <h2>安全知識測驗</h2>
-          <p>10 題選擇題，提交後顯示分數與錯題解析。</p>
-          <div class="inline-actions">
-            <button type="button" class="ghost-action" id="resetQuiz">重新測驗</button>
+      <section class="section-shell" id="quiz">
+        <details class="section-fold">
+          <summary class="section-fold-summary">
+            <div class="section-heading">
+              <p class="eyebrow">Safety Quiz</p>
+              <h2>安全知識測驗</h2>
+              <p>10 題選擇題，提交後顯示分數與錯題解析。</p>
+            </div>
+            <span class="fold-badge">教學內容</span>
+          </summary>
+          <div class="section-fold-body panel-grid">
+            <div class="inline-actions">
+              <button type="button" class="ghost-action" id="resetQuiz">重新測驗</button>
+            </div>
+            <form class="card quiz-card" id="quizForm"></form>
+            <aside class="card quiz-result" id="quizResult" aria-live="polite">
+              <p class="muted">尚未作答。</p>
+            </aside>
           </div>
-        </div>
-        <form class="card quiz-card" id="quizForm"></form>
-        <aside class="card quiz-result" id="quizResult" aria-live="polite">
-          <p class="muted">尚未作答。</p>
-        </aside>
+        </details>
       </section>
 
       <section class="section-shell" id="data-tables">

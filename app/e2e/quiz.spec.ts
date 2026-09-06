@@ -4,11 +4,15 @@
 import { expect, test } from "@playwright/test";
 import { installMapMocks } from "./helpers/mocks.ts";
 
+// 2026-09-06 起這一節預設收合(使用者選的「降級為可收合」),要先展開才點得到。
+// 這是刻意的行為變更,不是為了讓測試過而放寬斷言。
+
 const QUIZ_IDS = Array.from({ length: 10 }, (_, i) => `quiz-${String(i + 1).padStart(3, "0")}`);
 
 test("作答評分:滿分、扣分解析、重新測驗", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");
+  await page.locator("#quiz > details.section-fold > summary").click();
   await expect(page.locator("#quizResult")).toContainText("尚未作答");
 
   for (const id of QUIZ_IDS) {

@@ -9,6 +9,7 @@ import { expect, test } from "@playwright/test";
 import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
 
 const FOLDED_DEMO = ["insights", "zone-analysis", "scenario-analysis"];
+const FOLDED_ALL = [...FOLDED_DEMO, "checklist", "quiz"];
 
 const foldOf = (id: string): string => `#${id} > details.section-fold`;
 const summaryOf = (id: string): string => `${foldOf(id)} > summary.section-fold-summary`;
@@ -70,4 +71,14 @@ test("展開場域分析後,篩選器可用且會重繪清單", async ({ page })
   await expect(page.locator("#zoneDistrictFilter")).toBeVisible();
   await page.locator("#zoneDistrictFilter").selectOption({ index: 1 });
   await expect(page.locator("#zoneTableBody")).toBeVisible();
+});
+
+test("收合列裡沒有按鈕(按鈕放 summary 會連帶觸發展開收合)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  for (const id of FOLDED_ALL) {
+    await expect(page.locator(`${summaryOf(id)} button`), id).toHaveCount(0);
+    await expect(page.locator(foldOf(id)), id).toHaveJSProperty("open", false);
+  }
 });
