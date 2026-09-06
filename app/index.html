@@ -195,64 +195,71 @@
       </section>
 
       <section class="section-shell" id="zone-analysis">
-        <div class="section-heading">
-          <p class="eyebrow">Taichung Risk Zones</p>
-          <h2>臺中風險場域分析</h2>
-          <p>以下為教學 demo data，不是真實完整禁航區資料。</p>
-        </div>
-        <div class="filters card">
-          <label>
-            <span>行政區</span>
-            <select id="zoneDistrictFilter"></select>
-          </label>
-          <label>
-            <span>場域類型</span>
-            <select id="zoneTypeFilter"></select>
-          </label>
-          <label>
-            <span>風險等級</span>
-            <select id="zoneRiskFilter"></select>
-          </label>
-        </div>
-        <div class="analysis-grid">
-          <div class="card">
-            <h3>高風險場域 Top 10</h3>
-            <ol class="top-list" id="topZones"></ol>
+        <details class="section-fold">
+          <summary class="section-fold-summary">
+            <div class="section-heading">
+              <p class="eyebrow">Taichung Risk Zones</p>
+              <h2>臺中風險場域分析</h2>
+              <p>以下為教學 demo data，不是真實完整禁航區資料。</p>
+            </div>
+            <span class="fold-badge">教學示意，非官方資料</span>
+          </summary>
+          <div class="section-fold-body">
+            <div class="filters card">
+              <label>
+                <span>行政區</span>
+                <select id="zoneDistrictFilter"></select>
+              </label>
+              <label>
+                <span>場域類型</span>
+                <select id="zoneTypeFilter"></select>
+              </label>
+              <label>
+                <span>風險等級</span>
+                <select id="zoneRiskFilter"></select>
+              </label>
+            </div>
+            <div class="analysis-grid">
+              <div class="card">
+                <h3>高風險場域 Top 10</h3>
+                <ol class="top-list" id="topZones"></ol>
+              </div>
+              <div class="card">
+                <h3>各類場域風險數量</h3>
+                <div id="zoneTypeChart"></div>
+              </div>
+              <div class="card">
+                <h3>各行政區風險場域數量</h3>
+                <div id="districtChart"></div>
+              </div>
+              <div class="card">
+                <h3>需要官方查詢比例</h3>
+                <div id="officialCheckChart"></div>
+              </div>
+            </div>
+            <div class="card table-card">
+              <div class="card-title-row">
+                <h3>風險場域資料表</h3>
+                <button type="button" class="ghost-action" id="exportFilteredZones">匯出目前篩選 CSV</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>名稱</th>
+                      <th>行政區</th>
+                      <th>類型</th>
+                      <th>風險</th>
+                      <th>官方查詢</th>
+                      <th>建議</th>
+                    </tr>
+                  </thead>
+                  <tbody id="zoneTableBody"></tbody>
+                </table>
+              </div>
+            </div>
           </div>
-          <div class="card">
-            <h3>各類場域風險數量</h3>
-            <div id="zoneTypeChart"></div>
-          </div>
-          <div class="card">
-            <h3>各行政區風險場域數量</h3>
-            <div id="districtChart"></div>
-          </div>
-          <div class="card">
-            <h3>需要官方查詢比例</h3>
-            <div id="officialCheckChart"></div>
-          </div>
-        </div>
-        <div class="card table-card">
-          <div class="card-title-row">
-            <h3>風險場域資料表</h3>
-            <button type="button" class="ghost-action" id="exportFilteredZones">匯出目前篩選 CSV</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>名稱</th>
-                  <th>行政區</th>
-                  <th>類型</th>
-                  <th>風險</th>
-                  <th>官方查詢</th>
-                  <th>建議</th>
-                </tr>
-              </thead>
-              <tbody id="zoneTableBody"></tbody>
-            </table>
-          </div>
-        </div>
+        </details>
       </section>
 
       <section class="section-shell panel-grid" id="checklist">
@@ -276,21 +283,28 @@
       </section>
 
       <section class="section-shell" id="scenario-analysis">
-        <div class="section-heading">
-          <p class="eyebrow">Scenario Analysis</p>
-          <h2>情境範例分析</h2>
-        </div>
-        <div class="filters card compact-filter">
-          <label>
-            <span>排序</span>
-            <select id="scenarioSort">
-              <option value="score-desc">風險分數高到低</option>
-              <option value="score-asc">風險分數低到高</option>
-              <option value="district-asc">行政區 A 到 Z</option>
-            </select>
-          </label>
-        </div>
-        <div class="scenario-grid" id="scenarioCards"></div>
+        <details class="section-fold">
+          <summary class="section-fold-summary">
+            <div class="section-heading">
+              <p class="eyebrow">Scenario Analysis</p>
+              <h2>情境範例分析</h2>
+            </div>
+            <span class="fold-badge">教學示意，非官方資料</span>
+          </summary>
+          <div class="section-fold-body">
+            <div class="filters card compact-filter">
+              <label>
+                <span>排序</span>
+                <select id="scenarioSort">
+                  <option value="score-desc">風險分數高到低</option>
+                  <option value="score-asc">風險分數低到高</option>
+                  <option value="district-asc">行政區 A 到 Z</option>
+                </select>
+              </label>
+            </div>
+            <div class="scenario-grid" id="scenarioCards"></div>
+          </div>
+        </details>
       </section>
 
       <section class="section-shell panel-grid" id="quiz">
@@ -346,7 +360,7 @@
               <p class="eyebrow">Auto Insights</p>
               <h2>自動洞察區</h2>
             </div>
-            <span class="fold-badge">教學示意,非官方資料</span>
+            <span class="fold-badge">教學示意，非官方資料</span>
           </summary>
           <div class="section-fold-body">
             <div class="insight-grid" id="insightList"></div>
