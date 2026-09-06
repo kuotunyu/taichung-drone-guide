@@ -26,7 +26,7 @@
 | 前端 | Vite 8 + TypeScript 6(strict)+ MapLibre GL 5 + zod 4;無框架;PWA(vite-plugin-pwa);Node 22(`app/.nvmrc`) |
 | 資料 | Python 3.9.13(`pipeline/.venv`,`pipeline/.python-version`)+ PyMuPDF + shapely + pyshp + requests;requirements 已釘死版本 |
 | 版控 | git,分支 `master`(**不要改名**,理由見第 6 節第 12 條)。**沒有 remote、沒有雲端 CI**(使用者 2026-09-05 決定暫不放 GitHub);關卡改以本機強制(`app/scripts/verify-all.mjs` 三層 + pre-commit hook + deploy 前置) |
-| 開網站 | 線上:https://taichung-drone-guide.pages.dev。本機開發:`cd app && npm run dev`(或雙擊根目錄 `打開新版網站.bat`,那只是 dev server 啟動器) |
+| 開網站 | 線上:https://taichung-drone-guide.pages.dev。本機開發:`cd app && npm run dev`(或雙擊根目錄 `啟動本機開發伺服器.bat`) |
 | 部署 | `cd app && npm run deploy`(= `npm run verify` 七道關卡 + `wrangler pages deploy`)→ `npm run deploy:verify`(**16 項**線上驗證)。首次在新機器要 `npx wrangler login` |
 | 資料更新 | **換期當天照 `docs/RUNBOOK-資料換期.md`**(給負責人本人,每步都有「應該看到什麼」);原理說明在 `app/README.md`〈資料更新〉 |
 
@@ -122,7 +122,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P2-3 | 三層 fill 重疊時 click 依註冊順序「最後贏」,同一點落在 2 個場域只看得到 1 個(第一輪 P3-2,未處理) | `app/src/main.ts:498-503`;`interactions.ts:185` 註解明說「不做 queryRenderedFeatures」 | ✅ **12 已完成並上線**(2026-09-06)。三個 per-layer handler 換成一個 `map.on("click")` + `queryRenderedFeatures` + `resolveClickHits`;其餘命中列在面板「此點另有 N 項」可切換。`scripts/find-overlaps.mjs` 實測交付資料有 **586 對重疊、其中 250 對是市府場域 × 民航局空域** |
 | R2-P2-4 | 底圖不可達時整個地圖 UI(含 GPS、場域下拉)不會初始化——`await style.load` 之後才接線(第一輪 P3-3,未處理)。GPS 判定根本不需要底圖 | `app/src/main.ts:406-411` | ✅ **12 已完成並上線**(2026-09-06)。`mountMap()` 拆成 A 段(不需要 style:GPS、場域下拉、搜尋、視角、還原狀態)與 B 段(需要圖層);B 段等 style.load 但加 8 秒逾時,逾時就在資料橫幅明說底圖沒載到(規則 5),底圖之後到了會自動補掛圖層。`e2e/basemapDown.spec.ts` 把底圖 abort 掉驗證整條路徑 |
 | R2-P2-5 | 375px 版面不溢出,但地圖只有 **351×197 px**(`aspect-ratio: 16/9` 沒有行動版例外),幾乎不能操作 | `base.css:2305-2309`;2026-09-05 實機截圖 | ✅ **13 已完成**(2026-09-06)。<=480px 改 `aspect-ratio: 4/5` + `min-height: 420px`,375px 下地圖從 **287x320 → 287x420**。**原本記的「351x197」是錯的**——`.maplibre-container` 本來就有 min-height: 320px。E2E `responsive.spec.ts` 加一條守門(#map 高度 >= 380px) |
-| R2-P2-6 | `如何開啟網站.md` 與 `打開新版網站.bat` 的定位已變(網站上線了,它們只是 dev server 啟動器),文件第一段已改但檔名與 .bat 內文仍像「這是開網站的方法」 | 根目錄 | 14 |
+| R2-P2-6 | `如何開啟網站.md` 與 `打開新版網站.bat` 的定位已變(網站上線了,它們只是 dev server 啟動器),文件第一段已改但檔名與 .bat 內文仍像「這是開網站的方法」 | 根目錄 | ✅ **14 已完成**(2026-09-06)。`.bat` 改名為 `啟動本機開發伺服器.bat`,title 與 echo 都明說「這是本機開發伺服器,正式站在 pages.dev」;說明檔的重新上線那段改指向 RUNBOOK |
 
 ### P3 — 有更好
 
