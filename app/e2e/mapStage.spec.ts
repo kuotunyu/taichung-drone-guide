@@ -75,3 +75,31 @@ for (const [width, height] of [
     expect(m.mapH, `地圖高度 ${m.mapH}`).toBeGreaterThanOrEqual(380);
   });
 }
+
+test("寬螢幕:地圖區塊比其他區塊寬(full-bleed),窄螢幕則與其他區塊齊寬", async ({ page }) => {
+  await installMapMocks(page);
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/");
+  await waitForAppReady(page);
+  const wide = await page.evaluate(() => ({
+    mapSection: document.querySelector("#taichung-map")?.getBoundingClientRect().width ?? 0,
+    other: document.querySelector("#risk-checker")?.getBoundingClientRect().width ?? 0,
+    overflow: document.documentElement.scrollWidth > window.innerWidth,
+  }));
+  expect(wide.mapSection, `地圖 ${wide.mapSection} / 其他 ${wide.other}`).toBeGreaterThan(wide.other);
+  expect(wide.overflow).toBe(false);
+
+  // ≤1180px 不套 full-bleed:上一次把版面規則掛在 id 上,連帶蓋掉 @media 內用 class
+  // 寫的窄螢幕規則,375px 的地圖被壓成 52x612。這裡守著「窄螢幕與其他區塊齊寬」。
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await waitForAppReady(page);
+  const narrow = await page.evaluate(() => ({
+    mapSection: document.querySelector("#taichung-map")?.getBoundingClientRect().width ?? 0,
+    other: document.querySelector("#risk-checker")?.getBoundingClientRect().width ?? 0,
+    overflow: document.documentElement.scrollWidth > window.innerWidth,
+  }));
+  expect(narrow.mapSection).toBe(narrow.other);
+  expect(narrow.overflow).toBe(false);
+});

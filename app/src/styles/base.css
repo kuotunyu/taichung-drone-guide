@@ -2735,3 +2735,24 @@ td {
     min-height: 420px;
   }
 }
+
+/* ---- 地圖區塊 full-bleed(2026-09-06)----
+   使用者:地圖是最想看的內容。其餘區塊維持 .section-shell 的 1440px,只有地圖這一塊
+   放寬到 1720——刻意讓它比別人寬,是「這一塊是主角」的版面語言。
+
+   只在 >=1181px 套用。上一次(計畫 17 Task 2)把欄寬掛在 #mapBoard 上,id 特異度
+   連帶蓋掉 @media 內用 class 寫的規則,375px 的地圖被壓成 52x612。這裡的
+   #taichung-map 同樣會蓋掉 @media (max-width: 820px) 內的
+   `.section-shell { width: min(100% - 24px, 1440px) }`,所以直接用 min-width
+   把作用範圍關在桌機,不去跟窄螢幕的規則比特異度。 */
+@media (min-width: 1181px) {
+  #taichung-map {
+    width: min(1720px, calc(100% - 32px));
+  }
+
+  /* 區塊變寬之後,說明段落跟著被拉到約 1200px 寬,一行塞進太多字反而難讀。
+     本文欄維持在易讀寬度,多出來的寬度全部給地圖。 */
+  .map-command-header > div:first-child p:not(.eyebrow) {
+    max-width: 78ch;
+  }
+}
