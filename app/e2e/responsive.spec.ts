@@ -43,3 +43,18 @@ test("375px:地圖高度至少 380px(16/9 在窄螢幕只剩約 197px,連縮放�
   const box = await page.locator("#map").boundingBox();
   expect(box?.height ?? 0, `實得 ${box?.width}x${box?.height}`).toBeGreaterThanOrEqual(380);
 });
+
+// R2-P2-7:.quick-nav 在 @media (max-width: 1180px) 內原本是 display: none,
+// 等於平板與手機完全沒有跳段入口,而收合之後全頁仍有 11 個區塊、約 20 個畫面。
+test("375px:跳段導覽看得見且可用(原本是 display: none)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  const nav = page.locator(".quick-nav");
+  await expect(nav).toBeVisible();
+  await expect(nav.locator("a").first()).toBeVisible();
+  // 導覽自己可以橫向捲,但不得把整頁撐出水平捲軸
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(overflow).toBe(false);
+});

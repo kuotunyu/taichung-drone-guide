@@ -801,8 +801,24 @@ summary {
     grid-template-columns: 1fr auto;
   }
 
+  /* 原本是 display: none,等於平板與手機完全沒有跳段入口——實測 375px 下全頁 11 個區塊、
+     收合前 62 個畫面(R2-P2-7)。改成可橫向捲動的一列 chip:不佔垂直空間,
+     overflow-x 掛在自己身上所以不會把整頁撐出水平捲軸。 */
   .quick-nav {
-    display: none;
+    display: flex;
+    /* 基礎規則是 flex-wrap: wrap,這裡一定要蓋掉:不蓋的話 375px 下它會折成三列、
+       吃掉 138px 的頁首高度,overflow-x 永遠不會有作用。 */
+    flex-wrap: nowrap;
+    gap: 8px;
+    grid-column: 1 / -1;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: thin;
+  }
+
+  .quick-nav a {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
 
   .panel-grid {
@@ -812,6 +828,27 @@ summary {
   .checklist-groups,
   .wide-card {
     grid-column: auto;
+  }
+}
+
+/* 頁首是 sticky 的,加進去的每一列都會永久吃掉視窗高度。導覽用 grid-column: 1 / -1
+   佔滿一整列之後,自動配置會把主題切換鈕再擠到下一列(實測 1024px 下
+   grid-template-columns 變成 `930px 0px`、頁首 80 → 206px;375px 下 139 → 203px,
+   佔 812px 視窗的 25%)。這一段把品牌與切換鈕明確釘在第一列,導覽獨佔第二列,
+   375px 量到頁首回到 141px——等於在不加高 sticky 頁首的前提下多了一列跳段導覽。 */
+@media (max-width: 1180px) {
+  .brand {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .theme-toggle {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .quick-nav {
+    grid-row: 2;
   }
 }
 
@@ -825,12 +862,25 @@ summary {
     font-size: 2.1rem;
   }
 
-  .site-header {
-    grid-template-columns: 1fr;
+  /* 原本這裡是 `grid-template-columns: 1fr` + 切換鈕滿寬,頁首三列共 139px。
+     2026-09-06 補跳段導覽:若照 ≤1180 的排法再加一列會變成 203px、佔 812px 視窗
+     的 25%——sticky 頁首吃掉四分之一畫面。這裡改成品牌獨佔第一列(≤820 把品牌
+     擠成兩欄它會折行,實測只省 12px 還更難看),導覽與切換鈕併第二列,
+     導覽自己橫捲。實測頁首 141px,跟加導覽之前的 139px 幾乎一樣。 */
+  .brand {
+    grid-column: 1 / -1;
+  }
+
+  .quick-nav {
+    grid-row: 2;
+    grid-column: 1;
+    min-width: 0;
   }
 
   .theme-toggle {
-    width: 100%;
+    grid-row: 2;
+    grid-column: 2;
+    width: auto;
   }
 
   .section-shell {
@@ -2580,8 +2630,13 @@ td {
   outline-offset: 2px;
 }
 
-/* summary 內的 heading 不要再帶自己的外距,否則收合列會過高 */
+/* summary 內的 heading 不要再帶自己的外距,否則收合列會過高。
+   position: relative 是必要的,不是裝飾:.section-heading::before 是一條絕對定位的
+   7px 強調色bar,沒有這行它會退回去對 .section-shell(position: relative)定位,
+   變成沿著整個區塊拉一條長軌——checklist / quiz 原本靠 sticky 提供定位脈絡,
+   heading 搬進 summary、sticky 拿掉之後就會漏掉。 */
 .section-fold-summary .section-heading {
+  position: relative;
   margin: 0;
   padding-left: 0;
 }
