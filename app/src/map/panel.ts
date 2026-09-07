@@ -97,8 +97,14 @@ export function buildDataStatusHtml(inputs: DataStatusInputs): string {
   // 側欄 foot 只有兩行的高度,所以先給一行摘要;完整句子(含聯合場域、本期異動、鮮度提示)
   // 收進同一個元素內的 <details>——textContent 仍然含版次與日期,dataStatus.spec 與部署
   // 驗證第 12 項的契約不變(規格 §4.2)。
+  //
+  // 計畫 19:「正式官方資料」前綴在正式資料時省略。1440 側欄 358px 實測,加了它摘要行會
+  // 折成兩行(foot 因此 110px),而那五個字沒有增加資訊——完整句子就在下面的 <details>
+  // 裡(smoke / pwaOffline 仍斷言它存在)。**樣本資料時一定要印**:那是「這不是正式資料」
+  // 的警示,不是裝飾,寧可折行也不能藏(規則 5 的精神)。
   const summary =
-    `${statusLabel} ${zones.announcementVersion} · ${numberText(zones.zoneCount)} 處 · ` +
+    (zones.sample ? `${statusLabel} ` : "") +
+    `${zones.announcementVersion} · ${numberText(zones.zoneCount)} 處 · ` +
     (caa ? `民航局 ${caa.fetchedAt.slice(0, 10)}` : "民航局未載入");
   return (
     `<span class="map-sheet__status-line">${escapeHtml(summary)}</span>` +

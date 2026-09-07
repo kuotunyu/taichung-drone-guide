@@ -76,6 +76,18 @@ describe("buildDataStatusHtml", () => {
   const fresh = { overdue: false, message: "" };
   const caa = { layerTitle: "交通部民航局空域範圍", featureCount: 4, fetchedAt: "2026-09-04T17:00:00+00:00" };
 
+  // 計畫 19:摘要行必須一行。1440 側欄 358px 實測,加上「正式官方資料 」前綴會折成兩行
+  // (foot 因此 110px)。前綴在展開的 <details> 裡仍在——smoke / pwaOffline 斷言它存在。
+  // 樣本資料時前綴保留:那是「這不是正式資料」的警示,不能藏。
+  it("摘要行:正式資料省略「正式官方資料」前綴;樣本資料保留", () => {
+    const summaryOf = (html: string) => html.match(/map-sheet__status-line">([^<]*)</)![1];
+    const official = buildDataStatusHtml({ zones: metadata, staleness: fresh, caa });
+    expect(summaryOf(official)).toBe("115年度第2次修正 · 517 處 · 民航局 2026-09-04");
+    expect(official).toContain("<strong>正式官方資料</strong>");
+    const sample = buildDataStatusHtml({ zones: { ...metadata, sample: true }, staleness: fresh, caa });
+    expect(summaryOf(sample)).toBe("樣本資料(非正式) 115年度第2次修正 · 517 處 · 民航局 2026-09-04");
+  });
+
   it("正式資料顯示「正式官方資料」與筆數,不誤植 sample 字樣", () => {
     const html = buildDataStatusHtml({ zones: metadata, staleness: fresh, caa });
     expect(html).toContain("正式官方資料");
