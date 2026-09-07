@@ -90,7 +90,8 @@ import { addAllMapLayers } from "./map/wiring/mapLayers.ts";
 import { computeViewBounds } from "./map/views.ts";
 import { featureBbox } from "./core/geo.ts";
 import { buildGpsPromptHtml, buildLegendHtml } from "./map/panel.ts";
-import { createMapSheet } from "./map/sheet.ts";
+import { createMapSheet, MOBILE_QUERY } from "./map/sheet.ts";
+import { createToolbarLayout } from "./map/controllers/toolbarLayout.ts";
 import { SHEET_EMPTY_HTML } from "./map/hitList.ts";
 import { loadMapState, saveMapState } from "./map/mapState.ts";
 
@@ -727,6 +728,17 @@ async function mountMap(data: MapData): Promise<void> {
   }
 
   // ---- 圖例與圖層開關 ----
+  // ---- 窄螢幕把兩個下拉與等級篩選搬進「⋯」選單(規格 §8)----
+  // 不是 display: none:#mapZoneSelect 是 514 處官方場域唯一的鍵盤 / 清單入口,
+  // 藏掉等於手機使用者完全沒有辦法瀏覽場域(WCAG 2.1.1,見 toolbarLayout.ts 註解)。
+  if (typeof window.matchMedia === "function") {
+    createToolbarLayout(window.matchMedia(MOBILE_QUERY), {
+      anchor: document.querySelector(".map-toolbar__more")!,
+      menuAnchor: byId("mapViewFilter"),
+      items: [byId("mapPointSelect"), byId("mapZoneSelect"), byId("mapLevelFilter")],
+    });
+  }
+
   // ---- 圖層浮窗的開合(規格 §7):預設收合,狀態進 mapState ----
   const layersPopover = byId<HTMLDetailsElement>("mapLayersPopover");
   layersPopover.open = loadMapState().layersOpen === true;
