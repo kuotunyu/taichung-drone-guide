@@ -65,6 +65,7 @@ test("點在重疊處:兩項都列出、紅區(面積小)排第一且展開,點�
   await jumpAndClick(page, OVERLAP, 15, [
     { layer: "official-zones-fill", min: 1 },
     { layer: "caa-airspace-fill", min: 1 },
+    { layer: "districts-fill", min: 1 },
   ]);
 
   const list = page.locator("#mapHitList");
@@ -92,10 +93,13 @@ test("使用者的中科案例:市府禁止區排第一,清泉崗 200 呎黃區�
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
-  // 三個市府場域都要畫出來才點,否則會斷言到一份還在補齊的清單
+  // 命中的每一層都要畫出來才點,否則會斷言到一份還在補齊的清單。
+  // districts-fill 一定要等:副標的行政區名來自它,2026-09-06 全套並行時就是因為
+  // 少等這一層,#mapSheetSubtitle 收到空字串(單獨跑則永遠來得及,看不出問題)。
   await jumpAndClick(page, ZHONGKE, 14, [
     { layer: "official-zones-fill", min: 3 },
     { layer: "caa-airspace-fill", min: 1 },
+    { layer: "districts-fill", min: 1 },
   ]);
 
   const items = page.locator("#mapHitList details.hit");

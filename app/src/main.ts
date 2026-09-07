@@ -715,6 +715,13 @@ async function mountMap(data: MapData): Promise<void> {
   }
 
   // ---- 圖例與圖層開關 ----
+  // ---- 圖層浮窗的開合(規格 §7):預設收合,狀態進 mapState ----
+  const layersPopover = byId<HTMLDetailsElement>("mapLayersPopover");
+  layersPopover.open = loadMapState().layersOpen === true;
+  layersPopover.addEventListener("toggle", () => {
+    saveMapState({ ...loadMapState(), layersOpen: layersPopover.open });
+  });
+
   setHtml("mapLegend", buildLegendHtml(buildMapLegendGroups(zoneCollection, caaCollection)));
   createLayerToggleController(map, {
     container: byId("mapLayerToggles"),

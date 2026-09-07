@@ -110,3 +110,15 @@ describe("mapState 持久化", () => {
     expect(loadMapState()).toEqual(DEFAULTS);
   });
 });
+
+describe("layersOpen(計畫 18:圖層浮窗開合)", () => {
+  beforeEach(() => localStorage.clear());
+  it("是 optional 欄位:舊資料沒有它時 loadMapState 不補預設值(收合)", () => {
+    saveMapState({ ...DEFAULTS });
+    expect("layersOpen" in loadMapState()).toBe(false);
+  });
+  it("round-trip", () => {
+    saveMapState({ ...DEFAULTS, layersOpen: true });
+    expect(loadMapState().layersOpen).toBe(true);
+  });
+});

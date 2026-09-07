@@ -51,3 +51,40 @@ describe("createSearchController", () => {
     await vi.waitFor(() => expect(results.textContent).toContain("找不到"));
   });
 });
+
+describe("下拉的收合(計畫 18:結果浮在搜尋框下方,要能關)", () => {
+  async function openList() {
+    vi.mocked(searchPlace).mockResolvedValueOnce([one, two]);
+    const mounted = mount();
+    (document.getElementById("i") as HTMLInputElement).value = "大";
+    (document.getElementById("f") as HTMLFormElement).requestSubmit();
+    await vi.waitFor(() =>
+      expect(mounted.results.querySelectorAll("[data-search-result-index]")).toHaveLength(2),
+    );
+    return mounted;
+  }
+
+  it("按 Esc 清空結果", async () => {
+    const { results } = await openList();
+    document.getElementById("i")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(results.innerHTML).toBe("");
+  });
+
+  it("點表單外面清空結果;點表單裡面不清", async () => {
+    const { results } = await openList();
+    document.getElementById("i")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(results.querySelectorAll("[data-search-result-index]")).toHaveLength(2);
+    document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(results.innerHTML).toBe("");
+  });
+
+  // 陷阱:選一筆結果之後 choose() 會把 innerHTML 換成確認文字,原本那顆按鈕就從 DOM 拿掉了。
+  // 「點外面就收起」若掛在冒泡階段,輪到它時 results.contains(button) 已經是 false,
+  // 於是它會把剛寫好的確認文字清掉。掛在 document 的捕獲階段才判得對(按鈕還在)。
+  it("點結果選定之後,確認文字不會被「點外面」的收合邏輯清掉", async () => {
+    const { results, onResult } = await openList();
+    results.querySelector<HTMLElement>('[data-search-result-index="1"]')!.click();
+    expect(onResult).toHaveBeenCalledWith(two);
+    expect(results.textContent).toContain("已定位到");
+  });
+});

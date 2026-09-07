@@ -227,7 +227,9 @@ html {
   top: calc(100% + 8px);
   left: 0;
   z-index: 6;
-  width: min(420px, 100%);
+  /* 規格 §7:寬同搜尋框。原本寫死 420px,1440 下搜尋框是 486——下拉比框窄 66px */
+  width: 100%;
+  /* 一列 39px,320 剛好八列(規格 §7:最多顯示 8 筆後捲動) */
   max-height: 320px;
   overflow: auto;
 }
@@ -242,19 +244,38 @@ html {
   background: var(--surface);
   font-size: 0.92rem;
 }
+/* .reason-list 在內文區是「一則理由一張卡」(li 各自 15px 內距 + 邊框 + 底色 + 12px 間距)。
+   那個尺度用在工具列下拉上,一列會變成 86px 高,320px 只放得下 3.7 筆——規格 §7 要 8 筆。
+   這裡的 li 只是列的容器,按鈕本身才是列。與 Task 5 的 p/.muted/.notice 是同一類問題:
+   內文區的排版尺度漏進密集的介面元件。 */
 .map-toolbar__dropdown .reason-list {
+  gap: 0;
+  margin: 0;
   padding: 4px;
   list-style: none;
+}
+.map-toolbar__dropdown .reason-list li {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: inherit;
 }
 .map-toolbar__dropdown .reason-list li + li {
   border-top: 1px solid var(--line);
 }
 .map-toolbar__dropdown .ghost-action {
+  /* display: flex 不能省——.ghost-action 是 inline-block,justify-content 在它身上無效,
+     於是 <button> 的瀏覽器預設 text-align: center 生效,搜尋結果會置中(2026-09-06 實測),
+     而站上其他地方一律靠左。 */
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
   width: 100%;
   min-height: 36px;
-  justify-content: flex-start;
   border: 0;
   background: transparent;
+  text-align: left;
 }
 .map-toolbar__dropdown .meta-pill {
   margin-right: 6px;

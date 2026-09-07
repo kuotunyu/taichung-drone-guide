@@ -28,6 +28,8 @@ export interface MapStateV2 {
    * 缺席的鍵一律視為開啟——新增圖層時舊使用者不會莫名少一層。
    */
   visibleLayers: Record<string, boolean>;
+  /** 計畫 18:圖層浮窗是否展開。optional,缺席 = 收合;不升版。 */
+  layersOpen?: boolean;
 }
 
 function defaultState(): MapStateV2 {

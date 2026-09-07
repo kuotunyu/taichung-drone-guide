@@ -38,4 +38,22 @@ export function createSearchController(deps: SearchControllerDeps): void {
     const result = lastResults[Number(button.getAttribute("data-search-result-index"))];
     if (result) choose(result);
   });
+
+  // 下拉浮在搜尋框下方(計畫 18):Esc 或點到表單與結果之外就收起。
+  // 選定結果後不收——確認文字「已定位到:…」留著給使用者看(mapSearch.spec 守著它)。
+  deps.input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") deps.results.innerHTML = "";
+  });
+  // 捕獲階段,不是冒泡:點結果按鈕時上面那個 handler 會把 innerHTML 換成確認文字,
+  // 按鈕就從 DOM 拿掉了;冒泡階段輪到這裡時 results.contains(button) 已經是 false,
+  // 會把剛寫好的確認文字清掉。捕獲階段先跑,那時按鈕還在。
+  document.addEventListener(
+    "click",
+    (event) => {
+      const target = event.target as Node;
+      if (deps.form.contains(target) || deps.results.contains(target)) return;
+      deps.results.innerHTML = "";
+    },
+    { capture: true },
+  );
 }
