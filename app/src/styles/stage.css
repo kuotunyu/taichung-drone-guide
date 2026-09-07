@@ -209,7 +209,12 @@ html {
   position: relative;
   display: flex;
   flex: 1 1 220px;
+  /* 上限 560px:只有「佔剩餘寬度」的話,1920 下工具列 1512px 會讓搜尋框長到 927px
+     (工具列的 61%),一個空的輸入框佔掉六成——那正是使用者要我們消滅的無效空白,
+     而且把右邊的下拉與篩選鈕推到 1,300px 外。1440 實測 490px,在上限之內不受影響,
+     所以這條只在 >=1600px 生效。下拉是 width: 100%,會跟著一起收。 */
   min-width: 160px;
+  max-width: 560px;
 }
 .map-toolbar__search input {
   width: 100%;
