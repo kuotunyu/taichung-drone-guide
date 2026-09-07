@@ -25,7 +25,7 @@
 
 | 項目 | 內容 |
 |---|---|
-| 目錄 | `app/`(前端)、`pipeline/`(資料)、`docs/`(文件)、`scripts/git-hooks/`(pre-commit);根目錄的 `index.html`/`css/`/`js/` 是**舊版 legacy,凍結不動**(保真測試的比對基準) |
+| 目錄 | `app/`(前端)、`pipeline/`(資料)、`docs/`(文件)、`scripts/git-hooks/`(pre-commit);根目錄的 `index.html`/`css/`/`js/` 是**舊版 legacy,凍結不動**——`app/tests/fixtures/generate-legacy-*.mjs` 會直接執行這些 legacy JS 產生保真 fixture,fixture 進版控且被 `charts.test.ts` / `data.test.ts` / `deliveredCopy.test.ts`(共 31 條)使用,刪掉就沒有「新舊逐位元一致」的證據。**`assets/` 已於 2026-09-07 刪除**:歸檔的 `docs/history/2026-07-03-PROJECT_RECOVERY_PLAN.md` 把它列在凍結清單裡,但它從接手前就是空的(只有 `.gitkeep`)、全專案零引用,空目錄沒有可比對的內容;負責人核准。那份歸檔文件不改(它是當時的紀錄) |
 | 前端 | Vite 8 + TypeScript 6(strict)+ MapLibre GL 5 + zod 4;無框架;PWA(vite-plugin-pwa);Node 22(`app/.nvmrc`) |
 | 資料 | Python 3.9.13(`pipeline/.venv`,`pipeline/.python-version`)+ PyMuPDF + shapely + pyshp + requests;requirements 已釘死版本 |
 | 版控 | git,分支 `master`(**不要改名**,理由見第 6 節第 12 條)。**沒有 remote、沒有雲端 CI**(使用者 2026-09-05 決定暫不放 GitHub);關卡改以本機強制(`app/scripts/verify-all.mjs` 三層 + pre-commit hook + deploy 前置) |

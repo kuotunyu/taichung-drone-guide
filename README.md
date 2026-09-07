@@ -28,15 +28,17 @@ taichung-drone-guide/
 ├── README.md
 ├── css/
 │   └── style.css
-├── js/
-│   ├── data.js
-│   ├── app.js
-│   ├── rules.js
-│   ├── charts.js
-│   └── utils.js
-└── assets/
-    └── .gitkeep
+└── js/
+    ├── data.js
+    ├── app.js
+    ├── rules.js
+    ├── charts.js
+    └── utils.js
 ```
+
+> `assets/` 在 2026-09-07 刪除:它從接手前就是空的(只有一個 `.gitkeep`),legacy 的
+> `index.html` / `css/` / `js/` 沒有任何一處引用它,新版 `app/` 也沒有。凍結清單裡列它
+> 是為了保護「比對基準」,但空目錄沒有可比對的內容。專案負責人 2026-09-07 核准刪除。
 
 ## 功能摘要
 
