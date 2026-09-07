@@ -455,7 +455,7 @@ compact 模式的設計);1920 的搜尋框佔 927px 看起來很空,但符合規
 
 ---
 
-**PWA 更新後的舊版問題已修(2026-09-07,`9f79e66`)。** 計畫 18 上線後使用者第一次開正式站,截圖全是計畫 18 之前的畫面(放大燈箱的「✕ 關閉」、「此點另有 N 項」膠囊、雙名稱 header)。原因:`vite-plugin-pwa` 預設注入的 `registerSW.js` 只做 `navigator.serviceWorker.register()`,`autoUpdate` 讓新 SW 接管,**但正在看的那一頁不會重新載入**——舊 SW 從預快取吐出舊 shell,要再 F5 一次才是新版。改成 `main.ts` 呼叫 `virtual:pwa-register` 的 `registerSW({ immediate: true })`:autoUpdate 模式下它在 `activated` 且 `isUpdate` 為真時 `window.location.reload()`,首次安裝不會 reload(讀過 `node_modules/vite-plugin-pwa/dist/client/build/register.js` 確認)。`vite.config.ts` 設 `injectRegister: false`,`tsconfig` 加 `vite-plugin-pwa/client` 型別。建置後 `dist/registerSW.js` 不再產出、`index.html` 不再引用它、reload 邏輯在主 chunk。**這一版上線後,回訪的使用者還會再看到一次舊版**(舊 SW 還在他們的瀏覽器裡,要等新 SW 接管才會 reload),之後每次部署就會自動換新。
+**PWA 更新後的舊版問題已修(2026-09-07,`9f79e66`)。** 計畫 18 上線後使用者第一次開正式站,截圖全是計畫 18 之前的畫面(放大燈箱的「✕ 關閉」、「此點另有 N 項」膠囊、雙名稱 header)。原因:`vite-plugin-pwa` 預設注入的 `registerSW.js` 只做 `navigator.serviceWorker.register()`,`autoUpdate` 讓新 SW 接管,**但正在看的那一頁不會重新載入**——舊 SW 從預快取吐出舊 shell,要再 F5 一次才是新版。改成 `main.ts` 呼叫 `virtual:pwa-register` 的 `registerSW({ immediate: true })`:autoUpdate 模式下它在 `activated` 且 `isUpdate` 為真時 `window.location.reload()`,首次安裝不會 reload(讀過 `node_modules/vite-plugin-pwa/dist/client/build/register.js` 確認)。`vite.config.ts` 設 `injectRegister: false`,`tsconfig` 加 `vite-plugin-pwa/client` 型別。建置後 `dist/registerSW.js` 不再產出、`index.html` 不再引用它、reload 邏輯在主 chunk。**2026-09-07 上線後由使用者實測確認**:打開正式站直接就是新版,不需要手動 F5(新 SW 接管時自動 reload)。部署為 Production / master / `13a51ba`,`deploy:verify` 16 項全過,正式站的 `index.html` 零處引用 `registerSW.js`、主 chunk 含 `isUpdate` 的 reload 邏輯。
 
 **19 已規劃(2026-09-07),待施工。** 使用者對新版的四點不滿(第 4 節 R2-P2-10)。計畫檔內有 1440 的逐項實測與目標值;施工順序:工具列 → 側欄清單 → foot → 地圖紅區 → 收尾與部署。
 
