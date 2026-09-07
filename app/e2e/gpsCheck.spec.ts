@@ -27,6 +27,9 @@ test.describe("已授權定位", () => {
     // 兩個官方查詢連結必須都在(教學工具的免責動線)
     await expect(result).toContainText("查看臺中市政府官方公告");
     await expect(result).toContainText("前往民航局無人機資訊系統查詢即時狀態");
+    // 定位查詢與點擊查詢共用側欄:head 換成「定位查詢」,點擊清單要被清掉(規格 §5.3)
+    await expect(page.locator("#mapSheetTitle")).toHaveText("定位查詢");
+    await expect(page.locator("#mapHitList")).toBeEmpty();
   });
 
   test("外點:兩段來源都回報未落在範圍內,處數取自 manifest", async ({ page, context }) => {
@@ -47,7 +50,12 @@ test.describe("已授權定位", () => {
     );
     // 民航局那一段也必須有明確結論,不能因為沒命中就整段消失
     await expect(result).toContainText("交通部民航局空域");
-    await expect(result).toContainText("本工具不會輸出「可以飛」或「合法」等結論");
+    await expect(result).toContainText("未落在本工具收錄的民航局空域範圍內");
+    // 免責聲明在側欄 foot 只出現一次(規格 §3 原則 4),不在結果裡
+    await expect(page.locator("#mapDetailPanel .map-sheet__disclaimer")).toContainText(
+      "不輸出「可以飛」或「合法」等結論",
+    );
+    await expect(result).not.toContainText("不輸出「可以飛」");
   });
 
   test("清泉崗跑道旁:市府圖層查無,但民航局紅區必須命中並顯示罰則", async ({ page, context }) => {
@@ -64,11 +72,9 @@ test.describe("已授權定位", () => {
     await expect(result).toContainText("臺中清泉崗機場");
     await expect(result).toContainText("紅區");
     await expect(result).toContainText("罰款30萬-150萬");
-    // 全程不得出現准駁用語(免責聲明句除外)
-    const text = (await result.innerText())
-      .split("本工具不會輸出")[0] as string;
-    expect(text).not.toContain("可以飛");
-    expect(text).not.toContain("合法");
+    // 規則 2:結果裡不得出現准駁用語。計畫 18 起免責聲明不在結果內(它在側欄 foot),
+    // 所以不必再先把那句切掉——整段直接掃。
+    await expect(result).not.toContainText(/可以飛|合法/);
   });
 });
 

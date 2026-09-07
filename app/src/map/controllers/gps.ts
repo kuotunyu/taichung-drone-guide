@@ -26,6 +26,10 @@ export interface GpsControllerDeps {
   setMarker(point: [number, number]): void;
   /** 寫結果或錯誤之前呼叫:側欄要清掉點擊清單、把標題換成「定位查詢」 */
   beforeRender?(): void;
+  /** 寫完之後呼叫:結果的高度只有寫進 DOM 才算得出來,側欄的捲動提示要重算。
+   *  少了這個,GPS 結果超出可視範圍時不會出現「下面還有」的漸層——正是使用者
+   *  2026-09-06 抱怨的「太下面的字根本看不到」。 */
+  afterRender?(): void;
 }
 
 export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run(point: [number, number]): void } {
@@ -38,10 +42,9 @@ export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run
     if (map.isStyleLoaded()) map.flyTo({ center: point, zoom: Math.max(map.getZoom(), 13), duration: 600 });
     // 兩份資料分開比對、分開呈現:市府範圍罰則 3 萬–15 萬,民航局範圍 30 萬–150 萬,
     // 混在一起講會讓使用者低估機場周邊的風險。
-    const zoneMatches = findMatchingZones(point, deps.zoneFeatures).map((f) => f.properties);
-    const caaMatches = deps.caaFeatures
-      ? findMatchingAirspace(point, deps.caaFeatures).map((f) => f.properties)
-      : [];
+    // 傳 feature 不是 properties:清單項要 bbox 面積當排序依據(規格 §5.1)
+    const zoneMatches = findMatchingZones(point, deps.zoneFeatures);
+    const caaMatches = deps.caaFeatures ? findMatchingAirspace(point, deps.caaFeatures) : [];
     deps.beforeRender?.();
     deps.resultElement.innerHTML = buildGpsResultHtml({
       point,
@@ -52,6 +55,7 @@ export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run
       officialMapUrl: deps.officialMapUrl,
       zoneCountPhrase: deps.zoneCountPhrase(),
     });
+    deps.afterRender?.();
   }
 
   deps.locateButton.addEventListener("click", () => {
@@ -61,6 +65,7 @@ export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run
         // 拒絕定位權限/逾時/不支援皆在此收斂,絕不讓 geolocation 的錯誤變成未處理的 rejection。
         deps.beforeRender?.();
         deps.resultElement.innerHTML = buildGpsErrorHtml(geolocationErrorMessage(error));
+        deps.afterRender?.();
       });
   });
 

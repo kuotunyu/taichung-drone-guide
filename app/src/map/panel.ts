@@ -12,7 +12,14 @@ import type {
   OfficialZoneFeature,
 } from "../data/schema.ts";
 import type { SearchResult } from "./search.ts";
-import { CAA_BADGE_CLASS, RESTRICTION_BADGE_CLASS, RESTRICTION_LABELS } from "./badges.ts";
+import { airspaceHitMeta, zoneHitMeta } from "./dataIndex.ts";
+import {
+  buildAirspaceHitItem,
+  buildHitListHtml,
+  buildZoneHitItem,
+  OFFICIAL_MAP_LINK_TEXT,
+  ZONE_SOURCE_LINK_TEXT,
+} from "./hitList.ts";
 import { VIEW_LABELS } from "./views.ts";
 
 const GROUP_LABELS: Record<DistrictGroup, string> = {
@@ -101,9 +108,11 @@ export function buildDataStatusHtml(inputs: DataStatusInputs): string {
     `,共 ${numberText(zones.zoneCount)} 處 / ${numberText(zones.featureCount)} 個圖徵${groupedNote}${changeNote}。</span>` +
     caaNote +
     stalenessHtml +
-    // 側欄 foot 只放一句核心承諾,涵蓋範圍的細節收在這裡(規格 §4.2:foot 是一行 + 一行)
-    '<span class="data-status-line">臨時管制、演習期間公告、活動性管制,以及各項飛行高度、' +
-    "距離與操作證規定不在比對範圍內。</span>" +
+    // 側欄 foot 只放一句核心承諾,涵蓋範圍的細節收在這裡(規格 §4.2:foot 是一行 + 一行)。
+    // 「土地所有權人另訂之規定」原本只在 GPS 結果卡的 UNCOVERED_NOTICE 裡,那張卡在
+    // 計畫 18 Task 6 併進清單後不再存在——那一項不能跟著消失,所以搬到這裡。
+    '<span class="data-status-line">臨時管制、演習期間公告、活動性管制、土地所有權人另訂之' +
+    "規定,以及各項飛行高度、距離與操作證規定不在比對範圍內。</span>" +
     "</details>"
   );
 }
@@ -225,11 +234,6 @@ function formatCoord(point: [number, number]): string {
   return `${point[1].toFixed(5)}, ${point[0].toFixed(5)}`; // 緯度, 經度(常見顯示順序)
 }
 
-const UNCOVERED_NOTICE =
-  '<p class="notice">兩份資料都未涵蓋:臨時管制區、演習期間公告、活動性管制、' +
-  "土地所有權人另訂之規定,以及各項飛行高度、距離與操作證規定。" +
-  "本工具不會輸出「可以飛」或「合法」等結論,僅陳述座標與官方公告範圍的比對事實。</p>";
-
 export function buildGpsPromptHtml(zoneCountPhrase: string, hasCaaLayer: boolean): string {
   // 計畫 18:免責聲明搬到側欄 foot(只出現一次),這裡只留「尚未查詢」與比對範圍。
   // 「尚未查詢」四個字是部署驗證第 14 項的契約,不要改。
@@ -245,8 +249,8 @@ export function buildGpsErrorHtml(message: string): string {
 
 export interface GpsResultInputs {
   point: [number, number];
-  zoneMatches: OfficialZoneFeature["properties"][];
-  caaMatches: CaaAirspaceFeature["properties"][];
+  zoneMatches: OfficialZoneFeature[];
+  caaMatches: CaaAirspaceFeature[];
   /** 民航局圖層是否成功載入。未載入時必須說出來,不能讓「沒命中」看起來像「已確認安全」 */
   hasCaaLayer: boolean;
   zoneSourceUrl: string;
@@ -254,74 +258,32 @@ export interface GpsResultInputs {
   zoneCountPhrase: string;
 }
 
-function zoneSectionHtml(inputs: GpsResultInputs): string {
-  const { zoneMatches, zoneCountPhrase } = inputs;
-  if (zoneMatches.length === 0) {
-    return (
-      '<section class="gps-source-block"><h4>臺中市政府公告範圍</h4>' +
-      `<p>查詢座標<strong>未落在</strong>${escapeHtml(zoneCountPhrase)}範圍內。</p></section>`
-    );
-  }
-  return (
-    '<section class="gps-source-block"><h4>臺中市政府公告範圍</h4>' +
-    `<p>查詢座標落在 <strong>${zoneMatches.length}</strong> 處公告範圍內:</p>` +
-    '<ul class="reason-list">' +
-    zoneMatches
-      .map(
-        (zone) =>
-          `<li><span class="${RESTRICTION_BADGE_CLASS[zone.restriction]}">${escapeHtml(RESTRICTION_LABELS[zone.restriction])}</span> ` +
-          `<strong>${escapeHtml(zone.name)}</strong><br>${escapeHtml(zone.restrictionText)}</li>`,
-      )
-      .join("") +
-    "</ul></section>"
-  );
-}
-
-function caaSectionHtml(inputs: GpsResultInputs): string {
-  if (!inputs.hasCaaLayer) {
-    return (
-      '<section class="gps-source-block"><h4>交通部民航局空域</h4>' +
-      '<p class="notice">圖層未載入,本次查詢<strong>未能比對</strong>機場周邊與限航空域。' +
-      "請務必另行查詢民航局系統。</p></section>"
-    );
-  }
-  if (inputs.caaMatches.length === 0) {
-    return (
-      '<section class="gps-source-block"><h4>交通部民航局空域</h4>' +
-      "<p>查詢座標<strong>未落在</strong>本工具收錄的民航局空域範圍內" +
-      "(不含臨時管制與緊急管制區)。</p></section>"
-    );
-  }
-  return (
-    '<section class="gps-source-block"><h4>交通部民航局空域</h4>' +
-    `<p>查詢座標落在 <strong>${inputs.caaMatches.length}</strong> 處民航局公告空域內:</p>` +
-    '<ul class="reason-list">' +
-    inputs.caaMatches
-      .map((zone) => {
-        const penalty = zone.penalty
-          .split("\n")
-          .map((line) => line.trim())
-          .filter(Boolean)
-          .join(" / ");
-        const penaltyHtml = penalty ? `<br><span class="legend-count">${escapeHtml(penalty)}</span>` : "";
-        return (
-          `<li><span class="${CAA_BADGE_CLASS[zone.severity]}">${escapeHtml(zone.color)}</span> ` +
-          `<strong>${escapeHtml(zone.name)}</strong><br>${escapeHtml(zone.description || zone.category)}${penaltyHtml}</li>`
-        );
-      })
-      .join("") +
-    "</ul></section>"
-  );
-}
-
+// 結果 = 座標一行 + 兩個來源各一行的事實陳述 + 與點擊共用的清單 + 連結一列。
+// 兩份資料分開陳述:市府範圍與民航局範圍罰則差一個量級,混在一起講會讓使用者低估機場周邊的風險。
+// 免責聲明不在這裡(側欄 foot 一次);「未能比對」規則保留(ROADMAP 規則 5)。
 export function buildGpsResultHtml(inputs: GpsResultInputs): string {
+  const { zoneMatches, caaMatches, hasCaaLayer } = inputs;
+  const items = [
+    ...zoneMatches.map((f) =>
+      buildZoneHitItem(f.properties, zoneHitMeta(f), inputs.zoneSourceUrl, inputs.officialMapUrl),
+    ),
+    ...caaMatches.map((f) => buildAirspaceHitItem(f.properties, airspaceHitMeta(f), inputs.officialMapUrl)),
+  ];
+  const zoneLine = zoneMatches.length
+    ? `查詢座標落在 <strong>${zoneMatches.length}</strong> 處公告範圍內`
+    : `查詢座標<strong>未落在</strong>${escapeHtml(inputs.zoneCountPhrase)}範圍內`;
+  const caaLine = !hasCaaLayer
+    ? "未能比對"
+    : caaMatches.length
+      ? `查詢座標落在 <strong>${caaMatches.length}</strong> 處民航局公告空域內`
+      : "查詢座標<strong>未落在</strong>本工具收錄的民航局空域範圍內(不含臨時管制與緊急管制區)";
   return (
-    `<p class="meta-pill">查詢座標:${escapeHtml(formatCoord(inputs.point))}</p>` +
-    zoneSectionHtml(inputs) +
-    caaSectionHtml(inputs) +
-    UNCOVERED_NOTICE +
-    `<p><a href="${escapeHtml(inputs.zoneSourceUrl)}" target="_blank" rel="noopener">查看臺中市政府官方公告</a></p>` +
-    `<p><a href="${escapeHtml(inputs.officialMapUrl)}" target="_blank" rel="noopener">前往民航局無人機資訊系統查詢即時狀態</a></p>`
+    `<p class="gps-result__point">查詢座標:${escapeHtml(formatCoord(inputs.point))}</p>` +
+    `<p class="gps-result__line"><strong>臺中市政府公告範圍</strong>:${zoneLine}</p>` +
+    `<p class="gps-result__line"><strong>交通部民航局空域</strong>:${caaLine}</p>` +
+    buildHitListHtml(items, { caaUnavailable: !hasCaaLayer, emptyHtml: "" }) +
+    `<p class="hit__links"><a href="${escapeHtml(inputs.zoneSourceUrl)}" target="_blank" rel="noopener">${ZONE_SOURCE_LINK_TEXT}</a>` +
+    ` · <a href="${escapeHtml(inputs.officialMapUrl)}" target="_blank" rel="noopener">${OFFICIAL_MAP_LINK_TEXT}</a></p>`
   );
 }
 

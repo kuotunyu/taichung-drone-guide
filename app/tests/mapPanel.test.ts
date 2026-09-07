@@ -260,94 +260,82 @@ const caaProps = (overrides: Partial<CaaAirspaceFeature["properties"]> = {}): Ca
   ...overrides,
 });
 
-const gpsInputs = (overrides: Partial<Parameters<typeof buildGpsResultHtml>[0]> = {}) => ({
-  point: [120.71, 24.17] as [number, number],
-  zoneMatches: [],
-  caaMatches: [],
-  hasCaaLayer: true,
-  zoneSourceUrl: "https://example.com",
-  officialMapUrl: "https://drone.caa.gov.tw/",
-  zoneCountPhrase: ZONE_PHRASE,
-  ...overrides,
-});
+describe("buildGpsResultHtml(計畫 18:與點擊共用清單)", () => {
+  // 傳的是 Feature 不是 properties(清單項要 bbox 面積當 specificity),但 properties
+  // 仍沿用上面那兩個照 schema 寫的工廠——手捏的形狀一旦與 schema 漂移,測試就在驗一個
+  // 不存在的東西。方形涵蓋 (120.5, 24.1)-(120.7, 24.3)。
+  const square = <T>(properties: T) =>
+    ({
+      type: "Feature" as const,
+      geometry: {
+        type: "Polygon" as const,
+        coordinates: [
+          [
+            [120.5, 24.1],
+            [120.7, 24.1],
+            [120.7, 24.3],
+            [120.5, 24.3],
+            [120.5, 24.1],
+          ],
+        ] as [number, number][][],
+      },
+      properties,
+    }) as never;
+  const zone = square(zoneProps({ id: "中1", name: "臺中國家歌劇院", seqs: [1] }));
+  const airspace = square(caaProps({ penalty: "罰款30萬-150萬" }));
+  const base = {
+    point: [120.64059, 24.16261] as [number, number],
+    hasCaaLayer: true,
+    zoneSourceUrl: "https://gov.example/",
+    officialMapUrl: "https://caa.example/",
+    zoneCountPhrase: ZONE_PHRASE,
+  };
 
-describe("buildGpsResultHtml", () => {
-  it("兩段都無命中時分別說明,且不誤植准駁用語", () => {
-    const html = buildGpsResultHtml(gpsInputs());
+  it("命中市府 1 處:座標一行、市府一行說落在 1 處、清單第一個徽章是禁止飛航、兩個連結", () => {
+    const html = buildGpsResultHtml({ ...base, zoneMatches: [zone], caaMatches: [] });
+    expect(html).toContain("查詢座標:24.16261, 120.64059");
     expect(html).toContain("臺中市政府公告範圍");
-    expect(html).toContain("交通部民航局空域");
-    expect(html).toContain("未落在");
-    FORBIDDEN_VERDICT_WORDS.forEach((word) => expect(withoutDisclaimer(html)).not.toContain(word));
-  });
-
-  it("命中市府場域時列出名稱/限制徽章/官方原文", () => {
-    const html = buildGpsResultHtml(gpsInputs({ zoneMatches: [zoneProps()] }));
     expect(html).toContain("落在 <strong>1</strong> 處公告範圍內");
-    expect(html).toContain("高美重要濕地");
-    expect(html).toContain("badge danger");
-    expect(html).toContain("本區禁止遙控無人機飛航活動。");
-  });
-
-  it("event-restricted 顯示為演習/重大事件期間限制,不得被當成絕對禁飛", () => {
-    const html = buildGpsResultHtml(
-      gpsInputs({
-        zoneMatches: [
-          zoneProps({
-            id: "中509-1",
-            name: "中科超高壓變電所",
-            restriction: "event-restricted",
-            restrictionText: "經主管機關公告之演習期間或重大事件後,禁止從事遙控無人機活動。",
-          }),
-        ],
-      }),
-    );
-    expect(html).toContain("演習/重大事件期間限制");
-    expect(html).not.toContain("badge danger");
-  });
-
-  it("命中民航局空域時列出顏色分級與罰則原文(清泉崗跑道旁的關鍵案例)", () => {
-    const html = buildGpsResultHtml(gpsInputs({ caaMatches: [caaProps()] }));
-    expect(html).toContain("臺中清泉崗機場禁止施放範圍");
-    expect(html).toContain("紅區");
-    expect(html).toContain("罰款30萬-150萬");
+    expect(html.indexOf('class="badge danger"')).toBeGreaterThan(html.indexOf("臺中市政府公告範圍"));
+    expect(html).toContain("臺中國家歌劇院");
+    expect(html).toContain("查看臺中市政府官方公告");
+    expect(html).toContain("前往民航局無人機資訊系統查詢即時狀態");
     FORBIDDEN_VERDICT_WORDS.forEach((word) => expect(withoutDisclaimer(html)).not.toContain(word));
   });
 
-  it("民航局圖層未載入時必須說「未能比對」,不能讓沒命中被讀成安全", () => {
-    const html = buildGpsResultHtml(gpsInputs({ hasCaaLayer: false }));
-    expect(html).toContain("未能比對");
-    expect(html).toContain("另行查詢民航局系統");
+  it("兩邊都沒命中:各自一行「未落在」,處數取自 phrase,沒有清單", () => {
+    const html = buildGpsResultHtml({ ...base, zoneMatches: [], caaMatches: [] });
+    expect(html).toContain(`查詢座標<strong>未落在</strong>${ZONE_PHRASE}範圍內`);
+    expect(html).toContain("交通部民航局空域");
+    expect(html).toContain("未落在</strong>本工具收錄的民航局空域範圍內");
+    expect(html).not.toContain("hit-list");
   });
 
-  it("命中多筆場域時全部列出", () => {
-    const html = buildGpsResultHtml(
-      gpsInputs({ zoneMatches: [zoneProps(), zoneProps({ id: "中158", name: "第二場域" })] }),
-    );
-    expect(html).toContain("落在 <strong>2</strong> 處公告範圍內");
-    expect(html).toContain("高美重要濕地");
-    expect(html).toContain("第二場域");
+  it("命中民航局紅區:徽章是紅區、關鍵事實是罰則原文第一行", () => {
+    const html = buildGpsResultHtml({ ...base, zoneMatches: [], caaMatches: [airspace] });
+    expect(html).toContain('class="badge danger">紅區</span>');
+    expect(html).toContain('<span class="hit__fact">罰款30萬-150萬</span>');
   });
 
-  it("查詢座標顯示為緯度,經度,小數 5 位", () => {
-    const html = buildGpsResultHtml(gpsInputs({ point: [120.528633, 24.313761] }));
-    expect(html).toContain("24.31376, 120.52863");
+  it("民航局圖層缺席:民航局那行寫「未能比對」,清單頂端有 notice", () => {
+    const html = buildGpsResultHtml({ ...base, hasCaaLayer: false, zoneMatches: [zone], caaMatches: [] });
+    expect(html).toContain("交通部民航局空域</strong>:未能比對");
+    expect(html).toContain("民航局空域圖層未載入");
   });
 
-  it("兩段都會 escape,防 XSS", () => {
-    const html = buildGpsResultHtml(
-      gpsInputs({
-        zoneMatches: [zoneProps({ name: "<script>x</script>" })],
-        caaMatches: [caaProps({ name: "<script>y</script>" })],
-      }),
-    );
+  it("XSS:場域與空域名稱都轉義", () => {
+    const html = buildGpsResultHtml({
+      ...base,
+      zoneMatches: [square(zoneProps({ name: "<script>x</script>" }))],
+      caaMatches: [square(caaProps({ name: "<script>y</script>" }))],
+    });
     expect(html).not.toContain("<script>x</script>");
     expect(html).not.toContain("<script>y</script>");
   });
 
-  it("永遠列出兩份資料都未涵蓋的項目", () => {
-    const html = buildGpsResultHtml(gpsInputs());
-    expect(html).toContain("臨時管制區");
-    expect(html).toContain("演習期間公告");
+  it("免責聲明不在結果裡(它在側欄 foot 只出現一次)", () => {
+    const html = buildGpsResultHtml({ ...base, zoneMatches: [], caaMatches: [] });
+    expect(html).not.toContain("不輸出「可以飛」");
   });
 });
 

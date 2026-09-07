@@ -1,3 +1,5 @@
+// GPS 控制器的接線:提示 → 判定 → 結果。判定本身(point-in-polygon)在 core/geo 測;
+// 清單 HTML 在 hitList 測;這裡驗的是「按下去之後這個控制器做了哪些事、順序對不對」。
 import { describe, expect, it, vi } from "vitest";
 import { createGpsController } from "../src/map/controllers/gps.ts";
 
@@ -47,25 +49,15 @@ const airspace = square({
 });
 
 function fakeMap(styleLoaded = true) {
-  let clickHandler: ((e: { lngLat: { lng: number; lat: number } }) => void) | null = null;
-  return {
-    flyTo: vi.fn(),
-    isStyleLoaded: () => styleLoaded,
-    getZoom: () => 10,
-    getCanvas: () => document.createElement("canvas"),
-    once: vi.fn((_t: "click", h: (e: { lngLat: { lng: number; lat: number } }) => void) => {
-      clickHandler = h;
-    }),
-    click(lng: number, lat: number) {
-      clickHandler?.({ lngLat: { lng, lat } });
-    },
-  };
+  return { flyTo: vi.fn(), isStyleLoaded: () => styleLoaded, getZoom: () => 10 };
 }
 
 function mount(caa: boolean, options: { styleLoaded?: boolean } = {}) {
   document.body.innerHTML = '<button id="l"></button><div id="r"></div>';
   const map = fakeMap(options.styleLoaded ?? true);
   const setMarker = vi.fn();
+  const beforeRender = vi.fn();
+  const afterRender = vi.fn();
   const controller = createGpsController(map as never, {
     locateButton: document.getElementById("l") as HTMLButtonElement,
     resultElement: document.getElementById("r")!,
@@ -75,8 +67,10 @@ function mount(caa: boolean, options: { styleLoaded?: boolean } = {}) {
     officialMapUrl: "https://drone.caa.gov.tw/",
     zoneCountPhrase: () => "臺中市政府公告的 517 處禁限飛區",
     setMarker,
+    beforeRender,
+    afterRender,
   });
-  return { controller, map, setMarker, result: document.getElementById("r")! };
+  return { controller, map, setMarker, beforeRender, afterRender, result: document.getElementById("r")! };
 }
 
 describe("createGpsController", () => {
@@ -84,16 +78,30 @@ describe("createGpsController", () => {
     const { result } = mount(true);
     expect(result.textContent).toContain("尚未查詢");
     expect(result.textContent).toContain("517");
+    expect(result.textContent).toContain("機場周邊與限航空域");
   });
 
-  it("run:放標記、飛過去(zoom 不低於 13)、兩段結果", () => {
-    const { controller, map, setMarker, result } = mount(true);
+  it("run:先 beforeRender、放標記、飛過去(zoom 不低於 13)、兩來源各一行、清單兩項", () => {
+    const { controller, map, setMarker, beforeRender, result } = mount(true);
     controller.run([120.6, 24.2]);
+    expect(beforeRender).toHaveBeenCalledTimes(1);
     expect(setMarker).toHaveBeenCalledWith([120.6, 24.2]);
-    expect(map.flyTo).toHaveBeenCalledWith(expect.objectContaining({ zoom: 13 }));
-    expect(result.textContent).toContain("測試場域");
-    expect(result.textContent).toContain("清泉崗紅區");
-    expect(result.textContent).toContain("罰款30萬-150萬");
+    expect(map.flyTo).toHaveBeenCalledWith({ center: [120.6, 24.2], zoom: 13, duration: 600 });
+    expect(result.textContent).toContain("落在 1 處公告範圍內");
+    expect(result.textContent).toContain("落在 1 處民航局公告空域內");
+    expect(result.querySelectorAll("details.hit")).toHaveLength(2);
+    expect(result.textContent).not.toMatch(/可以飛|合法/);
+  });
+
+  it("afterRender 在結果寫進 DOM 之後才呼叫(側欄要用實際高度重算捲動提示)", () => {
+    const { controller, afterRender, result } = mount(true);
+    let htmlWhenCalled = "";
+    afterRender.mockImplementation(() => {
+      htmlWhenCalled = result.innerHTML;
+    });
+    controller.run([120.6, 24.2]);
+    expect(afterRender).toHaveBeenCalledTimes(1);
+    expect(htmlWhenCalled).toContain("details");
   });
 
   it("民航局圖層缺席:結果明說未能比對", () => {
@@ -102,19 +110,17 @@ describe("createGpsController", () => {
     expect(result.textContent).toContain("未能比對");
   });
 
-});
-
-describe("底圖未就緒時的 GPS 判定", () => {
-  it("仍做判定並顯示結果,只是不 flyTo(判定用原始座標,不需要底圖)", () => {
+  it("底圖沒就緒:仍做判定並顯示結果,只是不 flyTo(判定用原始座標,不需要底圖)", () => {
     const { controller, map, result } = mount(true, { styleLoaded: false });
     controller.run([120.6, 24.2]);
     expect(map.flyTo).not.toHaveBeenCalled();
-    expect(result.textContent).toContain("測試場域");
+    expect(result.textContent).toContain("落在 1 處公告範圍內");
   });
 
-  it("底圖就緒時照常 flyTo", () => {
-    const { controller, map } = mount(true, { styleLoaded: true });
-    controller.run([120.6, 24.2]);
-    expect(map.flyTo).toHaveBeenCalled();
+  it("點外面:兩邊都「未落在」,沒有清單", () => {
+    const { controller, result } = mount(true);
+    controller.run([121.0, 24.9]);
+    expect(result.textContent).toContain("未落在臺中市政府公告的 517 處禁限飛區範圍內");
+    expect(result.querySelectorAll("details.hit")).toHaveLength(0);
   });
 });

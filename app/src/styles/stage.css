@@ -618,10 +618,6 @@ html {
   margin: 0;
   padding-left: 18px;
 }
-.map-sheet .gps-source-block + .gps-source-block {
-  margin-top: 10px;
-}
-
 /* ---- 清單(規格 §5.2;Task 5 起才會渲染,樣式先放好) ---- */
 .hit-list__count {
   margin: 0 0 6px;

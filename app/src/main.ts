@@ -623,6 +623,7 @@ async function mountMap(data: MapData): Promise<void> {
     zoneCountPhrase,
     setMarker: (point) => setGpsMarkerPoint(map, point),
     beforeRender: () => sheet.showGps(),
+    afterRender: () => sheet.updateScrollHints(),
   });
 
   createViewportPersistence(map, {
