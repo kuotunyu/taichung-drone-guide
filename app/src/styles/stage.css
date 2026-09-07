@@ -216,9 +216,14 @@ html {
   min-width: 160px;
   max-width: 560px;
 }
+/* base.css 的 `input, select { min-height: 48px }` 是內文表單的尺度,元素選擇器一定贏
+   stage.css 的 height: 30px——min-height 會把 height 撐開。2026-09-07 實測搜尋框與兩個
+   下拉都是 48px,在 40px 的 bar 裡上下各凸 4px,使用者問「為什麼特別出來」。
+   同一類問題第五次(ROADMAP §6 規則 18)。 */
 .map-toolbar__search input {
   width: 100%;
   height: 30px;
+  min-height: 0;
   padding: 0 8px;
   border: 0;
   border-radius: var(--radius-sm);
@@ -296,17 +301,39 @@ html {
 }
 .map-toolbar select {
   height: 30px;
-  /* 兩個下拉各吃 180px 會把等級篩選擠成直排(1440 下實際看到);收到 148 並允許縮 */
-  flex: 0 1 148px;
+  min-height: 0;
+  /* placeholder「依行政區選擇場域…」實測 150px;148 會截成「依行政區選擇場:」(使用者
+     2026-09-07 截圖可見)。內距 6 + 22(右邊留給 chevron)= 28,所以要 150 + 28 = 178 才夠;
+     取 184 留一點字型差異的餘裕(施工時實測 176 仍差 2.1px)。1024 以下靠 flex-shrink 縮到
+     min-width,那時截字是可接受的取捨(那個寬度下所有控制項都在擠)。 */
+  flex: 0 1 184px;
   min-width: 96px;
-  max-width: 148px;
-  padding: 0 6px;
-  border: 1px solid var(--line);
+  max-width: 184px;
+  padding: 0 22px 0 6px;
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  /* 原生 <select> 的白底 + 1px 邊框在浮動 bar 裡看起來像「另外貼上去的」。保留原生元素
+     (鍵盤與螢幕報讀最可靠,計畫 04 的結論),只把外觀換成與 bar 同一層。
+     data: URI 裡不能有反斜線(規則 15)。 */
+  background: transparent
+    url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23566865' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 6px center;
   color: var(--text);
   font: inherit;
   font-size: 0.9rem;
+  appearance: none;
+  cursor: pointer;
+}
+.map-toolbar select:hover,
+.map-toolbar select:focus-visible {
+  background-color: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+/* chevron 的顏色寫死在 data: URI 裡(SVG 拿不到 CSS 變數),所以深色要換一張。
+   2026-09-07 實測:#566865 對深色 bar(srgb 0.09/0.125/0.122)只有 2.6–3.0:1,
+   非文字圖形的 WCAG 門檻是 3:1,擦邊;而同一顆下拉的文字是 #edf7f3。
+   #a8b3b0 是 8.2:1,與文字同一個明度族。 */
+:root[data-theme="dark"] .map-toolbar select {
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23a8b3b0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 .map-toolbar .map-filter-group,
 .map-toolbar__menu .map-filter-group {

@@ -45,3 +45,25 @@ test("圖層浮窗:預設收合;打開後 reload 仍是開的;圖例與四個開
   await waitForAppReady(page);
   await expect(page.locator("#mapLayersPopover")).toHaveAttribute("open", "");
 });
+
+test("工具列裡沒有任何控制項比 bar 高;下拉的 placeholder 不截字", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  const m = await page.evaluate(() => {
+    const bar = document.querySelector(".map-toolbar")!;
+    const barH = bar.getBoundingClientRect().height;
+    const tallest = Math.max(...Array.from(bar.children).map((e) => e.getBoundingClientRect().height));
+    const sel = document.getElementById("mapZoneSelect") as HTMLSelectElement;
+    const c = document.createElement("canvas").getContext("2d")!;
+    c.font = getComputedStyle(sel).font;
+    const textW = c.measureText(sel.options[0]!.text).width;
+    const cs = getComputedStyle(sel);
+    const inner = sel.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    return { barH, tallest, textW, inner, appearance: cs.appearance, border: cs.borderTopWidth };
+  });
+  expect(m.tallest, "沒有控制項高過 bar").toBeLessThanOrEqual(m.barH);
+  expect(m.textW, "placeholder 放得下").toBeLessThanOrEqual(m.inner);
+  expect(m.appearance).toBe("none");
+  expect(m.border).toBe("0px");
+});
