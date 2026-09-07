@@ -46,14 +46,19 @@ export function addCaaAirspaceLayers(
     paint: {
       "fill-color": caaColorExpression(palette) as never,
       // 黃區(200 呎以上限高)涵蓋 22 個區、bbox 480 km²:填色會塗掉半張地圖,
-      // 平常只留虛線(0),hover 才淡淡帶出,選到才填(規格 §6)。紅區維持有填色但降到 0.12。
+      // 平常只留虛線(0),hover 才淡淡帶出,選到才填(規格 §6)。
+      //
+      // 紅區(清泉崗禁止施放範圍)bbox 87.7 km²,計畫 18 給它 0.12——但 2026-09-07 實測
+      // zoom 14 在中科一帶,視窗四角加中央五個取樣點**全部**落在它裡面,0.12 等於給整張
+      // 地圖套一層粉紅濾鏡,底圖的路名與街廓都被壓掉(使用者截圖)。0.04 仍看得出「在裡面」,
+      // 而市府場域的 0.12 是局部小面積、疊起來變深是真實資訊,不動(計畫 19)。
       "fill-opacity": [
         "case",
         ["boolean", ["feature-state", "selected"], false],
         ["match", ["get", "severity"], "altitude", 0.2, 0.3],
         ["boolean", ["feature-state", "hover"], false],
-        ["match", ["get", "severity"], "altitude", 0.08, 0.2],
-        ["match", ["get", "severity"], "altitude", 0, 0.12],
+        ["match", ["get", "severity"], "altitude", 0.08, 0.1],
+        ["match", ["get", "severity"], "altitude", 0, 0.04],
       ],
     },
   });

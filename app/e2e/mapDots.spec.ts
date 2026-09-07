@@ -78,3 +78,23 @@ test("教學標記預設關:開關不勾、圖層 visibility 是 none;勾了才�
   );
   expect(after).toBe("visible");
 });
+
+// 民航局紅區(清泉崗禁止施放範圍)bbox 87.7 km²:zoom >= 13 在西半部時它就是整個視窗。
+// 2026-09-07 實測 zoom 14 中科一帶,視窗四角 + 中央五個取樣點全部落在它的 fill 裡——
+// 0.12 等於給整張地圖套一層粉紅濾鏡(使用者截圖)。這條把平常態的值釘住。
+test("民航局紅區平常態填色 <= 0.05(整片粉紅的來源,計畫 19)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  const expr = await page.evaluate(() =>
+    (
+      window as unknown as { __taichungMap: { getPaintProperty(l: string, p: string): unknown } }
+    ).__taichungMap.getPaintProperty("caa-airspace-fill", "fill-opacity"),
+  );
+  // 表達式是 ["case", selected, <match>, hover, <match>, <平常態 match>];
+  // 平常態的 match 是 ["match", ["get","severity"], "altitude", 0, <紅區的值>]
+  const fallback = (expr as unknown[]).at(-1) as unknown[];
+  expect(fallback[0]).toBe("match");
+  expect(fallback.at(-1), "紅區平常態").toBeLessThanOrEqual(0.05);
+  expect(fallback.at(-2), "黃區平常態仍是 0(只留虛線)").toBe(0);
+});
