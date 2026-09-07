@@ -32,7 +32,7 @@ if (!process.argv.includes(ACK_FLAG)) {
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = resolve(here, "..");
-const legacyRoot = resolve(appRoot, "..");
+const legacyRoot = resolve(appRoot, "../legacy"); // 舊版站(2026-09-07 從根目錄搬進 legacy/)
 
 globalThis.window = globalThis;
 (0, eval)(readFileSync(resolve(legacyRoot, "js/data.js"), "utf8"));

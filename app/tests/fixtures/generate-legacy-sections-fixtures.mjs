@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const legacyRoot = resolve(here, "../../..");
+const legacyRoot = resolve(here, "../../../legacy"); // 舊版站(2026-09-07 從根目錄搬進 legacy/)
 
 const html = readFileSync(resolve(legacyRoot, "index.html"), "utf8");
 const JSDOM_URL = "http://localhost/legacy/index.html"; // localStorage 需要真實 origin,file:// 會拋 SecurityError

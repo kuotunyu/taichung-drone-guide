@@ -7,7 +7,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const legacyRoot = resolve(here, "../../.."); // 專案根目錄(app/tests/fixtures → 根)
+const legacyRoot = resolve(here, "../../../legacy"); // 舊版站(2026-09-07 從根目錄搬進 legacy/)
 
 globalThis.window = globalThis;
 
