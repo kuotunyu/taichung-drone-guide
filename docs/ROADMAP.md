@@ -17,7 +17,7 @@
 - **最後一份是計畫 18「地圖工作台」(2026-09-07 上線)**,起因是使用者對地圖的四點回饋。現在的樣子:**header 底下直接是視窗高度的地圖**,工具列與圖層浮窗浮在地圖上,結果在右側 360px 的三段式側欄(head / 可捲 body / foot),手機是可展開的底部抽屜。點任一點會列出**「這一點適用 N 項範圍」依嚴重度與 bbox 面積排序的清單**,而不是只顯示一個猜測的主答案。實測:1920 首屏地圖可見高度 **395 → 1,024px**、375 **0 → 583px**、地圖區塊圓角 / 邊框 **45 / 40 → 11 / 10**、地圖前的文字段落 **9 → 0**。
 - **沒做到、且已決定不再追的**:行動版效能 70 分——瓶頸是 MapLibre 本身的 TBT,剩下手段超出作品集 demo 的合理投入(第 4 節 R2-P1-1)。**2026-09-07 拿計畫 18 上線前後的兩個正式部署同機同時比對:桌機 64 → 65(CLS 0.142 → 0.028)、行動 55 → 47**;行動掉 8 分是滿版地圖在受限 CPU 上多花 897 ms TBT 的代價,是「地圖是主角」這個需求的直接結果,如實記錄。`mountMap` 150 行也沒做到(實得 289,再抽只會變成一堆三行的包裝函式)。
 - **原本懸而未決的那件事已經決定了**:42 筆 demo 場域與 20 個教學標記**全部保留**,但五個相關區塊改成預設收合(使用者 2026-09-06 選「降級為可收合」,不是移除)。細節與實測數字在第 4 節末尾。
-- **目前沒有待辦計畫**。第 4 節剩下的未結項目:兩條「已決定不再追」(R2-P1-1 行動版效能、R2-P1-3 `mountMap` 行數),以及一條新記的觀察(R2-P3-9 深色模式底圖仍是亮的)。R2-P3-5 隨計畫 18 關閉(放大燈箱整個刪了),R2-P1-7 已修(2026-09-06)。
+- **目前沒有待辦計畫**。第 4 節 27 列裡 **23 列已結**;剩下四條都不是「忘了做」,是「查過之後決定不做」:R2-P1-1(行動版效能,瓶頸是 MapLibre 本身)、R2-P1-3(`mountMap` 行數)、R2-P3-9(深色模式底圖仍是亮的)、R2-P3-10(`npm audit` 5 個 high,全在建置期依賴,生產依賴是 0)。R2-P3-5 隨計畫 18 關閉(放大燈箱整個刪了),R2-P1-7 已修(2026-09-06)。
 
 ---
 
@@ -213,6 +213,8 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P3-6 | Lighthouse `unused-javascript` 148 KiB(MapLibre 內未用到的功能)、`valid-source-maps`(engine chunk 無 source map) | Lighthouse | ✅ **已評估(2026-09-06,計畫 11)**:`unused-javascript` 是 MapLibre 內部未用到的功能,要處理只能換掉或自訂建置 MapLibre,不成比例;source map 對正式站非必需。**兩項都不處理** |
 | R2-P3-7 | 計畫 13 的檔案 `2026-09-05-13-css-round2-mobile-map.md` 內含 **3 個真正的 NUL 位元組**,git 因此把它判定為二進位檔(commit d0b58d9 顯示 `Bin 0 -> 15973 bytes`),diff 看不到內容,之後修訂這份計畫時無法審查改了什麼 | 第 46、66、76 行,都在內嵌的 JS 片段裡當 key 分隔字元用(原意應是跳脫序列,卻寫成了實際位元組) | ✅ **已修**(2026-09-06,commit 9f1bd5d)。改成 `\u0000` 跳脫寫法,`file` 從 data 變回 UTF-8 text,之後的 diff 是純文字 |
 | R2-P3-8 | `verify-all.mjs` 只檢查 `pipeline/.venv` 存不存在、**不檢查 Python 版本**。venv 若建成錯的版本(例如新機器只有 3.11),七道關卡照樣全綠,版本不符會拖到執行期才爆 | `app/scripts/verify-all.mjs:70` 的 `existsSync`;2026-09-06 換機器時實際踩到,見 §1.5 注意事項 7 | ✅ **已修(2026-09-06)**。`verify-all.mjs` 在 `existsSync` 之後加一道版本比對,不符就 `[stop]` 並印出重建指令。兩條路徑都實測過:3.9.25 對 3.9 正常放行;把 `.python-version` 暫時改成 3.11 後如實擋下(exit 2)。版本字串刻意用 `split` 取而不是正規表示式——這個檔要經 heredoc 寫入,少一個反斜線就會變成假性通過(規則 15) |
+
+| R2-P3-10 | **`npm audit` 有 5 個 high(建置期依賴)**。生產依賴 `npm audit --omit=dev` 是 **0 個**——上線的網站不受影響——但建置工具鏈裡的 `postcss` 有 5 個 high | 2026-09-07 實測:`npm audit --omit=dev` → `found 0 vulnerabilities`;`npm audit` → `5 high severity vulnerabilities`(`node_modules/postcss`) | 無計畫;記在這裡。2026-09-06 剛換機器時刻意不動 lockfile(環境剛裝好就改依賴,風險不對稱),之後也沒有回頭處理。要做的話是 `npm audit fix` 之後跑完整七道關卡確認沒有回歸;wrangler 已釘死 4.129.0(R2-P3-4),其餘 dev 依賴是 caret |
 
 | R2-P3-9 | **深色模式只換自訂圖層的顏色,底圖仍是亮的**。`engine.ts` 寫死一個 `styles/liberty` 底圖樣式,沒有深色版也沒有 `setStyle`,所以切主題之後亮色底圖配深色 UI | 2026-09-07 計畫 18 Task 8 目視發現(375 與 1440 都是);`app/src/map/engine.ts:7` | 無計畫;記在這裡。要修得換底圖樣式並在 `setStyle` 之後**重新掛上全部自訂圖層與 feature-state**(MapLibre 的 setStyle 會清掉自訂 source/layer),還要考慮多下載一份 style 與圖磚的成本。計畫 18 之前就存在,不是這輪造成的 |
 
@@ -416,7 +418,8 @@ compact 模式的設計);1920 的搜尋框佔 927px 看起來很空,但符合規
 9. Python 是 **3.9**:不要用 `match`、執行期 `X | Y` 型別(檔頭都有 `from __future__ import annotations`,型別註解可以用 `|`)。
 10. Windows 環境:shell 是 Git Bash;Python 腳本輸出中文要 `PYTHONIOENCODING=utf-8`;`python - <<'PY'` 這種 heredoc 要加 `PYTHONUTF8=1` 否則中文 pattern 會 mojibake;路徑含中文與空格,一律加引號;Python 讀不到 Git Bash 的 `/tmp`,暫存檔用 `$SP`(scratchpad)或專案內路徑。
 11. **CSS 改動一律先抓 computed-style 快照再改、改完 diff**(`app/scripts/css-snapshot.mjs`,用法見檔頭)。第一輪合併 `.kpi-card` 時位置放錯,是快照抓出 22 處差異才發現——同特異度的規則,**順序就是語意**。
-12. **不要把分支改名為 `main`**。`wrangler pages deploy` 以目前 git 分支名判斷部署到正式還是預覽環境,Cloudflare 專案的 production branch 是 `master`;改名後每次部署都會落到 `<hash>.taichung-drone-guide.pages.dev` 預覽網址,正式網址不更新。真要改,`deploy` 指令要同時加 `--branch master`。
+12. **不要把分支改名為 `main`**。`wrangler pages deploy` 以目前 git 分支名判斷部署到正式還是預覽環境,Cloudflare 專案的 production branch 是 `master`;改名後正式網址不會更新。真要改,`deploy` 指令要同時加 `--branch master`。
+    **但不要用「印出的網址有沒有 hash 前綴」來判斷這件事**:每一次部署——包含正式部署——完成時 wrangler 都會印出 `<hash>.taichung-drone-guide.pages.dev`,那是該次部署的專屬別名,永遠存在(2026-09-07 實測:正式部署印出 `a9e8b2af.` 前綴,而 `wrangler pages deployment list` 同時顯示 `Environment: Production` / `Branch: master`)。**判準有兩個:`wrangler pages deployment list` 第一列的 Environment 欄,以及沒有前綴的正式網址打開來對不對。**
 13. **效能工作必須先量再改、改完再量,把數字貼進 commit**(計畫 10 Task 1 的兩支腳本)。「感覺變快」不算;第一輪 P3-1 就是憑推測寫進 ROADMAP、實測只有 10 ms 的例子。
 14. **10 / 11 / 12 / 14 都動 `app/src/main.ts`,只能依序做**。13 與 15 可插隊。
 15. **用 Bash heredoc 寫檔案時,成對的反斜線會被吃掉一層。** `\\s` 會變成 `\s`,JS 模板字串再把 `\s` 解讀成純字母 `s`,正規表示式就此永遠不匹配。危險的是它不會報錯:計畫 09 Task 3 的 `indexHead.test.ts` 因此讓「meta 文案不含寫死版次/日期/處數」那條斷言讀到 null、拿空字串去比對而**假性通過**——規則 3 的守門員在睡覺。`perl -0pi`、`sed`、Python 字面值三種寫法都中過。寫含正規表示式的檔案時,用 Python 以 `chr(92)` 組出反斜線,寫完一定要回頭數檔案裡的反斜線數量。

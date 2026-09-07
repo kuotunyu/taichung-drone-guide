@@ -79,21 +79,26 @@ app/
 │   ├── map/                 # MapLibre GL 相關
 │   │   ├── engine.ts          # 地圖初始化(底圖、控制項)
 │   │   ├── palette.ts         # 地圖色票單一來源(含深色變體;與 tokens.css 由測試釘住同步)
-│   │   ├── dataIndex.ts       # 四種資料的 O(1) 查找(取代 Array.find 掃全部圖徵)
+│   │   ├── dataIndex.ts       # 四種資料的 O(1) 查找 + 每筆的嚴重度 / bbox 面積 / 中心
+│   │   ├── clickResolver.ts   # 一次點擊的全部命中,依「嚴重度 → bbox 面積小者優先」排序(純函式)
+│   │   ├── hitList.ts         # 「這一點適用 N 項範圍」清單的 HTML(純函式,點擊與 GPS 共用)
+│   │   ├── badges.ts          # 徽章文字與 class(獨立成檔,避免 hitList ↔ panel 循環引用)
+│   │   ├── sheet.ts           # 結果側欄:三段式、捲動提示、手機抽屜展開收合、map.setPadding
 │   │   ├── selectionCoordinator.ts # 選取互斥 / 面板 / 持久化 / 還原優先序(可用假物件測)
 │   │   ├── controllers/       # 每個互動區塊一個 factory:dataStatus / legend / layerToggles /
 │   │   │                      #   viewControls / terrain / landmarkSelect / search /
-│   │   │                      #   applyToChecker / gps / viewport
+│   │   │                      #   applyToChecker / gps / viewport / toolbarLayout
 │   │   ├── layers/            # districts(29區)/markers(教學標記)/officialZones(市府公告)/caaAirspace(民航局)/gpsMarker/terrain
 │   │   ├── interactions.ts    # 點擊/hover/選取邏輯(可用假 Map 物件單元測試)
-│   │   ├── enlarge.ts         # 地圖放大燈箱:狀態機/aria 對話框語意/Tab 焦點鎖定(jsdom 可測)
 │   │   ├── views.ts           # 預設視角與 bounds 計算(純函式,不碰 MapLibre)
 │   │   ├── panel.ts           # 側欄/GPS結果/搜尋結果的 HTML 產生(純函式)
 │   │   ├── mapState.ts        # 地圖狀態的 localStorage 持久化(v2 格式)
 │   │   ├── geolocate.ts       # Geolocation API 的 Promise 包裝
 │   │   └── search.ts          # 地點搜尋:本地地標/行政區優先,fallback Nominatim(A10)
 │   ├── charts/renderers.ts  # 原生 SVG/CSS 圖表(無圖表函式庫)
-│   └── styles/               # tokens.css(色彩/字體變數)+ base.css(其餘樣式)
+│   └── styles/               # tokens.css(色彩/字體/圓角變數)+ stage.css(地圖工作台:
+│                              #   header / 舞台 / 工具列 / 圖層浮窗 / 側欄 / 手機抽屜)
+│                              #   + base.css(其餘區塊)
 ├── public/
 │   ├── data/                 # 靜態資料檔(districts/no-fly-zones/risk-points.geojson + zones-manifest.json 交付紀錄:版次/sha256,由 officialZones.test.ts 驗證)
 │   └── icons/                 # PWA manifest 圖示(192/512,scripts/generate-pwa-icons.mjs 產出)
@@ -101,7 +106,10 @@ app/
 ├── vite.config.ts            # vite-plugin-pwa 設定(A12)+ vitest 設定(jsdom/測試圍欄/覆蓋率)
 ├── playwright.config.ts      # E2E 主設定(dev server :5190,外部網路全 mock)
 ├── playwright.pwa.config.ts  # PWA 離線驗證獨立設定(build + preview :4190,真網路,手動選跑)
-├── e2e/                      # Playwright E2E:9 個 spec(smoke/風險表單/測驗/清單/資料表/主題/放大燈箱/搜尋/GPS/離線)
+├── e2e/                      # Playwright E2E(數量以 `npx playwright test --list` 為準):
+│                              #   smoke / 風險表單 / 測驗 / 清單 / 資料表 / 主題 / 搜尋 / GPS /
+│                              #   地圖舞台 / 命中清單 / 工具列 / 圖層減噪 / 側欄與手機抽屜 /
+│                              #   a11y / 響應式 / 底圖掛掉 / 場域下拉 / 資料狀態 / 離線(另設定)
 └── tests/                    # Vitest 單元測試
 ```
 
@@ -109,7 +117,7 @@ app/
 `app.js`(2,117 行)全部邏輯攪在一起、直接操作 DOM 的寫法。地圖互動邏輯(選取/hover/click)用
 假 `maplibregl.Map` 物件做單元測試,不需要真的啟動 WebGL。
 
-地圖區的互動一律走 `map/controllers/` 的 factory(依 `map/enlarge.ts` 的先例):輸入是 DOM
+地圖區的互動一律走 `map/controllers/` 的 factory(最新的例子是 `controllers/toolbarLayout.ts`):輸入是 DOM
 元素與最小結構型別的 map(例如只要 `{ getLayer, setPaintProperty }`),輸出是可單元測試的
 行為;`main.ts` 只負責把它們接在一起。2026-09-05 的拆解把 `initMap()` 從 541 行降到 243 行,
 其中已不含任何狀態或演算邏輯。
@@ -316,7 +324,7 @@ hash 命名的 assets 永久快取,`/`(入口 HTML)與 `sw.js` 不快取以確�
 
 ## 測試
 
-**Vitest 單元測試**(數量與覆蓋率一律以 `npm run coverage` 的輸出為準;2026-09-06 盤點時 src 語句覆蓋 96.2%)涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、10 個 UI
+**Vitest 單元測試**(數量與覆蓋率一律以 `npm run coverage` 的輸出為準;2026-09-07 盤點時 src 語句覆蓋 96.06%,1,442/1,501)涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、10 個 UI
 區塊的渲染邏輯、官方 GeoJSON 的 zod schema 與硬斷言(seq 覆蓋、bbox、環閉合)、地圖互動邏輯
 (假 Map 物件)、GPS point-in-polygon 比對(用真實 512 筆官方資料驗證,含凹多邊形與
 MultiPolygon 邊界案例)、Geolocation 錯誤處理、地點搜尋(本地比對 + mock Nominatim)、
