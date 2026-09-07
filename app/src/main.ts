@@ -67,7 +67,11 @@ import {
 import { DISTRICTS_FILL_LAYER_ID } from "./map/layers/districts.ts";
 import { setGpsMarkerPoint } from "./map/layers/gpsMarker.ts";
 import { MARKERS_LAYER_ID, applyLevelFilter } from "./map/layers/markers.ts";
-import { OFFICIAL_ZONES_FILL_LAYER_ID } from "./map/layers/officialZones.ts";
+import {
+  OFFICIAL_ZONE_LAYER_IDS,
+  OFFICIAL_ZONES_DOTS_SOURCE_ID,
+  ZONE_DETAIL_MINZOOM,
+} from "./map/layers/officialZones.ts";
 import { CAA_AIRSPACE_FILL_LAYER_ID } from "./map/layers/caaAirspace.ts";
 import { currentMapTheme, paletteFor, type MapTheme } from "./map/palette.ts";
 import {
@@ -471,7 +475,9 @@ async function mountMap(data: MapData): Promise<void> {
 
   const districtSelection = createDistrictSelection(map, districtCollection.features);
   const pointSelection = createMarkerSelection(map, pointCollection.features);
-  const zoneSelection = createOfficialZoneSelection(map, zoneCollection.features);
+  const zoneSelection = createOfficialZoneSelection(map, zoneCollection.features, [
+    OFFICIAL_ZONES_DOTS_SOURCE_ID,
+  ]);
   const airspaceSelection = createAirspaceSelection(map, caaCollection?.features ?? []);
 
   const index = createMapDataIndex(
@@ -674,8 +680,8 @@ async function mountMap(data: MapData): Promise<void> {
   const clickLayerIds = {
     markers: MARKERS_LAYER_ID,
     airspace: caaCollection ? CAA_AIRSPACE_FILL_LAYER_ID : null,
-    // 陣列:Task 8 起市府場域有多個圖層(polygon / 大場域 / 低 zoom 的點),任一命中都算場域
-    zones: [OFFICIAL_ZONES_FILL_LAYER_ID],
+    // 陣列:市府場域有五個圖層(polygon / 大場域 / 低 zoom 的點),任一命中都算場域
+    zones: [...OFFICIAL_ZONE_LAYER_IDS],
     districts: DISTRICTS_FILL_LAYER_ID,
   };
 
@@ -691,6 +697,12 @@ async function mountMap(data: MapData): Promise<void> {
           coordinator.selectDistrict(district);
         }
         return;
+      }
+      // 點到低 zoom 的小場域(那時它只是一個點):拉近到看得到 polygon 的層級(規格 §6)
+      const first = hits[0]!;
+      if (first.kind === "zone" && map.getZoom() < ZONE_DETAIL_MINZOOM) {
+        const meta = index.zoneMeta(first.id);
+        if (meta) map.flyTo({ center: meta.center, zoom: ZONE_DETAIL_MINZOOM + 1, duration: 600 });
       }
       coordinator.showHits(hits, district);
     },

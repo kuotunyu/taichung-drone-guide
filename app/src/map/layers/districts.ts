@@ -41,13 +41,15 @@ export function addDistrictsLayers(
     source: DISTRICTS_SOURCE_ID,
     paint: {
       "fill-color": districtFillColorExpression(palette) as never,
+      // 減噪(規格 §6):行政區底色平常不畫(0)——它蓋滿全市,任何底色都會壓過
+      // 真正要看的禁限飛範圍;hover 與選取時才出現。
       "fill-opacity": [
         "case",
         ["boolean", ["feature-state", "selected"], false],
-        0.45,
+        0.2,
         ["boolean", ["feature-state", "hover"], false],
-        0.28,
-        0.08,
+        0.06,
+        0,
       ],
     },
   });
@@ -63,7 +65,7 @@ export function addDistrictsLayers(
         palette.district.selected,
         palette.district.line,
       ],
-      "line-width": ["case", ["boolean", ["feature-state", "selected"], false], 2.5, 1],
+      "line-width": ["case", ["boolean", ["feature-state", "selected"], false], 2, 0.8],
     },
   });
 

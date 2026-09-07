@@ -32,18 +32,31 @@ function fakeMap() {
 }
 
 describe("addAllMapLayers", () => {
-  it("民航局圖層存在時,五個 source 都註冊", () => {
+  it("民航局圖層存在時,六個 source 都註冊(市府場域含 centroid 點層)", () => {
     const map = fakeMap();
     addAllMapLayers(map as never, MAP_PALETTE.light, deps);
     const sourceIds = map.addSource.mock.calls.map((c) => c[0]);
-    expect(sourceIds).toEqual(["districts", "official-zones", "caa-airspace", "risk-points", "gps-query-point"]);
+    expect(sourceIds).toEqual([
+      "districts",
+      "official-zones",
+      "official-zones-centroids",
+      "caa-airspace",
+      "risk-points",
+      "gps-query-point",
+    ]);
   });
 
-  it("民航局圖層缺席時跳過它,其餘四個照常(加值資訊取不到不能拖垮地圖)", () => {
+  it("民航局圖層缺席時跳過它,其餘五個照常(加值資訊取不到不能拖垮地圖)", () => {
     const map = fakeMap();
     addAllMapLayers(map as never, MAP_PALETTE.light, { ...deps, caa: null });
     const sourceIds = map.addSource.mock.calls.map((c) => c[0]);
-    expect(sourceIds).toEqual(["districts", "official-zones", "risk-points", "gps-query-point"]);
+    expect(sourceIds).toEqual([
+      "districts",
+      "official-zones",
+      "official-zones-centroids",
+      "risk-points",
+      "gps-query-point",
+    ]);
   });
 
   it("回傳的函式用來換主題:會對圖層重設 paint 屬性", () => {

@@ -10,7 +10,13 @@ import type {
 import { CAA_AIRSPACE_SOURCE_ID } from "./layers/caaAirspace.ts";
 import { DISTRICTS_FILL_LAYER_ID } from "./layers/districts.ts";
 import { MARKERS_LAYER_ID } from "./layers/markers.ts";
-import { OFFICIAL_ZONES_FILL_LAYER_ID } from "./layers/officialZones.ts";
+import {
+  OFFICIAL_ZONES_DOTS_LAYER_ID,
+  OFFICIAL_ZONES_DOTS_SOURCE_ID,
+  OFFICIAL_ZONES_FILL_LAYER_ID,
+  OFFICIAL_ZONES_LARGE_FILL_LAYER_ID,
+  OFFICIAL_ZONES_SOURCE_ID,
+} from "./layers/officialZones.ts";
 import { computeDistrictBounds, computeGeometryBounds } from "./views.ts";
 
 export type DistrictSelectHandler = (name: string) => void;
@@ -157,11 +163,14 @@ interface ZoneSelectionController {
 export function createOfficialZoneSelection(
   map: maplibregl.Map,
   zones: OfficialZoneFeature[],
+  /** 同一個場域在低 zoom 另有 centroid 點層(計畫 18):selected 要兩邊都設,否則點不會亮 */
+  extraSources: string[] = [],
 ): ZoneSelectionController {
   let selectedId: string | null = null;
+  const sources = [OFFICIAL_ZONES_SOURCE_ID, ...extraSources];
 
   function setFeatureState(id: string, state: Partial<{ hover: boolean; selected: boolean }>): void {
-    map.setFeatureState({ source: "official-zones", id }, state);
+    for (const source of sources) map.setFeatureState({ source, id }, state);
   }
 
   return {
@@ -195,7 +204,7 @@ export function bindOfficialZoneClickAndHover(
   selection: ZoneSelectionController,
   onSelect: ZoneSelectHandler,
 ): void {
-  bindHoverHighlight(map, "official-zones", OFFICIAL_ZONES_FILL_LAYER_ID);
+  bindHoverHighlight(map, OFFICIAL_ZONES_SOURCE_ID, OFFICIAL_ZONES_FILL_LAYER_ID);
 
   map.on("click", OFFICIAL_ZONES_FILL_LAYER_ID, (event) => {
     const feature = event.features?.[0];
@@ -279,7 +288,11 @@ export function bindMarkerHover(map: maplibregl.Map): void {
 }
 
 export function bindOfficialZoneHover(map: maplibregl.Map): void {
-  bindHoverHighlight(map, "official-zones", OFFICIAL_ZONES_FILL_LAYER_ID);
+  // 三個可命中的層各綁一次(計畫 18):zoom >= 12 的 fill、低 zoom 的大場域 fill、
+  // 低 zoom 的 centroid 點。少綁一個就會有「某些縮放層級 hover 沒反應」的死角。
+  bindHoverHighlight(map, OFFICIAL_ZONES_SOURCE_ID, OFFICIAL_ZONES_FILL_LAYER_ID);
+  bindHoverHighlight(map, OFFICIAL_ZONES_SOURCE_ID, OFFICIAL_ZONES_LARGE_FILL_LAYER_ID);
+  bindHoverHighlight(map, OFFICIAL_ZONES_DOTS_SOURCE_ID, OFFICIAL_ZONES_DOTS_LAYER_ID);
 }
 
 export function bindCaaAirspaceHover(map: maplibregl.Map, layerId: string): void {

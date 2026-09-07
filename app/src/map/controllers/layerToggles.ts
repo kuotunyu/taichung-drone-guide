@@ -1,15 +1,15 @@
 // 圖層開關:base.css 早就有 .map-layer-toggles 樣式,接手前卻沒有對應 markup,
 // 三層填色永遠全開。偏好存 localStorage(mapState.visibleLayers),缺席的鍵視為開啟
-// ——新增圖層時舊使用者不會莫名少一層。
+// ——新增圖層時舊使用者不會莫名少一層(教學標記例外,預設關,見下面 toggles)。
 import { buildLayerTogglesHtml } from "../panel.ts";
 import { DISTRICTS_FILL_LAYER_ID, DISTRICTS_LABEL_LAYER_ID, DISTRICTS_LINE_LAYER_ID } from "../layers/districts.ts";
-import { OFFICIAL_ZONES_FILL_LAYER_ID, OFFICIAL_ZONES_LINE_LAYER_ID } from "../layers/officialZones.ts";
+import { OFFICIAL_ZONE_LAYER_IDS } from "../layers/officialZones.ts";
 import { CAA_AIRSPACE_FILL_LAYER_ID, CAA_AIRSPACE_LINE_LAYER_ID } from "../layers/caaAirspace.ts";
 import { MARKERS_LAYER_ID } from "../layers/markers.ts";
 
 export const LAYER_GROUPS = {
   districts: [DISTRICTS_FILL_LAYER_ID, DISTRICTS_LINE_LAYER_ID, DISTRICTS_LABEL_LAYER_ID],
-  official: [OFFICIAL_ZONES_FILL_LAYER_ID, OFFICIAL_ZONES_LINE_LAYER_ID],
+  official: [...OFFICIAL_ZONE_LAYER_IDS],
   caa: [CAA_AIRSPACE_FILL_LAYER_ID, CAA_AIRSPACE_LINE_LAYER_ID],
   markers: [MARKERS_LAYER_ID],
 } as const;
@@ -47,7 +47,9 @@ export function createLayerToggleController(map: LayerVisibilityMap, deps: Layer
       disabled: !deps.caaAvailable,
       hint: deps.caaAvailable ? undefined : "未載入",
     },
-    { key: "markers", label: "風險標記(教學)", checked: preferences["markers"] !== false },
+    // 教學標記預設關(規格 §6):它不是法律範圍,20 個手繪示意點與 514 處官方公告混在
+    // 同一張圖上會讓人以為它們同等權威。已存的使用者偏好照舊(=== true 讀得到)。
+    { key: "markers", label: "風險標記(教學)", checked: preferences["markers"] === true },
   ] as const;
 
   deps.container.innerHTML = buildLayerTogglesHtml([...toggles]);

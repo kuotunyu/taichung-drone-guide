@@ -18,7 +18,7 @@ export function buildMapLegendGroups(
   const color = countBy(caa?.features ?? [], (f) => f.properties.color);
   return [
     {
-      title: "臺中市政府公告(罰則 3 萬–15 萬)",
+      title: "臺中市政府公告",
       items: [
         { swatchClass: "swatch-official-prohibited", label: "禁止飛航", count: restriction["prohibited"] ?? 0 },
         { swatchClass: "swatch-official-altitude", label: "限高", count: restriction["altitude"] ?? 0 },
@@ -31,7 +31,7 @@ export function buildMapLegendGroups(
       ].filter((item) => item.count > 0),
     },
     {
-      title: "交通部民航局空域(罰則 30 萬–150 萬,虛線)",
+      title: "交通部民航局空域(虛線)",
       items: caa
         ? [
             { swatchClass: "swatch-caa-prohibited", label: "紅區:禁止施放", count: color["紅區"] ?? 0 },

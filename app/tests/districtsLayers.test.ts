@@ -73,26 +73,27 @@ describe("addDistrictsLayers", () => {
     ]);
   });
 
-  it("fill 透明度三態:selected 0.45 / hover 0.28 / 平常 0.08", () => {
+  // 計畫 18 §6 減噪:行政區蓋滿全市,平常有底色就會壓過真正要看的禁限飛範圍,所以平常 0。
+  it("fill 透明度三態:selected 0.2 / hover 0.06 / 平常 0(不畫)", () => {
     const [fill] = addAndGetLayers(createFakeMap());
     expect(fill!.paint["fill-opacity"]).toEqual([
       "case",
       ["boolean", ["feature-state", "selected"], false],
-      0.45,
+      0.2,
       ["boolean", ["feature-state", "hover"], false],
-      0.28,
-      0.08,
+      0.06,
+      0,
     ]);
   });
 
-  it("界線線寬:選取 2.5、平常 1", () => {
+  it("界線線寬:選取 2、平常 0.8", () => {
     const layers = addAndGetLayers(createFakeMap());
     const line = layers[1]!;
     expect(line.paint["line-width"]).toEqual([
       "case",
       ["boolean", ["feature-state", "selected"], false],
-      2.5,
-      1,
+      2,
+      0.8,
     ]);
   });
 

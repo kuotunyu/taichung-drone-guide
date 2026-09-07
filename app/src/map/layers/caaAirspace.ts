@@ -45,13 +45,15 @@ export function addCaaAirspaceLayers(
     source: CAA_AIRSPACE_SOURCE_ID,
     paint: {
       "fill-color": caaColorExpression(palette) as never,
+      // 黃區(200 呎以上限高)涵蓋 22 個區、bbox 480 km²:填色會塗掉半張地圖,
+      // 平常只留虛線(0),hover 才淡淡帶出,選到才填(規格 §6)。紅區維持有填色但降到 0.12。
       "fill-opacity": [
         "case",
         ["boolean", ["feature-state", "selected"], false],
-        0.5,
+        ["match", ["get", "severity"], "altitude", 0.2, 0.3],
         ["boolean", ["feature-state", "hover"], false],
-        0.36,
-        0.2,
+        ["match", ["get", "severity"], "altitude", 0.08, 0.2],
+        ["match", ["get", "severity"], "altitude", 0, 0.12],
       ],
     },
   });
@@ -62,7 +64,7 @@ export function addCaaAirspaceLayers(
     source: CAA_AIRSPACE_SOURCE_ID,
     paint: {
       "line-color": caaColorExpression(palette) as never,
-      "line-width": ["case", ["boolean", ["feature-state", "selected"], false], 3, 1.8],
+      "line-width": ["case", ["boolean", ["feature-state", "selected"], false], 2.5, 1.5],
       // 虛線是與市府圖層(實線)最直接的區別,即使色盲使用者也分得出兩層
       "line-dasharray": [2, 1.5],
     },
