@@ -558,8 +558,21 @@ html {
   font-size: 12px;
   line-height: 1.45;
 }
+/* base.css 第 1319 行起有一條長文排版:`p, .muted, .notice, …{ font-size: 1.16rem;
+   line-height: 1.75 }`。html 是 19px,所以那是 22.04px——比側欄標題(15px)還大。
+   它是元素/類別選擇器,一定贏「從 .map-sheet__foot 的 12px 繼承」,結果 2026-09-06
+   實測:免責那句 22.04px、佔 foot 116/191px;而「還沒點任何東西」時的空狀態
+   <p class="muted"> 佔 77px。那個字級對內文區塊是對的,對 12/13/14/15px 的密集
+   資訊介面是錯的,所以在舞台範圍內擋掉。同一個陷阱見規格 §13.1。 */
 .map-sheet__foot p {
   margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+.map-stage .muted,
+.map-stage .notice {
+  font-size: 13px;
+  line-height: 1.5;
 }
 .map-sheet__foot p + p {
   margin-top: 4px;

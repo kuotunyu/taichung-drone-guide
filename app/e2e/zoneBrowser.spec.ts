@@ -33,5 +33,5 @@ test("純鍵盤路徑:Tab 從地標下拉走到場域下拉,方向鍵即可選�
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await expect(page.locator("#mapZoneSelect")).not.toHaveValue("");
-  await expect(page.locator("#mapDetailPanel")).toContainText("時間及其他管理事項");
+  await expect(page.locator("#mapDetailPanel")).toContainText("官方原文");
 });

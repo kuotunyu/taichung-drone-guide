@@ -75,12 +75,12 @@ import {
   bindDistrictHover,
   bindMarkerHover,
   bindOfficialZoneHover,
+  createAirspaceSelection,
   createDistrictSelection,
   createMarkerSelection,
   createOfficialZoneSelection,
 } from "./map/interactions.ts";
-import { type ClickHit } from "./map/clickResolver.ts";
-import { wireMapClick } from "./map/wiring/mapClick.ts";
+import { wireHitAccordion, wireMapClick } from "./map/wiring/mapClick.ts";
 import { createPanelRenderers } from "./map/wiring/panelRenderers.ts";
 import { addAllMapLayers } from "./map/wiring/mapLayers.ts";
 import { computeViewBounds } from "./map/views.ts";
@@ -472,6 +472,7 @@ async function mountMap(data: MapData): Promise<void> {
   const districtSelection = createDistrictSelection(map, districtCollection.features);
   const pointSelection = createMarkerSelection(map, pointCollection.features);
   const zoneSelection = createOfficialZoneSelection(map, zoneCollection.features);
+  const airspaceSelection = createAirspaceSelection(map, caaCollection?.features ?? []);
 
   const index = createMapDataIndex(
     districtCollection.features,
@@ -514,6 +515,10 @@ async function mountMap(data: MapData): Promise<void> {
         select: (id, o) => whenLayersReady(() => zoneSelection.select(id, o)),
         clear: () => whenLayersReady(() => zoneSelection.clear()),
       },
+      airspace: {
+        select: (id, o) => whenLayersReady(() => airspaceSelection.select(id, o)),
+        clear: () => whenLayersReady(() => airspaceSelection.clear()),
+      },
     },
     render: createPanelRenderers({
       index,
@@ -521,6 +526,7 @@ async function mountMap(data: MapData): Promise<void> {
       filterZones,
       zoneSourceUrl: zoneCollection.metadata.sourceUrl,
       officialMapUrl: metadata.officialSnapshot.officialMapUrl,
+      hasCaaLayer: caaCollection !== null,
     }),
     setPanel: (content) => {
       if (content.kind === "empty") sheet.reset();
@@ -672,38 +678,34 @@ async function mountMap(data: MapData): Promise<void> {
     districts: DISTRICTS_FILL_LAYER_ID,
   };
 
-  function applyHit(hit: ClickHit): void {
-    if (hit.kind === "marker") {
-      pointSelection.select(hit.id, { fly: false });
-      coordinator.selectPoint(hit.id);
-    } else if (hit.kind === "airspace") {
-      coordinator.selectAirspace(hit.id);
-    } else if (hit.kind === "zone") {
-      zoneSelection.select(hit.id, { fly: false });
-      coordinator.selectZone(hit.id);
-    } else {
-      districtSelection.select(hit.id);
-      coordinator.selectDistrict(hit.id);
-    }
-  }
-
-  function hitLabel(hit: ClickHit): string {
-    if (hit.kind === "zone") {
-      const zone = index.zone(hit.id);
-      return zone ? `${zone.id} ${zone.name}` : hit.id;
-    }
-    const airspace = index.airspace(hit.id);
-    return airspace ? `${airspace.color} ${airspace.name}` : hit.id;
-  }
-
   wireMapClick({
     map,
-    // 過渡期的「此點另有」插進清單容器,不要插在 head 前面(Task 5 換成 wireHitAccordion)
-    panel: byId("mapHitList"),
     layerIds: clickLayerIds,
     meta: index,
-    applyHit,
-    hitLabel,
+    onHits: (hits, district) => {
+      if (hits.length === 0) {
+        // 只點到行政區:沿用點行政區的行為(高亮 + fitBounds + 面板摘要)
+        if (district) {
+          districtSelection.select(district);
+          coordinator.selectDistrict(district);
+        }
+        return;
+      }
+      coordinator.showHits(hits, district);
+    },
+  });
+
+  // 展開清單裡的另一項時,地圖上的高亮跟著走(規格 §5.2 最後一條)
+  wireHitAccordion(byId("mapHitList"), (kind, id) => {
+    whenLayersReady(() => {
+      districtSelection.clear();
+      pointSelection.clear();
+      zoneSelection.clear();
+      airspaceSelection.clear();
+      if (kind === "zone") zoneSelection.select(id, { fly: false });
+      else if (kind === "airspace") airspaceSelection.select(id, { fly: false });
+      else pointSelection.select(id, { fly: false });
+    });
   });
 
   if (import.meta.env.DEV) {

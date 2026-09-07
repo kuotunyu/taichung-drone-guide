@@ -178,3 +178,50 @@ describe("bindCaaAirspaceClick 與 hover(計畫 12 之後 click 由 main.ts 的 
     expect(canvas.style.cursor).toBe("");
   });
 });
+
+describe("createAirspaceSelection(計畫 18:民航局空域也要能高亮)", { timeout: 20_000 }, () => {
+  const square = {
+    type: "Feature",
+    geometry: {
+      type: "Polygon",
+      coordinates: [
+        [
+          [120.5, 24.1],
+          [120.7, 24.1],
+          [120.7, 24.3],
+          [120.5, 24.3],
+          [120.5, 24.1],
+        ],
+      ],
+    },
+    properties: { name: "紅區A" },
+  };
+  function fake() {
+    return { setFeatureState: vi.fn(), fitBounds: vi.fn() };
+  }
+  it("select:對 caa-airspace source 以 name 設 selected,預設 fitBounds 到 bbox", async () => {
+    const { createAirspaceSelection } = await import("../src/map/interactions.ts");
+    const map = fake();
+    const sel = createAirspaceSelection(map as never, [square] as never);
+    sel.select("紅區A");
+    expect(map.setFeatureState).toHaveBeenCalledWith({ source: "caa-airspace", id: "紅區A" }, { selected: true });
+    expect(map.fitBounds).toHaveBeenCalledWith(
+      [
+        [120.5, 24.1],
+        [120.7, 24.3],
+      ],
+      { padding: 32, duration: 600 },
+    );
+  });
+  it("select(name, {fly:false}) 不動相機;clear 取消;不存在的名字不拋錯", async () => {
+    const { createAirspaceSelection } = await import("../src/map/interactions.ts");
+    const map = fake();
+    const sel = createAirspaceSelection(map as never, [square] as never);
+    sel.select("紅區A", { fly: false });
+    expect(map.fitBounds).not.toHaveBeenCalled();
+    sel.clear();
+    expect(map.setFeatureState).toHaveBeenLastCalledWith({ source: "caa-airspace", id: "紅區A" }, { selected: false });
+    sel.select("不存在");
+    expect(map.setFeatureState).toHaveBeenCalledTimes(2);
+  });
+});

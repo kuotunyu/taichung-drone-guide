@@ -5,6 +5,7 @@
 //
 // 接手時這些規則散在三個 on*Selected、視角/重設按鈕、搜尋、以及還原用的 if-else 鏈裡,
 // 「選一個要清哪兩個」重複寫了五次,任何一處漏改就會留下不一致的選取狀態。
+import type { ClickHit } from "./clickResolver.ts";
 import type { MapStateV2 } from "./mapState.ts";
 
 export interface SelectionLayer {
@@ -24,11 +25,19 @@ export interface SelectionRenderers {
   point(id: string): PanelContent | null;
   zone(id: string): PanelContent | null;
   airspace(name: string): PanelContent | null;
+  /** 一次點擊的全部命中(已排序、不含行政區);回 null 代表全部查不到 */
+  hits(hits: ClickHit[], district: string | null): PanelContent | null;
   none(): PanelContent;
 }
 
 export interface SelectionCoordinatorDeps {
-  layers: { district: SelectionLayer; point: SelectionLayer; zone: SelectionLayer };
+  layers: {
+    district: SelectionLayer;
+    point: SelectionLayer;
+    zone: SelectionLayer;
+    /** 民航局空域圖層沒載入時整個不存在(規則 5) */
+    airspace?: SelectionLayer;
+  };
   render: SelectionRenderers;
   setPanel(content: PanelContent): void;
   persist(patch: Partial<MapStateV2>): void;
@@ -41,6 +50,7 @@ export interface SelectionCoordinator {
   selectPoint(id: string, persist?: boolean): void;
   selectZone(id: string, persist?: boolean): void;
   selectAirspace(name: string): void;
+  showHits(hits: ClickHit[], district: string | null): void;
   clearAll(): void;
   restore(saved: Pick<MapStateV2, "selectedPointId" | "selectedZoneId" | "selectedDistrict">): void;
 }
@@ -51,6 +61,7 @@ export function createSelectionCoordinator(deps: SelectionCoordinatorDeps): Sele
   function selectDistrict(name: string, shouldPersist = true): void {
     layers.point.clear();
     layers.zone.clear();
+    layers.airspace?.clear();
     const html = render.district(name);
     if (html === null) return;
     setPanel(html);
@@ -63,6 +74,7 @@ export function createSelectionCoordinator(deps: SelectionCoordinatorDeps): Sele
   function selectPoint(id: string, shouldPersist = true): void {
     layers.district.clear();
     layers.zone.clear();
+    layers.airspace?.clear();
     const html = render.point(id);
     if (html === null) return;
     setPanel(html);
@@ -72,6 +84,7 @@ export function createSelectionCoordinator(deps: SelectionCoordinatorDeps): Sele
   function selectZone(id: string, shouldPersist = true): void {
     layers.district.clear();
     layers.point.clear();
+    layers.airspace?.clear();
     const html = render.zone(id);
     if (html === null) return;
     setPanel(html);
@@ -86,13 +99,37 @@ export function createSelectionCoordinator(deps: SelectionCoordinatorDeps): Sele
     layers.district.clear();
     layers.point.clear();
     layers.zone.clear();
+    layers.airspace?.select(name, { fly: false });
     setPanel(html);
+  }
+
+  /** 一次點擊的全部命中(已排序、不含行政區):高亮第一項、面板整個列出來。 */
+  function showHits(hits: ClickHit[], district: string | null): void {
+    const first = hits[0];
+    if (!first) return;
+    const content = render.hits(hits, district);
+    if (content === null) return;
+    layers.district.clear();
+    layers.point.clear();
+    layers.zone.clear();
+    layers.airspace?.clear();
+    if (first.kind === "zone") layers.zone.select(first.id, { fly: false });
+    else if (first.kind === "marker") layers.point.select(first.id, { fly: false });
+    else if (first.kind === "airspace") layers.airspace?.select(first.id, { fly: false });
+    setPanel(content);
+    // 民航局空域不進 localStorage(mapState 沒有欄位),第一項是它就只清舊選取
+    persist({
+      selectedDistrict: "",
+      selectedPointId: first.kind === "marker" ? first.id : null,
+      selectedZoneId: first.kind === "zone" ? first.id : null,
+    });
   }
 
   function clearAll(): void {
     layers.district.clear();
     layers.point.clear();
     layers.zone.clear();
+    layers.airspace?.clear();
     setPanel(render.none());
   }
 
@@ -113,5 +150,5 @@ export function createSelectionCoordinator(deps: SelectionCoordinatorDeps): Sele
     }
   }
 
-  return { selectDistrict, selectPoint, selectZone, selectAirspace, clearAll, restore };
+  return { selectDistrict, selectPoint, selectZone, selectAirspace, showHits, clearAll, restore };
 }

@@ -113,8 +113,3 @@ export function legalHits(hits: ClickHit[]): ClickHit[] {
 export function districtOf(hits: ClickHit[]): string | null {
   return hits.find((hit) => hit.kind === "district")?.id ?? null;
 }
-
-// ---- 計畫 12 的過渡 API(Task 5 刪) ----
-export function otherLegalHits(hits: ClickHit[]): ClickHit[] {
-  return hits.slice(1).filter((hit) => hit.kind === "zone" || hit.kind === "airspace");
-}

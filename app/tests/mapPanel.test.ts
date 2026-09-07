@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildCaaAirspacePanel,
   buildDataStatusHtml,
   buildDistrictPanel,
   buildGpsErrorHtml,
@@ -9,15 +8,13 @@ import {
   buildLayerTogglesHtml,
   buildLegendHtml,
   buildLevelFilterButtonsHtml,
-  buildOfficialZonePanel,
-  buildRiskPointPanel,
   buildSearchConfirmationHtml,
   buildSearchResultsHtml,
   buildViewButtonsHtml,
   buildZoneSelectOptionsHtml,
 } from "../src/map/panel.ts";
 import type { DemoZone } from "../src/types.ts";
-import type { CaaAirspaceFeature, OfficialZoneCollection, RiskPointFeature } from "../src/data/schema.ts";
+import type { CaaAirspaceFeature, OfficialZoneCollection } from "../src/data/schema.ts";
 
 // 官方處數已改為由 manifest 注入,面板不再自行拼「515 處」這種寫死字串。
 // 計畫 18 起連場域面板都不需要處數了(免責搬到側欄 foot),只剩 GPS 提示還用它——
@@ -34,7 +31,6 @@ const zone: DemoZone = {
   suggestedAction: "-",
   needOfficialCheck: true,
 };
-
 
 describe("buildDistrictPanel", () => {
   it("有相關場域時列出清單", () => {
@@ -58,104 +54,6 @@ describe("buildDistrictPanel", () => {
     const html = buildDistrictPanel('<script>alert(1)</script>', "urban", []);
     expect(html).not.toContain("<script>alert(1)</script>");
     expect(html).toContain("&lt;script&gt;");
-  });
-});
-
-const point: RiskPointFeature["properties"] = {
-  id: "map-001",
-  title: "清泉崗機場周邊與航線注意帶",
-  district: "沙鹿區 / 清水區 / 大雅區 / 神岡區",
-  level: "極高",
-  category: "機場與飛行場周邊",
-  reason: "涉及航機起降安全與機場周邊空域。",
-  action: "飛行前務必查詢民航局遙控無人機管理資訊系統。",
-};
-
-describe("buildRiskPointPanel", () => {
-  it("包含標題/等級/類別/原因/建議與帶入按鈕", () => {
-    const html = buildRiskPointPanel(point);
-    expect(html).toContain("清泉崗機場周邊與航線注意帶");
-    expect(html).toContain("badge danger"); // 極高
-    expect(html).toContain("機場與飛行場周邊");
-    expect(html).toContain("涉及航機起降安全");
-    expect(html).toContain("飛行前務必查詢民航局");
-    expect(html).toContain('data-apply-map-point="map-001"');
-  });
-
-  it("HTML escape 防 XSS", () => {
-    const html = buildRiskPointPanel({ ...point, title: "<script>x</script>" });
-    expect(html).not.toContain("<script>x</script>");
-  });
-});
-
-const zoneProperties: OfficialZoneCollection["features"][number]["properties"] = {
-  seqs: [1],
-  id: "中1",
-  name: "測試場域",
-  district: "西屯區",
-  districts: ["西屯區"],
-  restriction: "prohibited",
-  restrictionText: "本區禁止遙控無人機飛航活動。",
-  altitudeLimitFt: null,
-  coordSource: "inline",
-  degenerate: false,
-  vertexCount: 12,
-};
-
-describe("buildOfficialZonePanel", () => {
-  it("含名稱/限制類別徽章/官方原文/兩個外部連結/帶入按鈕", () => {
-    const html = buildOfficialZonePanel(zoneProperties, "https://example.com/announce", "https://drone.caa.gov.tw/");
-    expect(html).toContain("<h3>測試場域</h3>");
-    expect(html).toContain("badge danger"); // prohibited
-    expect(html).toContain("禁止飛航");
-    expect(html).toContain("本區禁止遙控無人機飛航活動。");
-    expect(html).toContain('href="https://example.com/announce"');
-    expect(html).toContain('href="https://drone.caa.gov.tw/"');
-    expect(html).toContain('data-apply-map-zone="中1"');
-  });
-
-  it("限高場域顯示限高呎數;無限高則不顯示該行", () => {
-    const withAltitude = buildOfficialZonePanel(
-      { ...zoneProperties, restriction: "altitude", altitudeLimitFt: 300 },
-      "https://example.com",
-      "https://drone.caa.gov.tw/",
-    );
-    expect(withAltitude).toContain("限高 300 呎");
-    expect(withAltitude).toContain("badge high");
-
-    const withoutAltitude = buildOfficialZonePanel(
-      zoneProperties,
-      "https://example.com",
-      "https://drone.caa.gov.tw/",
-    );
-    expect(withoutAltitude).not.toContain("限高");
-  });
-
-  it("聯合場域(seqs 多筆)標示涵蓋多項次", () => {
-    const html = buildOfficialZonePanel(
-      { ...zoneProperties, seqs: [6, 7, 8, 9] },
-      "https://example.com",
-      "https://drone.caa.gov.tw/",
-    );
-    expect(html).toContain("公告項次 6、7、8、9");
-  });
-
-  it("degenerate 場域顯示座標修復提示", () => {
-    const html = buildOfficialZonePanel(
-      { ...zoneProperties, degenerate: true },
-      "https://example.com",
-      "https://drone.caa.gov.tw/",
-    );
-    expect(html).toContain("自動修復處理");
-  });
-
-  it("HTML escape 防 XSS", () => {
-    const html = buildOfficialZonePanel(
-      { ...zoneProperties, name: "<script>x</script>" },
-      "https://example.com",
-      "https://drone.caa.gov.tw/",
-    );
-    expect(html).not.toContain("<script>x</script>");
   });
 });
 
@@ -453,30 +351,6 @@ describe("buildGpsResultHtml", () => {
   });
 });
 
-describe("buildCaaAirspacePanel", () => {
-  it("列出分級、類別、主管與會商機關,罰則逐行呈現", () => {
-    const html = buildCaaAirspacePanel(caaProps(), "https://drone.caa.gov.tw/");
-    expect(html).toContain("紅區");
-    expect(html).toContain("機場四周禁止施放範圍");
-    expect(html).toContain("交通部民用航空局臺中航空站");
-    expect(html).toContain("罰款30萬-150萬");
-    expect(html).toContain("危害飛航安全");
-    expect(html).toContain("沒入遙控無人機");
-  });
-
-  // 計畫 18:那句「本圖層是抓取當下的快照;臨時管制與演習公告不在其中」搬到側欄 foot,
-  // 全站只出現一次(規格 §3 原則 4)。這裡改成守「面板自己不再重複它」;
-  // 「foot 有且只有一份免責」由 e2e/mapStage.spec.ts 守。
-  it("免責不再重複在面板裡(搬到側欄 foot)", () => {
-    const html = buildCaaAirspacePanel(caaProps(), "https://drone.caa.gov.tw/");
-    expect(html).not.toContain("快照");
-    expect(html).not.toContain("臨時管制");
-    expect(html).not.toContain('class="notice"');
-  });
-});
-
-// ---- A10 地點搜尋面板 ----
-
 describe("buildSearchResultsHtml", () => {
   it("空查詢字串時不顯示任何內容(避免頁面一載入就顯示「找不到」)", () => {
     expect(buildSearchResultsHtml("", [])).toBe("");
@@ -565,21 +439,3 @@ describe("buildZoneSelectOptionsHtml", () => {
 });
 
 // 動態 import 的 transform 成本算進這條測試的 timeout,機器忙時會破 vitest 預設的 5000ms(第 4 節 R2-P1-7)。
-describe("buildOtherHitsHtml", { timeout: 20_000 }, () => {
-  it("列出主選取以外的法律範圍,每項一顆可切換的按鈕", async () => {
-    const { buildOtherHitsHtml } = await import("../src/map/panel.ts");
-    const html = buildOtherHitsHtml([
-      { kind: "zone", id: "中2", label: "中2 乙場域" },
-      { kind: "airspace", id: "臺中清泉崗機場禁止施放範圍", label: "紅區 臺中清泉崗機場禁止施放範圍" },
-    ]);
-    expect(html).toContain("此點另有 2 項");
-    expect(html).toContain('data-map-hit="zone:中2"');
-    expect(html).toContain('data-map-hit="airspace:臺中清泉崗機場禁止施放範圍"');
-    expect(html).not.toMatch(/可以飛|合法/);
-  });
-
-  it("空陣列回空字串", async () => {
-    const { buildOtherHitsHtml } = await import("../src/map/panel.ts");
-    expect(buildOtherHitsHtml([])).toBe("");
-  });
-});

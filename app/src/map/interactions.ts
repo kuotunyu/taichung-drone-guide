@@ -1,7 +1,13 @@
 // 地圖互動:點行政區/風險標記/官方場域 → feature-state 高亮 + 呼叫外部回呼(同步側欄/風險檢查器/持久化)。
 // 取代 legacy selectMapDistrict()/selectMapPoint() 與各自的事件委派(closest("[data-map-*]"))。
 import type maplibregl from "maplibre-gl";
-import type { DistrictFeature, OfficialZoneFeature, RiskPointFeature } from "../data/schema.ts";
+import type {
+  CaaAirspaceFeature,
+  DistrictFeature,
+  OfficialZoneFeature,
+  RiskPointFeature,
+} from "../data/schema.ts";
+import { CAA_AIRSPACE_SOURCE_ID } from "./layers/caaAirspace.ts";
 import { DISTRICTS_FILL_LAYER_ID } from "./layers/districts.ts";
 import { MARKERS_LAYER_ID } from "./layers/markers.ts";
 import { OFFICIAL_ZONES_FILL_LAYER_ID } from "./layers/officialZones.ts";
@@ -200,8 +206,47 @@ export function bindOfficialZoneClickAndHover(
   });
 }
 
+// ---- 民航局空域的選取(計畫 18)----
+// 清單第一項或使用者展開的那一項要在地圖上高亮;民航局層之前沒有 selection controller,
+// feature-state selected 從來沒被設過(caaAirspace.ts 的 paint 一直有讀它)。
+
+interface AirspaceSelectionController {
+  select(name: string, options?: { fly?: boolean }): void;
+  clear(): void;
+}
+
+export function createAirspaceSelection(
+  map: maplibregl.Map,
+  features: CaaAirspaceFeature[],
+): AirspaceSelectionController {
+  let selectedName: string | null = null;
+
+  function setFeatureState(name: string, state: Partial<{ selected: boolean }>): void {
+    map.setFeatureState({ source: CAA_AIRSPACE_SOURCE_ID, id: name }, state);
+  }
+
+  return {
+    select(name, options = { fly: true }) {
+      const feature = features.find((f) => f.properties.name === name);
+      if (!feature) return;
+      if (selectedName) setFeatureState(selectedName, { selected: false });
+      selectedName = name;
+      setFeatureState(name, { selected: true });
+      if (options.fly !== false) {
+        const bounds = computeGeometryBounds(feature.geometry);
+        if (bounds) map.fitBounds(bounds, { padding: 32, duration: 600 });
+      }
+    },
+    clear() {
+      if (selectedName) setFeatureState(selectedName, { selected: false });
+      selectedName = null;
+    },
+  };
+}
+
 // ---- 民航局空域圖層 ----
-// 只有 4 個圖徵,不需要完整的 selection controller;點擊直接開面板即可。
+// 計畫 18 起清單會高亮空域(見上面的 createAirspaceSelection);這裡只剩 hover 與
+// 計畫 12 之前的 click 契約。
 // 註冊順序刻意最後:它與市府圖層在清泉崗一帶重疊,罰則高一個量級,應由它覆寫面板內容。
 
 export function bindCaaAirspaceClick(

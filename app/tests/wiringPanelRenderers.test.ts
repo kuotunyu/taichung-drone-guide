@@ -33,6 +33,7 @@ function make() {
     filterZones: () => [] as never,
     zoneSourceUrl: zones.metadata.sourceUrl,
     officialMapUrl: "https://drone.caa.gov.tw/",
+    hasCaaLayer: true,
   });
 }
 
@@ -76,5 +77,39 @@ describe("createPanelRenderers", () => {
     ]) {
       expect(bodyOf(content)).not.toMatch(/可以飛|合法/);
     }
+  });
+});
+
+describe("hits(計畫 18)", () => {
+  it("命中陣列 → 標題是第一項名稱、副標是行政區、body 是清單;查不到的命中略過", () => {
+    const r = make();
+    const content = r.hits(
+      [
+        { kind: "zone", id: firstZone, severity: 0, specificity: 1 },
+        { kind: "airspace", id: firstAirspace, severity: 0, specificity: 2 },
+        { kind: "zone", id: "不存在", severity: 0, specificity: 0 },
+      ],
+      "西屯區",
+    );
+    expect(content?.kind).toBe("content");
+    if (content?.kind !== "content") throw new Error("unreachable");
+    expect(content.subtitle).toBe("西屯區");
+    expect(content.body).toContain("這一點適用 2 項範圍");
+    expect(content.body).toContain(firstAirspace);
+  });
+  it("全部查不到就回 null", () => {
+    expect(make().hits([{ kind: "zone", id: "不存在", severity: 0, specificity: 0 }], null)).toBeNull();
+  });
+  it("民航局缺席:清單頂端有「未能比對」", () => {
+    const withoutCaa = createPanelRenderers({
+      index,
+      demoZones: [] as never,
+      filterZones: () => [] as never,
+      zoneSourceUrl: zones.metadata.sourceUrl,
+      officialMapUrl: "https://drone.caa.gov.tw/",
+      hasCaaLayer: false,
+    });
+    const content = withoutCaa.zone(firstZone);
+    expect(content?.kind === "content" ? content.body : "").toContain("未能比對");
   });
 });

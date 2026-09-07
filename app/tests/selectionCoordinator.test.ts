@@ -8,7 +8,7 @@ function layer() {
 }
 
 function setup(overrides: Partial<SelectionCoordinatorDeps> = {}) {
-  const layers = { district: layer(), point: layer(), zone: layer() };
+  const layers = { district: layer(), point: layer(), zone: layer(), airspace: layer() };
   const setPanel = vi.fn();
   const persist = vi.fn();
   const onDistrictChosen = vi.fn();
@@ -19,6 +19,12 @@ function setup(overrides: Partial<SelectionCoordinatorDeps> = {}) {
       point: (id) => (id === "map-001" ? { kind: "content" as const, title: "清泉崗", body: "<p>清泉崗標記</p>" } : null),
       zone: (id) => (id === "中1" ? { kind: "content" as const, title: "中1", body: "<p>歌劇院</p>" } : null),
       airspace: (name) => (name === "紅區A" ? { kind: "content" as const, title: "紅區A", body: "<p>紅區</p>" } : null),
+      hits: (hits, district) => ({
+        kind: "content" as const,
+        title: hits[0]!.id,
+        subtitle: district,
+        body: `<ol>${hits.length}</ol>`,
+      }),
       none: () => ({ kind: "empty" as const }),
     },
     setPanel,
@@ -111,5 +117,33 @@ describe("selectionCoordinator", () => {
     const c = setup();
     c.coordinator.restore({ selectedPointId: null, selectedZoneId: null, selectedDistrict: "" });
     expect(c.setPanel).toHaveBeenLastCalledWith({ kind: "empty" });
+  });
+});
+
+describe("showHits(計畫 18:一次點擊列出全部命中)", () => {
+  const zoneFirst = [
+    { kind: "zone" as const, id: "中509", severity: 0 as const, specificity: 0.2 },
+    { kind: "airspace" as const, id: "黃區", severity: 3 as const, specificity: 480 },
+  ];
+  it("清三層 + 高亮第一項(不飛)+ 寫面板(標題 = 第一項、副標 = 行政區)+ 持久化第一項", () => {
+    const { coordinator, layers, setPanel, persist } = setup();
+    coordinator.showHits(zoneFirst, "西屯區");
+    expect(layers.district.clear).toHaveBeenCalled();
+    expect(layers.airspace.clear).toHaveBeenCalled();
+    expect(layers.zone.select).toHaveBeenCalledWith("中509", { fly: false });
+    expect(layers.airspace.select).not.toHaveBeenCalled();
+    expect(setPanel).toHaveBeenCalledWith({ kind: "content", title: "中509", subtitle: "西屯區", body: "<ol>2</ol>" });
+    expect(persist).toHaveBeenCalledWith({ selectedDistrict: "", selectedPointId: null, selectedZoneId: "中509" });
+  });
+  it("第一項是民航局空域:高亮空域層、不持久化任何選取(空域不進 localStorage)", () => {
+    const { coordinator, layers, persist } = setup();
+    coordinator.showHits([zoneFirst[1]!, zoneFirst[0]!], null);
+    expect(layers.airspace.select).toHaveBeenCalledWith("黃區", { fly: false });
+    expect(persist).toHaveBeenCalledWith({ selectedDistrict: "", selectedPointId: null, selectedZoneId: null });
+  });
+  it("空陣列什麼都不做", () => {
+    const { coordinator, setPanel } = setup();
+    coordinator.showHits([], "西屯區");
+    expect(setPanel).not.toHaveBeenCalled();
   });
 });

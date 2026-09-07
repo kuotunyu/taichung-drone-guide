@@ -1,6 +1,8 @@
-// 地圖側欄:顯示選取行政區摘要 + 相關 demo 場域 + 帶入風險檢查器按鈕,
-// 以及風險標記詳情(A6)、官方場域詳情與資料狀態橫幅(A7)。
-// 對應 legacy renderMapSnapshot()/renderMapSelected() 的精神,但內容更豐富(legacy 從無官方層)。
+// 地圖側欄剩下的 HTML 組裝:行政區摘要、資料狀態橫幅、場域下拉、圖例與圖層開關、
+// GPS、搜尋、視角按鈕。
+//
+// 計畫 18 Task 5 起,「選到一個場域 / 空域 / 標記」的詳情不在這裡了——三條路徑
+// (點擊、下拉、搜尋)一律走 hitList.ts 的清單,單選只是「一項的清單」。
 import { badgeClass, escapeHtml, numberText } from "../core/utils.ts";
 import type { DemoZone } from "../types.ts";
 import type {
@@ -8,7 +10,6 @@ import type {
   DistrictGroup,
   OfficialZoneCollection,
   OfficialZoneFeature,
-  RiskPointFeature,
 } from "../data/schema.ts";
 import type { SearchResult } from "./search.ts";
 import { CAA_BADGE_CLASS, RESTRICTION_BADGE_CLASS, RESTRICTION_LABELS } from "./badges.ts";
@@ -42,17 +43,6 @@ export function buildDistrictPanel(districtName: string, group: DistrictGroup, r
   );
 }
 
-export function buildRiskPointPanel(point: RiskPointFeature["properties"]): string {
-  return (
-    `<span class="${badgeClass(point.level)}">${escapeHtml(point.level)}風險</span>` +
-    `<h3>${escapeHtml(point.title)}</h3>` +
-    `<p class="hit__meta">${escapeHtml(point.district)} · ${escapeHtml(point.category)}</p>` +
-    `<p>${escapeHtml(point.reason)}</p>` +
-    `<h4>建議</h4><p class="muted">${escapeHtml(point.action)}</p>` +
-    `<button type="button" class="ghost-action" data-apply-map-point="${escapeHtml(point.id)}">帶入風險檢查器</button>`
-  );
-}
-
 export function buildLevelFilterButtonsHtml(): string {
   const levels: { key: string; label: string }[] = [
     { key: "all", label: "全部" },
@@ -69,89 +59,6 @@ export function buildLevelFilterButtonsHtml(): string {
           `${escapeHtml(level.label)}</button>`,
       )
       .join("")
-  );
-}
-
-// ---- 官方場域(A7)----
-// 徽章的文字與 class 搬到 map/badges.ts(計畫 18):hitList.ts 也要用,
-// 留在這裡會變成 hitList → panel → hitList 的循環引用。
-
-export function buildOfficialZonePanel(
-  properties: OfficialZoneFeature["properties"],
-  sourceUrl: string,
-  officialMapUrl: string,
-): string {
-  const seqLabel =
-    properties.seqs.length > 1
-      ? `公告項次 ${properties.seqs.join("、")}(單一官方座標範圍涵蓋多項次,見下方原文)`
-      : `公告項次 ${properties.seqs[0]}`;
-  const altitudeHtml =
-    properties.altitudeLimitFt != null
-      ? `<p class="meta-pill">限高 ${numberText(properties.altitudeLimitFt)} 呎</p>`
-      : "";
-  // 圓形場域的界線是依公告的圓心與半徑推導,不是官方逐點座標——這件事會影響使用者
-  // 對邊界精確度的預期,必須說出來。
-  const circleHtml =
-    properties.geometrySource === "circle" && properties.radiusM
-      ? `<p class="meta-pill">官方以圓心加半徑 ${numberText(properties.radiusM)} 公尺公告,界線為依此推導</p>`
-      : "";
-  const changeHtml = properties.changeAction
-    ? `<p class="meta-pill">本期公告${escapeHtml(properties.changeAction)}` +
-      `${properties.sourceVersion ? `:${escapeHtml(properties.sourceVersion)}` : ""}</p>`
-    : "";
-  const degenerateHtml = properties.degenerate
-    ? '<p class="notice">此場域官方座標經自動修復處理(退化幾何),範圍為概略呈現,精確界線請以官方地圖為準。</p>'
-    : "";
-
-  return (
-    `<span class="${RESTRICTION_BADGE_CLASS[properties.restriction]}">${escapeHtml(RESTRICTION_LABELS[properties.restriction])}</span>` +
-    `<h3>${escapeHtml(properties.name)}</h3>` +
-    `<p class="meta-pill">${escapeHtml(properties.districts.join("、"))}</p>` +
-    `<p class="meta-pill">${escapeHtml(seqLabel)}</p>` +
-    altitudeHtml +
-    circleHtml +
-    changeHtml +
-    `<h4>時間及其他管理事項(官方原文)</h4><p>${escapeHtml(properties.restrictionText)}</p>` +
-    degenerateHtml +
-    `<p><a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener">查看臺中市政府官方公告</a></p>` +
-    `<p><a href="${escapeHtml(officialMapUrl)}" target="_blank" rel="noopener">前往民航局無人機資訊系統查詢即時狀態</a></p>` +
-    `<button type="button" class="ghost-action" data-apply-map-zone="${escapeHtml(properties.id)}">帶入風險檢查器</button>`
-  );
-}
-
-// ---- 民航局空域圖層 ----
-// 市府公告不含機場周邊與限航空域,這一層補的正是那個缺口。罰則逐字呈現:
-// 民航局管轄範圍的罰則是 30 萬至 150 萬,與市府範圍的 3 萬至 15 萬差一個量級,
-// 使用者有權在同一個畫面上看到這個差別。
-
-export function buildCaaAirspacePanel(
-  properties: CaaAirspaceFeature["properties"],
-  sourceUrl: string,
-): string {
-  const penaltyLines = properties.penalty
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const penaltyHtml = penaltyLines.length
-    ? '<h4>罰則(官方原文)</h4><ul class="reason-list">' +
-      penaltyLines.map((line) => `<li>${escapeHtml(line)}</li>`).join("") +
-      "</ul>"
-    : "";
-  const coordHtml = properties.coordAuthority
-    ? `<p class="meta-pill">會商機關:${escapeHtml(properties.coordAuthority)}</p>`
-    : "";
-  return (
-    `<span class="${CAA_BADGE_CLASS[properties.severity]}">${escapeHtml(properties.color)}</span>` +
-    `<h3>${escapeHtml(properties.name)}</h3>` +
-    `<p class="meta-pill">${escapeHtml(properties.category)}</p>` +
-    `<p class="meta-pill">${escapeHtml(properties.districts.join("、"))}</p>` +
-    `<p class="meta-pill">主管機關:${escapeHtml(properties.authority)}</p>` +
-    coordHtml +
-    (properties.description
-      ? `<h4>空域說明(官方原文)</h4><p>${escapeHtml(properties.description)}</p>`
-      : "") +
-    penaltyHtml +
-    `<p><a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener">前往民航局無人機資訊系統查詢即時狀態</a></p>`
   );
 }
 
@@ -248,32 +155,6 @@ export function buildZoneSelectOptionsHtml(
       "</optgroup>"
     : "";
   return districtGroups + airspaceGroup;
-}
-
-// ---- 一次點擊命中多個法律範圍 ----
-// 法規適用是聯集不是擇一:同一點落在市府場域與民航局紅區時,兩者的限制都適用,
-// 而且罰則差一個量級(3-15 萬 vs 30-150 萬)。主選取顯示在面板本體,其餘命中列在這裡
-// 讓使用者切換——不能像接手時那樣被註冊順序吃掉(docs/ROADMAP.md R2-P2-3)。
-export interface OtherHit {
-  kind: "zone" | "airspace";
-  id: string;
-  label: string;
-}
-
-export function buildOtherHitsHtml(hits: OtherHit[]): string {
-  if (hits.length === 0) return "";
-  return (
-    `<div class="map-other-hits notice" role="group" aria-label="此點命中的其他範圍">` +
-    `<p>此點另有 ${hits.length} 項法律範圍同時適用:</p><ul class="reason-list">` +
-    hits
-      .map(
-        (hit) =>
-          `<li><button type="button" class="ghost-action" data-map-hit="${escapeHtml(`${hit.kind}:${hit.id}`)}">` +
-          `${escapeHtml(hit.label)}</button></li>`,
-      )
-      .join("") +
-    "</ul></div>"
-  );
 }
 
 // ---- 圖例與圖層開關 ----
