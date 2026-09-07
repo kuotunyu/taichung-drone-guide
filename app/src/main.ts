@@ -8,6 +8,11 @@
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/stage.css"; // 計畫 18:舞台/工具列/側欄/header;必須在 base.css 之後
+import { registerSW } from "virtual:pwa-register";
+
+// PWA:新版 service worker 接管時重新載入頁面(vite.config.ts 的 injectRegister: false 有說明)。
+// jsdom 沒有 navigator.serviceWorker,registerSW 會直接略過,單元測試不受影響。
+registerSW({ immediate: true });
 
 import { byId, downloadCsv, fillSelect, setHtml, setText } from "./core/dom.ts";
 import { calculateRisk } from "./core/rules.ts";

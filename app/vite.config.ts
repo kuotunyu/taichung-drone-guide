@@ -8,6 +8,12 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: "autoUpdate",
+      // 不注入 registerSW.js:那支只做 navigator.serviceWorker.register(),新 SW 接管後
+      // 「正在看的那一頁」不會重新載入——部署後第一次開啟看到的是舊 SW 從預快取吐出來的
+      // 舊 shell(2026-09-07 使用者實際遇到,截圖全是計畫 18 之前的畫面)。改由 main.ts
+      // 用 virtual:pwa-register 的 registerSW():autoUpdate 模式下它會在 activated 事件
+      // 且 isUpdate 為真時 window.location.reload(),首次安裝不會 reload。
+      injectRegister: false,
       includeAssets: ["favicon.svg", "icons.svg"],
       manifest: {
         name: "臺中無人機飛行指南與風險檢查工具",
