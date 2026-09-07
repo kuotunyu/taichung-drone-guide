@@ -113,6 +113,41 @@ npx wrangler login
 
 ---
 
+## 1.6 備份(2026-09-07 新增)
+
+**目前這台電腦的硬碟是唯一一份。** 沒有 remote、沒有雲端 CI(使用者 2026-09-05 決定暫不放
+GitHub),所以硬碟壞了、資料夾被誤刪,整個專案連同 18 份計畫與全部決策紀錄都會一起消失。
+
+備份用 `git bundle`:把**整個版本歷史**打包成單一檔案,不含 `node_modules` / `.venv` /
+`dist` 這些可重裝的東西(2026-09-07 實測 24 MB)。
+
+```bash
+cd "<專案根目錄>" && git bundle create "../台中無人機禁飛區域-備份-$(date +%Y-%m-%d).bundle" --all
+```
+
+產出後**一定要驗證**,再把那個檔案複製到**別的地方**(隨身碟、雲端硬碟、另一台電腦):
+
+```bash
+git bundle verify "../台中無人機禁飛區域-備份-<日期>.bundle"
+```
+
+看到 `The bundle records a complete history.` 才算數。
+
+**放在同一顆硬碟上不算備份。** 複製出去才有意義。
+
+要還原:
+
+```bash
+git clone 台中無人機禁飛區域-備份-<日期>.bundle 台中無人機禁飛區域
+cd 台中無人機禁飛區域   # 然後照 §1.5 把 node_modules 與 .venv 裝回來
+```
+
+> 已知的替代方案:開一個 **私有** GitHub repo 當異地備份(不公開,只是 remote)。
+> 使用者 2026-09-05 決定暫不放 GitHub,所以現在用 bundle;哪天改變主意,
+> `git remote add` + `git push` 之後這一節就可以簡化成「記得 push」。
+
+---
+
 ## 2. 資料現況(2026-09-05,四個來源皆獨立對官方端點實測)
 
 | 資料 | 版本 | 來源 | 狀態 |
@@ -425,6 +460,8 @@ compact 模式的設計);1920 的搜尋框佔 927px 看起來很空,但符合規
 15. **用 Bash heredoc 寫檔案時,成對的反斜線會被吃掉一層。** `\\s` 會變成 `\s`,JS 模板字串再把 `\s` 解讀成純字母 `s`,正規表示式就此永遠不匹配。危險的是它不會報錯:計畫 09 Task 3 的 `indexHead.test.ts` 因此讓「meta 文案不含寫死版次/日期/處數」那條斷言讀到 null、拿空字串去比對而**假性通過**——規則 3 的守門員在睡覺。`perl -0pi`、`sed`、Python 字面值三種寫法都中過。寫含正規表示式的檔案時,用 Python 以 `chr(92)` 組出反斜線,寫完一定要回頭數檔案裡的反斜線數量。
 16. **Lighthouse:本機有 Chrome,直接跑就好。** 2026-09-05 實測這台機器裝有 Google Chrome 152(`C:\Program Files\Google\Chrome\Application\chrome.exe`),`npx lighthouse <url>` 會自己找到它,不需要 `CHROME_PATH`、不需要遠端偵錯埠。**注意**:若你是在受限的自動化環境(例如 agent 的沙箱 shell)裡跑,chrome-launcher 可能 spawn 失敗回 `spawn UNKNOWN`——那是沙箱不給起子行程,不是機器沒有 Chrome。該情況下的替代路徑:用 Playwright 開一個帶 `--remote-debugging-port=9222` 的 chromium(實測可行),再用 `npx lighthouse --port=9222` 連上去。
 17. **不要在「剛寫完原始檔」的同一個指令裡立刻起跑 E2E 全套。** `playwright.config.ts` 的 webServer 是 `npm run dev -- --port 5190` 且 `reuseExistingServer: true`——**帶 HMR 而且跨次執行共用**。改完 `base.css` 立刻起跑,HMR 更新會打在測試開頁的瞬間。2026-09-06 計畫 17 撞到兩次,徵狀分別是 `mapEnlarge` 對話框語意失敗、以及 `waitForAppReady` 等 `#mapLayerToggles input` 逾時並伴隨 `SyntaxError: Unexpected end of JSON input`(dev server 回了截斷的回應);兩次都在單獨重跑與後續連三次全套中通過。**同理,不要一邊跑 E2E 一邊跑 `css-snapshot.mjs`**——它會另外開 chromium 打同一批 dev server。這很可能也是 R2-P3-5(`mapEnlarge` 焦點循環偶發)一直重現不了的原因。作法:改完檔案先讓 HMR 靜下來(或分成兩個指令),再跑測試。**2026-09-06 換機器後又見第三次**:`a11y.spec.ts:48` 的 `waitForAppReady` 等 `#mapViewFilter [data-map-view]` 逾時,但 call log 同時寫著 `locator resolved to 5 elements`——選擇器明明找到了卻仍然 attached 逾時,那是元素在等待期間被反覆重建的徵狀。當時同一台機器上並行跑著別的指令。單獨重跑 47 passed、隨後完整七道關卡也全過,兩次都沒重現。**所以判斷準則是:E2E 要單獨跑,不要一邊跑一邊做別的事**——否則你會拿到一個無法重現的紅燈,然後浪費時間找不存在的 bug。
+
+18. **這個專案的文件比檔案更容易腐爛,動完程式一定要回頭 grep 同一批事實還寫在哪裡。** 病史:R2-P1-4(`app/README.md` 寫覆蓋率「約 95%」實測 89.9%、測試數 344/19 實際 408/27)、R2-P3-1(`ACCEPTANCE.md` 866 行把九輪紀錄混在一起)、2026-09-07 兩次整理各再抓到一批(README 的檔案樹列著計畫 18 已刪的 `enlarge.ts`、`e2e/` 寫「9 個 spec」實際 20 個、漏掉六個新模組;`如何開啟網站.md` 與規則 12 都寫「hash 前綴的網址是預覽版」,而實測正式部署也會印 hash——那個錯誤判準會讓人以為部署失敗)。**相對地,兩次「整理檔案」總共只刪掉一個空目錄、搬動一個資料夾**:這個專案從來沒有檔案囤積問題,只有文件與現實脫節。所以改完程式的收尾動作不是「看看有沒有垃圾檔」,是 `grep` 你剛改掉的那個事實(檔名、數字、行為)還被哪幾份文件宣稱著。
 
 ---
 

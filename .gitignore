@@ -27,5 +27,9 @@ Thumbs.db
 .env.*
 !.env.example
 
+# git bundle 備份檔(見 ROADMAP §1.6)。它本身就是整個 repo 的副本,
+# 不可以 commit 進 repo 自己——每備份一次體積就翻一倍。放專案外面。
+*.bundle
+
 # CSS 整併時的 computed-style 快照(見 app/scripts/css-snapshot.mjs),是過程證據不是產物
 app/.css-snapshot/
