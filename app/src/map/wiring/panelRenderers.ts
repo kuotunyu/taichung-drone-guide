@@ -11,6 +11,8 @@ import {
   buildHitListHtml,
   buildMarkerHitItem,
   buildZoneHitItem,
+  countPhrase,
+  HEAD_SUBTITLE_BY_KIND,
   type HitListItem,
 } from "../hitList.ts";
 import { buildDistrictPanel } from "../panel.ts";
@@ -29,22 +31,26 @@ export interface PanelRendererDeps {
 export function createPanelRenderers(deps: PanelRendererDeps): SelectionRenderers {
   const listOptions = { caaUnavailable: !deps.hasCaaLayer };
 
-  function zoneItem(id: string): HitListItem | null {
+  function zoneItem(id: string, headDistrict?: string): HitListItem | null {
     const zone = deps.index.zone(id);
     const meta = deps.index.zoneMeta(id);
-    return zone && meta ? buildZoneHitItem(zone, meta, deps.zoneSourceUrl, deps.officialMapUrl) : null;
+    return zone && meta
+      ? buildZoneHitItem(zone, meta, deps.zoneSourceUrl, deps.officialMapUrl, { headDistrict })
+      : null;
   }
-  function airspaceItem(name: string): HitListItem | null {
+  function airspaceItem(name: string, headDistrict?: string): HitListItem | null {
     const airspace = deps.index.airspace(name);
     const meta = deps.index.airspaceMeta(name);
-    return airspace && meta ? buildAirspaceHitItem(airspace, meta, deps.officialMapUrl) : null;
+    return airspace && meta ? buildAirspaceHitItem(airspace, meta, deps.officialMapUrl, { headDistrict }) : null;
   }
   function markerItem(id: string): HitListItem | null {
     const point = deps.index.point(id);
     return point ? buildMarkerHitItem(point) : null;
   }
-  function single(item: HitListItem | null, subtitle: string | null = null): PanelContent | null {
-    return item ? { kind: "content", title: item.name, subtitle, body: buildHitListHtml([item], listOptions) } : null;
+  /** head 的標題放**地點**、副標放**這是什麼 / 有幾項**。改前標題放的是項目名稱,
+   *  與清單第一項一模一樣(2026-09-07 實測兩者相隔 60px 印同一串字)。 */
+  function content(title: string, subtitle: string, item: HitListItem | null): PanelContent | null {
+    return item ? { kind: "content", title, subtitle, body: buildHitListHtml([item], listOptions) } : null;
   }
 
   return {
@@ -54,18 +60,45 @@ export function createPanelRenderers(deps: PanelRendererDeps): SelectionRenderer
       const relatedZones = deps.filterZones(deps.demoZones, { district: name, zoneType: "", riskLevel: "" });
       return { kind: "content", title: name, body: buildDistrictPanel(name, district.group, relatedZones) };
     },
-    point: (id) => single(markerItem(id)),
-    zone: (id) => single(zoneItem(id)),
-    airspace: (name) => single(airspaceItem(name)),
+    point: (id) => {
+      const point = deps.index.point(id);
+      return point ? content(point.district, HEAD_SUBTITLE_BY_KIND.marker, markerItem(id)) : null;
+    },
+    zone: (id) => {
+      const zone = deps.index.zone(id);
+      return zone ? content(zone.district, HEAD_SUBTITLE_BY_KIND.zone, zoneItem(id, zone.district)) : null;
+    },
+    airspace: (name) => {
+      const airspace = deps.index.airspace(name);
+      return airspace
+        ? content(airspace.district, HEAD_SUBTITLE_BY_KIND.airspace, airspaceItem(name, airspace.district))
+        : null;
+    },
     hits: (hits, district) => {
+      const headDistrict = district ?? undefined;
       const items = hits
         .map((hit) =>
-          hit.kind === "zone" ? zoneItem(hit.id) : hit.kind === "airspace" ? airspaceItem(hit.id) : markerItem(hit.id),
+          hit.kind === "zone"
+            ? zoneItem(hit.id, headDistrict)
+            : hit.kind === "airspace"
+              ? airspaceItem(hit.id, headDistrict)
+              : markerItem(hit.id),
         )
         .filter((item): item is HitListItem => item !== null);
-      const first = items[0];
-      if (!first) return null;
-      return { kind: "content", title: first.name, subtitle: district, body: buildHitListHtml(items, listOptions) };
+      if (items.length === 0) return null;
+      const first = hits[0]!;
+      const fallback =
+        first.kind === "zone"
+          ? deps.index.zone(first.id)?.district
+          : first.kind === "airspace"
+            ? deps.index.airspace(first.id)?.district
+            : deps.index.point(first.id)?.district;
+      return {
+        kind: "content",
+        title: district ?? fallback ?? "",
+        subtitle: countPhrase(items.length),
+        body: buildHitListHtml(items, listOptions),
+      };
     },
     none: () => ({ kind: "empty" }),
   };

@@ -25,8 +25,8 @@ test.describe("已授權定位", () => {
     await expect(result.locator(".badge").first()).toHaveText("禁止飛航");
     await expect(result).toContainText("臺中國家歌劇院");
     // 兩個官方查詢連結必須都在(教學工具的免責動線)
-    await expect(result).toContainText("查看臺中市政府官方公告");
-    await expect(result).toContainText("前往民航局無人機資訊系統查詢即時狀態");
+    await expect(result).toContainText("臺中市政府公告");
+    await expect(result).toContainText("民航局即時狀態");
     // 定位查詢與點擊查詢共用側欄:head 換成「定位查詢」,點擊清單要被清掉(規格 §5.3)
     await expect(page.locator("#mapSheetTitle")).toHaveText("定位查詢");
     await expect(page.locator("#mapHitList")).toBeEmpty();

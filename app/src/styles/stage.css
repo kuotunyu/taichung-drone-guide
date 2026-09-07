@@ -577,10 +577,12 @@ html {
   flex: 1;
   min-width: 0;
 }
+/* 副標現在放「這一點適用 N 項範圍」或「市府公告場域」這類分類(計畫 19),
+   與 body 的 13px muted 同一階,不再是更小的 0.8rem。 */
 .map-sheet__subtitle {
-  margin: 0 0 2px;
+  margin: 2px 0 0;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 13px;
   font-weight: 700;
 }
 .map-sheet__subtitle:empty {
@@ -673,10 +675,16 @@ html {
   display: block;
   margin-top: 4px;
 }
+/* 側欄的徽章去邊框、去膠囊(計畫 19):底色本來就是 base.css 給的
+   color-mix(… 11%, transparent),邊框與 999px 圓角是多的一層。四個徽章原本是
+   body 內 4/8 的邊框與 4/5 的圓角。 */
 .map-sheet .badge {
   min-height: 0;
   padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
   font-size: 12px;
+  font-weight: 700;
 }
 .hit > summary > .badge {
   /* 徽章欄是固定 96px:最長的標籤要能折行,而不是把欄撐開 */
@@ -691,9 +699,25 @@ html {
   font-size: 13px;
   line-height: 1.45;
 }
+/* 「帶入風險檢查器」改成文字連結(計畫 19):它是清單裡唯一的按鈕外框,而它做的事
+   (把這個場域填進下面的風險檢查表單)是次要動作,不需要按鈕的視覺重量。
+   class 與 data-apply-map-* 屬性不變,wiring/applyToChecker.ts 與 zoneBrowser.spec 不受影響。 */
 .map-sheet .ghost-action {
-  min-height: 36px;
-  font-size: 0.9rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.map-sheet .ghost-action:hover,
+.map-sheet .ghost-action:focus-visible {
+  background: transparent;
+  color: var(--ink);
 }
 .map-sheet h4 {
   margin: 12px 0 4px;
@@ -705,19 +729,15 @@ html {
   padding-left: 18px;
 }
 /* ---- 清單(規格 §5.2;Task 5 起才會渲染,樣式先放好) ---- */
-.hit-list__count {
-  margin: 0 0 6px;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
-}
 .hit-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
+/* 分隔線改成間距(計畫 19):四項命中時三條線是清單裡最多的邊框,而項目本身已經
+   靠徽章與縮排分得開。使用者第 2 點「邊框圓角太多」。 */
 .hit-list > li + li {
-  border-top: 1px solid var(--line);
+  margin-top: 6px;
 }
 .hit > summary {
   display: grid;

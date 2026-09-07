@@ -6,7 +6,7 @@ export const RESTRICTION_LABELS: Record<OfficialZoneFeature["properties"]["restr
   prohibited: "禁止飛航",
   altitude: "限高",
   conditional: "有條件許可",
-  "event-restricted": "演習/重大事件期間限制",
+  "event-restricted": "演習期間限制",
   other: "其他",
 };
 

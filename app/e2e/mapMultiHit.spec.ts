@@ -69,14 +69,17 @@ test("點在重疊處:兩項都列出、紅區(面積小)排第一且展開,點�
   ]);
 
   const list = page.locator("#mapHitList");
-  await expect(list).toContainText("這一點適用 2 項範圍");
+  // 計畫 19:計數搬到 head 的副標,清單本身不再印
+  await expect(page.locator("#mapSheetSubtitle")).toHaveText("這一點適用 2 項範圍");
+  await expect(list).not.toContainText("這一點適用");
   const items = list.locator("details.hit");
   await expect(items).toHaveCount(2);
   await expect(items.nth(0)).toHaveAttribute("data-hit", "airspace:臺中清泉崗機場禁止施放範圍");
   await expect(items.nth(0)).toHaveAttribute("open", "");
   await expect(items.nth(1)).toHaveAttribute("data-hit", "zone:臺鐵-臺中");
   await expect(items.nth(1)).not.toHaveAttribute("open", "");
-  await expect(page.locator("#mapSheetTitle")).toContainText("臺中清泉崗機場禁止施放範圍");
+  // 計畫 19:head 的標題是地點(該點的行政區),項目名稱在清單裡
+  await expect(page.locator("#mapSheetTitle")).toHaveText("清水區");
   // 規則 2:結果本身任何情況都不得出現准駁用語。
   // 免責聲明搬進側欄 foot(全站一次),而那句話本身含「可以飛」「合法」——那是規則 2
   // 明定的唯一例外。所以掃描範圍是 #mapHitList,不是整個側欄;「foot 有且只有一份
@@ -109,9 +112,16 @@ test("使用者的中科案例:市府禁止區排第一,清泉崗 200 呎黃區�
   await expect(items.nth(3).locator(".hit__name")).toContainText("200呎以上");
   await expect(items.nth(3).locator(".badge")).toHaveText("黃區");
   // 市府場域沒有罰則欄位:第一項的關鍵事實不得編金額
+  // 市府場域沒有罰則欄位:關鍵事實不得編金額。
+  // 中509 是「第一句就是通用文」的例外之一(506 處 prohibited 裡有 2 個):它的第一句是
+  // 「本區禁止遙控無人機飛航活動,因執行業務得經臺中市政府同意」——全形逗號不是句號,
+  // 多說了實質資訊,所以計畫 19 的抑制不適用,這一項仍會印關鍵事實。
   await expect(items.nth(0).locator(".hit__fact")).not.toContainText("萬");
+  // 第二項 中517 的第一句正好是通用文,抑制生效
+  await expect(items.nth(1).locator(".hit__fact")).toHaveCount(0);
   // 行政區顯示在 head 的小字,不進清單
-  await expect(page.locator("#mapSheetSubtitle")).toContainText("區");
+  await expect(page.locator("#mapSheetTitle")).toHaveText("西屯區");
+  await expect(page.locator("#mapSheetSubtitle")).toHaveText("這一點適用 4 項範圍");
 });
 
 // 對照組:霧峰區境內某點,實測不落在任何場域或空域(scripts/find-overlaps.mjs 的資料)。
@@ -122,5 +132,5 @@ test("點在只有行政區的地方:head 顯示行政區,沒有清單", async (
   await waitForAppReady(page);
   await jumpAndClick(page, { lon: 120.72, lat: 24.05 }, 13, [{ layer: "districts-fill", min: 1 }]);
   await expect(page.locator("#mapSheetTitle")).toContainText("霧峰區");
-  await expect(page.locator("#mapHitList")).not.toContainText("這一點適用");
+  await expect(page.locator("#mapSheetSubtitle")).not.toContainText("這一點適用");
 });

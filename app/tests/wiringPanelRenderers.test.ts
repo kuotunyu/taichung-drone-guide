@@ -43,14 +43,28 @@ function bodyOf(content: ReturnType<ReturnType<typeof make>["zone"]>): string {
 }
 
 describe("createPanelRenderers", () => {
-  it("四種選取都回 PanelContent:標題是名稱、body 含該名稱", () => {
+  // 計畫 19:head 的標題一律是「地點」(行政區),名稱在 body 的清單裡;副標說明這是什麼。
+  // 改前標題放的是項目名稱,與清單第一項一模一樣(2026-09-07 實測相隔 60px 印同一串字)。
+  it("四種選取都回 PanelContent:標題是行政區、副標是種類、body 含該名稱", () => {
     const r = make();
     expect(bodyOf(r.district(firstDistrict))).toContain(firstDistrict);
     expect(r.district(firstDistrict)).toMatchObject({ kind: "content", title: firstDistrict });
-    expect(r.point(firstPoint)?.kind).toBe("content");
-    expect(r.zone(firstZone)?.kind).toBe("content");
+    expect(r.point(firstPoint)).toMatchObject({
+      kind: "content",
+      title: points.features[0]!.properties.district,
+      subtitle: "教學標記",
+    });
+    expect(r.zone(firstZone)).toMatchObject({
+      kind: "content",
+      title: zones.features[0]!.properties.district,
+      subtitle: "市府公告場域",
+    });
     expect(bodyOf(r.airspace(firstAirspace))).toContain(firstAirspace);
-    expect(r.airspace(firstAirspace)).toMatchObject({ kind: "content", title: firstAirspace });
+    expect(r.airspace(firstAirspace)).toMatchObject({
+      kind: "content",
+      title: caa.features[0]!.properties.district,
+      subtitle: "民航局空域",
+    });
     expect(r.none()).toEqual({ kind: "empty" });
   });
 
@@ -93,8 +107,10 @@ describe("hits(計畫 18)", () => {
     );
     expect(content?.kind).toBe("content");
     if (content?.kind !== "content") throw new Error("unreachable");
-    expect(content.subtitle).toBe("西屯區");
-    expect(content.body).toContain("這一點適用 2 項範圍");
+    // 計畫 19:head 的標題放地點、副標放計數;清單本身不再印計數
+    expect(content.title).toBe("西屯區");
+    expect(content.subtitle).toBe("這一點適用 2 項範圍");
+    expect(content.body).not.toContain("這一點適用");
     expect(content.body).toContain(firstAirspace);
   });
   it("全部查不到就回 null", () => {

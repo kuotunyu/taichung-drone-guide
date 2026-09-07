@@ -87,9 +87,12 @@
         </div>
         <aside id="mapDetailPanel" class="map-sheet" aria-label="查詢結果" aria-live="polite">
           <header class="map-sheet__head">
+            <!-- 標題在前、副標在後(計畫 19):標題是地點、副標是「這一點適用 N 項範圍」,
+                 讀起來要是「西屯區 → 這一點適用 4 項範圍」。計畫 18 時副標放的是行政區、
+                 標題放項目名稱,那時 eyebrow 在上才通順;語意換了,順序要跟著換。 -->
             <div class="map-sheet__titles">
-              <p class="map-sheet__subtitle" id="mapSheetSubtitle"></p>
               <h3 class="map-sheet__title" id="mapSheetTitle">點地圖任一處查詢</h3>
+              <p class="map-sheet__subtitle" id="mapSheetSubtitle"></p>
             </div>
             <button type="button" class="map-sheet__handle" id="mapSheetToggle" aria-expanded="false" aria-controls="mapSheetBody" aria-label="展開查詢結果"><span aria-hidden="true">⌃</span></button>
           </header>

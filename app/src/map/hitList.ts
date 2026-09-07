@@ -17,8 +17,31 @@ import type { HitMeta, Severity } from "./clickResolver.ts";
 const NEWLINE = String.fromCharCode(10);
 const KEY_FACT_MAX = 24;
 
-export const ZONE_SOURCE_LINK_TEXT = "查看臺中市政府官方公告";
-export const OFFICIAL_MAP_LINK_TEXT = "前往民航局無人機資訊系統查詢即時狀態";
+// 連結一列在 358px 的側欄裡會折成兩行(2026-09-07 實測 46px / 2 行)。文案縮到夠短
+// 就能一行——連結指向哪裡,前面的「查看」「前往」不帶資訊。
+export const ZONE_SOURCE_LINK_TEXT = "臺中市政府公告";
+export const OFFICIAL_MAP_LINK_TEXT = "民航局即時狀態";
+
+/** 506 處 prohibited 裡 504 處的 restrictionText 第一句就是這句;徽章已寫「禁止飛航」,再印是冗餘。 */
+const GENERIC_PROHIBITED_SENTENCE = "本區禁止遙控無人機飛航活動";
+
+/** 單選一項時 head 的副標(head 的標題放行政區,回答「哪裡」)。 */
+export const HEAD_SUBTITLE_BY_KIND = {
+  zone: "市府公告場域",
+  airspace: "民航局空域",
+  marker: "教學標記",
+} as const;
+
+/** 多項命中時 head 的副標。計數不再由清單自己印(那是與 head 重複的第三層)。 */
+export function countPhrase(n: number): string {
+  return `這一點適用 ${n} 項範圍`;
+}
+
+/** 展開項的「適用範圍」:只有一個行政區而且就是 head 那個時,不必再說一次。 */
+function districtsLine(districts: string[], headDistrict?: string): string {
+  if (districts.length === 1 && districts[0] === headDistrict) return "";
+  return `<p class="hit__districts">適用範圍:${escapeHtml(districts.join("、"))}</p>`;
+}
 
 export const SHEET_EMPTY_HTML = '<p class="muted">點地圖任一處查詢,或用工具列搜尋地標、行政區與場域。</p>';
 export const HIT_LIST_EMPTY_HTML =
@@ -52,7 +75,11 @@ export function penaltyLines(penalty: string): string[] {
 
 export function zoneKeyFact(properties: OfficialZoneFeature["properties"]): string {
   if (properties.altitudeLimitFt != null) return `限高 ${numberText(properties.altitudeLimitFt)} 呎`;
-  return firstSentence(properties.restrictionText);
+  const first = firstSentence(properties.restrictionText);
+  // 徽章已經寫「禁止飛航」,旁邊再寫一次「本區禁止遙控無人機飛航活動」是同一件事講兩遍,
+  // 而且它常常折成兩行。只在第一句真的多說了什麼的時候才印。
+  if (properties.restriction === "prohibited" && first === GENERIC_PROHIBITED_SENTENCE) return "";
+  return first;
 }
 
 export function airspaceKeyFact(properties: CaaAirspaceFeature["properties"]): string {
@@ -73,25 +100,27 @@ export function buildZoneHitItem(
   meta: HitMeta,
   zoneSourceUrl: string,
   officialMapUrl: string,
+  options: { headDistrict?: string } = {},
 ): HitListItem {
   const seqLabel =
     properties.seqs.length > 1
-      ? `公告項次 ${properties.seqs.join("、")}(單一官方座標範圍涵蓋多項次)`
+      ? `公告項次 ${properties.seqs.join("、")}(涵蓋多項次)`
       : `公告項次 ${properties.seqs[0]}`;
-  const metaLines = [seqLabel];
+  // 四個獨立段落(各 23–25px)合成一行:它們都是同一類「這筆資料的來歷」。
+  const metaParts = [seqLabel];
   if (properties.geometrySource === "circle" && properties.radiusM) {
-    metaLines.push(`官方以圓心加半徑 ${numberText(properties.radiusM)} 公尺公告,界線為依此推導`);
+    metaParts.push(`圓心加半徑 ${numberText(properties.radiusM)} m`);
   }
   if (properties.changeAction) {
-    metaLines.push(
-      `本期公告${properties.changeAction}${properties.sourceVersion ? `:${properties.sourceVersion}` : ""}`,
+    metaParts.push(
+      `本期${properties.changeAction}${properties.sourceVersion ? `:${properties.sourceVersion}` : ""}`,
     );
   }
-  if (properties.degenerate) metaLines.push("官方座標經自動修復處理(退化幾何),範圍為概略呈現");
+  if (properties.degenerate) metaParts.push("座標經自動修復,範圍為概略呈現");
 
   const bodyHtml =
-    `<p class="hit__districts">適用範圍:${escapeHtml(properties.districts.join("、"))}</p>` +
-    metaLines.map((line) => `<p class="hit__meta">${escapeHtml(line)}</p>`).join("") +
+    districtsLine(properties.districts, options.headDistrict) +
+    `<p class="hit__meta">${escapeHtml(metaParts.join(" · "))}</p>` +
     sourceDetails("官方原文", `<p>${escapeHtml(properties.restrictionText)}</p>`) +
     `<p class="hit__links">${link(zoneSourceUrl, ZONE_SOURCE_LINK_TEXT)} · ${link(officialMapUrl, OFFICIAL_MAP_LINK_TEXT)}</p>` +
     `<button type="button" class="ghost-action" data-apply-map-zone="${escapeHtml(properties.id)}">帶入風險檢查器</button>`;
@@ -113,6 +142,7 @@ export function buildAirspaceHitItem(
   properties: CaaAirspaceFeature["properties"],
   meta: HitMeta,
   officialMapUrl: string,
+  options: { headDistrict?: string } = {},
 ): HitListItem {
   const authorities = [`主管機關:${properties.authority}`];
   if (properties.coordAuthority) authorities.push(`會商機關:${properties.coordAuthority}`);
@@ -121,9 +151,8 @@ export function buildAirspaceHitItem(
     ? sourceDetails("罰則原文", `<ul class="reason-list">${lines.map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul>`)
     : "";
   const bodyHtml =
-    `<p class="hit__districts">適用範圍:${escapeHtml(properties.districts.join("、"))}</p>` +
-    `<p class="hit__meta">${escapeHtml(properties.category)}</p>` +
-    `<p class="hit__meta">${escapeHtml(authorities.join(" · "))}</p>` +
+    districtsLine(properties.districts, options.headDistrict) +
+    `<p class="hit__meta">${escapeHtml([properties.category, ...authorities].join(" · "))}</p>` +
     (properties.description ? sourceDetails("官方原文", `<p>${escapeHtml(properties.description)}</p>`) : "") +
     penaltyHtml +
     `<p class="hit__links">${link(officialMapUrl, OFFICIAL_MAP_LINK_TEXT)}</p>`;
@@ -174,7 +203,6 @@ export function buildHitListHtml(
   const sorted = sortHitItems(items);
   return (
     notice +
-    `<p class="hit-list__count">這一點適用 ${sorted.length} 項範圍</p>` +
     '<ol class="hit-list">' +
     sorted
       .map(
@@ -182,7 +210,8 @@ export function buildHitListHtml(
           `<li><details class="hit"${index === 0 ? " open" : ""} data-hit="${escapeHtml(`${item.kind}:${item.id}`)}">` +
           `<summary><span class="${item.badgeClass}">${escapeHtml(item.badgeLabel)}</span>` +
           `<strong class="hit__name">${escapeHtml(item.name)}</strong>` +
-          `<span class="hit__fact">${escapeHtml(item.keyFact)}</span></summary>` +
+          (item.keyFact ? `<span class="hit__fact">${escapeHtml(item.keyFact)}</span>` : "") +
+          "</summary>" +
           `<div class="hit__body">${item.bodyHtml}</div></details></li>`,
       )
       .join("") +

@@ -25,7 +25,7 @@ export function buildMapLegendGroups(
         { swatchClass: "swatch-official-conditional", label: "有條件許可", count: restriction["conditional"] ?? 0 },
         {
           swatchClass: "swatch-official-event",
-          label: "演習/重大事件期間限制",
+          label: "演習期間限制",
           count: restriction["event-restricted"] ?? 0,
         },
       ].filter((item) => item.count > 0),

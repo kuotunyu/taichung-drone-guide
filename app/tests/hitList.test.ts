@@ -17,6 +17,8 @@ import {
   sortHitItems,
   zoneKeyFact,
   ZONE_SOURCE_LINK_TEXT,
+  countPhrase,
+  HEAD_SUBTITLE_BY_KIND,
 } from "../src/map/hitList.ts";
 
 const NL = String.fromCharCode(10);
@@ -99,7 +101,7 @@ describe("build*HitItem", () => {
     const item = buildZoneHitItem(zone, meta(1, 99.6), "https://gov.example/announce", "https://caa.example/");
     expect(item.kind).toBe("zone");
     expect(item.badgeClass).toBe("badge medium");
-    expect(item.badgeLabel).toBe("演習/重大事件期間限制");
+    expect(item.badgeLabel).toBe("演習期間限制");
     expect(item.name).toBe("中509-1 中科超高壓變電所");
     expect(item.severity).toBe(1);
     expect(item.bodyHtml).toContain('<p class="hit__districts">適用範圍:龍井區、大雅區、沙鹿區</p>');
@@ -112,7 +114,8 @@ describe("build*HitItem", () => {
     expect(item.bodyHtml).not.toContain("meta-pill");
     expect(item.bodyHtml).not.toContain('class="notice"');
   });
-  it("市府項目:圓形公告、本期異動、退化幾何各一行 muted 文字", () => {
+  // 計畫 19:四段來歷合成一行(改前各佔 23–25px 獨立段落,四段就是 94px 的空白階梯)。
+  it("市府項目:公告項次 / 圓形公告 / 本期異動 / 退化幾何合成一行 muted 文字", () => {
     const item = buildZoneHitItem(
       {
         ...zone,
@@ -126,9 +129,10 @@ describe("build*HitItem", () => {
       "https://gov.example/",
       "https://caa.example/",
     );
-    expect(item.bodyHtml).toContain('<p class="hit__meta">官方以圓心加半徑 5,000 公尺公告,界線為依此推導</p>');
-    expect(item.bodyHtml).toContain('<p class="hit__meta">本期公告修正:115-2</p>');
-    expect(item.bodyHtml).toContain('<p class="hit__meta">官方座標經自動修復處理(退化幾何),範圍為概略呈現</p>');
+    expect(item.bodyHtml.match(/class="hit__meta"/g)).toHaveLength(1);
+    expect(item.bodyHtml).toContain(
+      '<p class="hit__meta">公告項次 509 · 圓心加半徑 5,000 m · 本期修正:115-2 · 座標經自動修復,範圍為概略呈現</p>',
+    );
   });
   it("民航局項目:徽章是顏色、主管/會商機關一行、官方原文與罰則原文各一個 details、只有民航局連結", () => {
     const item = buildAirspaceHitItem(airspace, meta(3, 479.7), "https://caa.example/");
@@ -160,9 +164,10 @@ describe("buildHitListHtml", () => {
     expect(sorted.map((i) => i.kind)).toEqual(["zone", "airspace"]);
     expect(items[0]!.kind).toBe("airspace");
   });
-  it("計數列 + 每項一個 details.hit,只有第一項 open,data-hit 帶 kind:id", () => {
+  // 計畫 19:計數搬到 head 的副標(#mapSheetSubtitle),清單自己不再印——那是與 head 重複的第三層。
+  it("每項一個 details.hit,只有第一項 open,data-hit 帶 kind:id;清單本身沒有計數列", () => {
     const html = buildHitListHtml(items, { caaUnavailable: false });
-    expect(html).toContain('<p class="hit-list__count">這一點適用 2 項範圍</p>');
+    expect(html).not.toContain("hit-list__count");
     expect((html.match(/<details class="hit"/g) ?? []).length).toBe(2);
     expect((html.match(/<details class="hit" open/g) ?? []).length).toBe(1);
     expect(html.indexOf('data-hit="zone:中509-1"')).toBeLessThan(html.indexOf('data-hit="airspace:'));
@@ -181,5 +186,67 @@ describe("buildHitListHtml", () => {
   it("規則 2:整份輸出不含准駁用語", () => {
     const html = buildHitListHtml(items, { caaUnavailable: true });
     expect(html).not.toMatch(/可以飛|合法/);
+  });
+});
+
+describe("計畫 19:清單的密度", () => {
+  const m = meta(0, 1);
+  const prohibited = {
+    ...zone,
+    id: "中509",
+    restriction: "prohibited",
+    restrictionText: "本區禁止遙控無人機飛航活動。因執行業務得經臺中市政府同意。",
+  } as OfficialZoneFeature["properties"];
+
+  it("prohibited 且第一句是通用文:summary 不印關鍵事實(徽章已經寫了禁止飛航)", () => {
+    const item = buildZoneHitItem(prohibited, m, "https://g/", "https://c/");
+    expect(item.keyFact).toBe("");
+    expect(buildHitListHtml([item], { caaUnavailable: false })).not.toContain('class="hit__fact"');
+  });
+
+  it("prohibited 但第一句不是通用文:照印", () => {
+    const item = buildZoneHitItem(
+      { ...prohibited, restrictionText: "跑道端 3 公里內禁止。" } as OfficialZoneFeature["properties"],
+      m, "https://g/", "https://c/",
+    );
+    expect(item.keyFact).toBe("跑道端 3 公里內禁止");
+  });
+
+  it("meta 合成一行,用 · 分隔,只有一個 .hit__meta", () => {
+    const item = buildZoneHitItem(
+      { ...prohibited, seqs: [461], geometrySource: "circle", radiusM: 250, changeAction: "修正", sourceVersion: "115年度第2次修正" } as OfficialZoneFeature["properties"],
+      m, "https://g/", "https://c/",
+    );
+    expect(item.bodyHtml.match(/class="hit__meta"/g)).toHaveLength(1);
+    expect(item.bodyHtml).toContain("公告項次 461 · 圓心加半徑 250 m · 本期修正:115年度第2次修正");
+  });
+
+  it("適用範圍只有一個行政區且等於 head 的行政區:不印;跨區照印", () => {
+    const one = buildZoneHitItem(
+      { ...prohibited, districts: ["西屯區"] } as OfficialZoneFeature["properties"],
+      m, "https://g/", "https://c/", { headDistrict: "西屯區" },
+    );
+    expect(one.bodyHtml).not.toContain("適用範圍");
+    const many = buildZoneHitItem(prohibited, m, "https://g/", "https://c/", { headDistrict: "龍井區" });
+    expect(many.bodyHtml).toContain("適用範圍:龍井區、大雅區、沙鹿區");
+  });
+
+  it("連結一列是短文案", () => {
+    const item = buildZoneHitItem(prohibited, m, "https://g/", "https://c/");
+    expect(item.bodyHtml).toContain(">臺中市政府公告</a>");
+    expect(item.bodyHtml).toContain(">民航局即時狀態</a>");
+  });
+
+  it("空域項:category 與主管機關合成一行;適用範圍同樣可抑制", () => {
+    const item = buildAirspaceHitItem(airspace, m, "https://c/", { headDistrict: "龍井區" });
+    expect(item.bodyHtml.match(/class="hit__meta"/g)).toHaveLength(1);
+    expect(item.bodyHtml).toContain("機場四周距地面或水面200呎以上禁止施放範圍 · 主管機關:交通部民用航空局");
+  });
+
+  it("清單不再自帶計數行(計數搬到 head 副標)", () => {
+    const html = buildHitListHtml([buildZoneHitItem(prohibited, m, "https://g/", "https://c/")], { caaUnavailable: false });
+    expect(html).not.toContain("hit-list__count");
+    expect(countPhrase(4)).toBe("這一點適用 4 項範圍");
+    expect(HEAD_SUBTITLE_BY_KIND.zone).toBe("市府公告場域");
   });
 });

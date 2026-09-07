@@ -16,7 +16,7 @@ describe("buildMapLegendGroups", () => {
     expect(official?.title).toContain("臺中市政府");
     expect(official?.items.map((i) => [i.label, i.count])).toEqual([
       ["禁止飛航", 2],
-      ["演習/重大事件期間限制", 1],
+      ["演習期間限制", 1],
     ]);
   });
 

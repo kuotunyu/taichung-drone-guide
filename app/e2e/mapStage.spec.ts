@@ -26,7 +26,9 @@ test("選了場域之後 head / foot 仍在,資料狀態一行摘要含版次", 
   await page.goto("/");
   await waitForAppReady(page);
   await page.selectOption("#mapZoneSelect", "中1");
-  await expect(page.locator("#mapSheetTitle")).toContainText("臺中國家歌劇院");
+  // 計畫 19:head 標題是地點,名稱在清單裡(中1 的 district 是西屯區,對交付資料查證過)
+  await expect(page.locator("#mapSheetTitle")).toHaveText("西屯區");
+  await expect(page.locator("#mapHitList")).toContainText("臺中國家歌劇院");
   await expect(page.locator("#mapDetailPanel > .map-sheet__foot")).toBeVisible();
   const manifest = await page.evaluate(
     async () => (await (await fetch("data/zones-manifest.json")).json()) as { announcementVersion: string },
