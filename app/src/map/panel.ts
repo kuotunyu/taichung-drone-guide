@@ -277,13 +277,22 @@ export function buildGpsResultHtml(inputs: GpsResultInputs): string {
     : caaMatches.length
       ? `查詢座標落在 <strong>${caaMatches.length}</strong> 處民航局公告空域內`
       : "查詢座標<strong>未落在</strong>本工具收錄的民航局空域範圍內(不含臨時管制與緊急管制區)";
+  // 補上「清單裡沒有人提供」的官方連結,不重複列已經有的。
+  // 每個場域項自己帶市府 + 民航局兩個連結,空域項只帶民航局;不這樣判的話,命中一項
+  // 空域時畫面上會連著出現兩列「前往民航局無人機資訊系統查詢即時狀態」。
+  const link = (href: string, text: string): string =>
+    `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${text}</a>`;
+  const missing: string[] = [];
+  if (zoneMatches.length === 0) missing.push(link(inputs.zoneSourceUrl, ZONE_SOURCE_LINK_TEXT));
+  if (items.length === 0) missing.push(link(inputs.officialMapUrl, OFFICIAL_MAP_LINK_TEXT));
+  const linksHtml = missing.length ? `<p class="hit__links">${missing.join(" · ")}</p>` : "";
+
   return (
     `<p class="gps-result__point">查詢座標:${escapeHtml(formatCoord(inputs.point))}</p>` +
     `<p class="gps-result__line"><strong>臺中市政府公告範圍</strong>:${zoneLine}</p>` +
     `<p class="gps-result__line"><strong>交通部民航局空域</strong>:${caaLine}</p>` +
     buildHitListHtml(items, { caaUnavailable: !hasCaaLayer, emptyHtml: "" }) +
-    `<p class="hit__links"><a href="${escapeHtml(inputs.zoneSourceUrl)}" target="_blank" rel="noopener">${ZONE_SOURCE_LINK_TEXT}</a>` +
-    ` · <a href="${escapeHtml(inputs.officialMapUrl)}" target="_blank" rel="noopener">${OFFICIAL_MAP_LINK_TEXT}</a></p>`
+    linksHtml
   );
 }
 

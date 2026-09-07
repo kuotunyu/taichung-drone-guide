@@ -28,7 +28,10 @@ async function once(browser) {
   });
   const page = await context.newPage();
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector("#mapLegend li", { timeout: 60_000 });
+  // 圖例在預設收合的浮窗裡(計畫 18),等 attached 不等 visible——與 verify-deploy.mjs
+  // 第 10 項同一個原因。等 visible 會永遠逾時(2026-09-06 實測 113 次輪詢都拿到 9 個元素
+  // 卻判定不可見)。
+  await page.waitForSelector("#mapLegend li", { state: "attached", timeout: 60_000 });
   await page.waitForTimeout(1500);
   const sample = await page.evaluate((marks) => {
     const at = (name) => performance.getEntriesByName(`app:${name}`, "mark")[0]?.startTime ?? null;

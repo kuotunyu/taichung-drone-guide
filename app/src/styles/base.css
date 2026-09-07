@@ -74,16 +74,6 @@ button {
   min-width: 0;
 }
 
-.brand strong,
-.brand span {
-  display: block;
-}
-
-.brand strong {
-  font-size: 1.08rem;
-  line-height: 1.25;
-}
-
 .quick-nav {
   display: flex;
   flex-wrap: wrap;
@@ -181,8 +171,8 @@ p {
 
 /* 接手時 h1 有 5 份頂層宣告 + 4 份 820px 宣告,靠 cascade 後蓋前生效。
    這裡寫效果值(桌機 2.12rem / 行動 1.86rem,line-height 皆 1.18)。
-   注意:頁面上唯一的 <h1> 在 .map-command-header 內,被那條更具體的規則蓋掉,
-   所以 css-snapshot.mjs 另外注入裸 h1 探針才量得到這份 cascade。 */
+   注意:計畫 18 之後頁面上唯一的 <h1> 是 header 裡的 .brand,被 stage.css 那條更具體
+   的規則蓋掉,所以 css-snapshot.mjs 另外注入裸 h1 探針才量得到這份 cascade。 */
 h1 {
   max-width: 720px;
   margin-bottom: 12px;
@@ -935,32 +925,11 @@ summary {
   }
 }
 
-/* Second-pass visual direction: flight operations console */
-
-
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    linear-gradient(100deg, transparent 0 8%, rgba(16, 25, 24, 0.05) 8.1% 8.55%, transparent 8.7% 100%),
-    linear-gradient(100deg, transparent 0 82%, rgba(0, 127, 115, 0.08) 82.1% 82.5%, transparent 82.7% 100%);
-}
-
 .site-header {
   border-bottom: 1px solid color-mix(in srgb, var(--line) 74%, transparent);
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 28%),
     color-mix(in srgb, var(--surface) 92%, transparent);
-}
-
-.brand-mark::after {
-  content: "";
-  position: absolute;
-  inset: 8px 24px;
-  border-left: 2px dashed color-mix(in srgb, #fff 70%, transparent);
 }
 
 .quick-nav a,
@@ -972,15 +941,6 @@ body::before {
     linear-gradient(180deg, color-mix(in srgb, #fff 56%, transparent), transparent),
     var(--surface);
 
-}
-
-.quick-nav a::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  margin-right: 9px;
-  border-radius: 50%;
-  background: var(--accent);
 }
 
 .section-shell {
@@ -1329,7 +1289,6 @@ p,
   line-height: 1.75;
 }
 
-.brand strong,
 .quick-nav a,
 .theme-toggle,
 .ghost-action,
@@ -1470,37 +1429,6 @@ summary {
   padding: 12px 36px;
 }
 
-/* 三份合併為一(計畫 13);位置留在原本最後一份的地方。
-   border 的效果值是 1px solid transparent:第一份寫 var(--line-strong),
-   第二份用 border-color: transparent 蓋掉,合併後直接寫成效果值。 */
-.brand-mark {
-  position: relative;
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  background: var(--runway);
-
-  color: #ffffff;
-  font-family: var(--mono);
-  font-size: 1.05rem;
-  font-weight: 900;
-}
-
-.brand strong {
-  font-size: 1rem;
-}
-
-/* 3 份合併為一(計畫 13);位置留在原本最後一份的地方。 */
-.brand div > span {
-  margin-top: 2px;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.86rem;
-}
-
 .quick-nav a,
 .theme-toggle,
 .ghost-action,
@@ -1518,25 +1446,6 @@ summary {
   width: min(1440px, calc(100% - 44px));
   padding: 30px 0;
   scroll-margin-top: 88px;
-}
-
-/* 導覽的 #gps-check 指向這張卡片而非 section-shell,所以要自己補捲動偏移——
-   少了它,錨點會把卡片標題捲到 sticky header(109px)底下。與 .section-shell 同值,
-   加上 html 的 scroll-padding-top: 88px 後落點與其他六個連結一致。 */
-.gps-check-card {
-  scroll-margin-top: 88px;
-}
-
-/* 三份合併為一(計畫 13)。margin 簡寫 0 0 14px 之後被 margin-bottom: 8px 蓋掉,
-   合併後直接寫成效果值 margin: 0 0 8px。 */
-.eyebrow {
-  margin: 0 0 8px;
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 0.86rem;
-  font-weight: 900;
-  letter-spacing: 0;
-  text-transform: uppercase;
 }
 
 /* 四份合併為一(計畫 13)。效果值以「後蓋前」算出,位置留在原本最後一份的地方——
@@ -1826,69 +1735,6 @@ td {
   }
 }
 
-/* 2026.06 Taichung map: dense, legible, offline cartographic dashboard. */
-
-.city-map-section {
-  padding-top: 22px;
-}
-
-.official-map-board {
-  display: grid;
-  grid-template-columns: minmax(720px, 1.25fr) minmax(360px, 0.75fr);
-  gap: 18px;
-  padding: 18px;
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--surface) 94%, var(--accent)), var(--surface)),
-    repeating-linear-gradient(90deg, transparent 0 38px, color-mix(in srgb, var(--line) 50%, transparent) 39px 40px);
-}
-
-.map-canvas-panel,
-.map-detail-panel {
-  min-width: 0;
-}
-
-.map-canvas-panel {
-  display: grid;
-  gap: 12px;
-}
-
-.map-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
-}
-
-.map-topbar div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 9px;
-}
-
-.map-topbar strong {
-  color: var(--ink);
-  font-size: 0.98rem;
-  font-weight: 900;
-}
-
-.map-control-panel {
-  display: grid;
-  grid-template-columns: minmax(230px, 1fr) auto auto auto;
-  gap: 10px;
-  align-items: stretch;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--surface) 92%, transparent), color-mix(in srgb, var(--surface-2) 86%, transparent));
-}
-
-.map-point-jump,
 .map-filter-group,
 .map-layer-toggles {
   min-width: 0;
@@ -1897,31 +1743,11 @@ td {
   background: color-mix(in srgb, var(--surface) 78%, transparent);
 }
 
-.map-point-jump {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-  padding: 8px 10px;
-}
-
-.map-point-jump span,
 .map-filter-group > span {
   color: var(--muted);
   font-size: 0.82rem;
   font-weight: 900;
   white-space: nowrap;
-}
-
-.map-point-jump select {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  color: var(--ink);
-  font-size: 0.92rem;
-  font-weight: 850;
-  background: transparent;
-  outline: none;
 }
 
 .map-filter-group {
@@ -2003,252 +1829,7 @@ td {
   accent-color: var(--accent);
 }
 
-.map-frame {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background:
-    linear-gradient(90deg, rgba(59, 117, 169, 0.045) 1px, transparent 1px),
-    linear-gradient(0deg, rgba(70, 132, 105, 0.045) 1px, transparent 1px),
-    color-mix(in srgb, var(--surface-2) 54%, #fbfbf4);
-  background-size: 34px 34px;
-
-}
-
-.map-detail-panel {
-  display: grid;
-  gap: 12px;
-  align-content: start;
-}
-
-/* Map console UX: make location search the primary workflow. */
-.city-map-section {
-  padding-top: 18px;
-}
-
-.map-command-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(420px, 0.72fr);
-  gap: 18px;
-  align-items: end;
-  margin-bottom: 14px;
-}
-
-.map-command-header h1 {
-  max-width: none;
-  margin: 0 0 8px;
-  color: var(--ink);
-  font-size: 2rem;
-  line-height: 1.18;
-}
-
-.map-command-header p:not(.eyebrow) {
-  max-width: 900px;
-  margin: 0;
-  color: var(--text);
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.62;
-}
-
-.map-command-stats {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.map-command-stats span {
-  min-width: 0;
-  padding: 10px 11px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 900;
-  line-height: 1.25;
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
-}
-
-.map-command-stats strong {
-  display: block;
-  overflow: hidden;
-  color: var(--ink);
-  font-family: var(--mono);
-  font-size: 1.02rem;
-  font-weight: 900;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.official-map-board {
-  grid-template-columns: minmax(760px, 1.48fr) minmax(380px, 0.82fr);
-  gap: 18px;
-  align-items: start;
-  padding: 0;
-  border: 0;
-  background: transparent;
-
-}
-
-.map-canvas-panel,
-.map-detail-panel {
-  border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--surface) 96%, transparent);
-
-}
-
-.map-canvas-panel {
-  gap: 12px;
-  padding: 18px;
-}
-
-.map-topbar {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 0 2px 4px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.map-topbar .map-title-block {
-  display: grid;
-  gap: 4px;
-  align-items: start;
-}
-
-.map-title-block .eyebrow,
-.map-detail-panel .eyebrow {
-  margin: 0;
-  color: var(--warning);
-  font-size: 0.78rem;
-  font-weight: 950;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.map-title-block h2 {
-  margin: 0;
-  color: var(--ink);
-  font-size: 1.45rem;
-  line-height: 1.2;
-}
-
-.map-title-block p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.92rem;
-  font-weight: 700;
-  line-height: 1.45;
-}
-
-.map-control-panel {
-  position: static;
-  z-index: 5;
-  display: grid;
-  grid-template-columns: minmax(148px, 190px) minmax(230px, 1fr) auto;
-  gap: 8px;
-  align-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-
-}
-
-.map-control-panel .map-point-jump {
-  flex: initial;
-  min-height: 38px;
-  padding: 0 10px;
-  border-color: color-mix(in srgb, var(--line) 82%, transparent);
-  background: color-mix(in srgb, var(--surface) 96%, transparent);
-}
-
-.map-control-panel .map-filter-group {
-  flex: initial;
-  min-height: 38px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.map-control-panel .map-layer-toggles {
-  display: none;
-}
-
-.map-control-panel .map-point-jump span,
-.map-control-panel .map-filter-group > span {
-  display: none;
-}
-
-.map-control-panel .map-point-jump select {
-  font-size: 0.88rem;
-}
-
-.map-control-panel .map-filter-group button {
-  min-height: 34px;
-  padding: 3px 9px;
-  font-size: 0.78rem;
-}
-
-.map-control-panel .map-filter-group button::after {
-  margin-left: 4px;
-  font-size: 0.66rem;
-}
-
-.map-control-panel .map-view-group {
-  display: none;
-}
-
-.map-frame {
-  min-height: 0;
-  isolation: isolate;
-  border-color: color-mix(in srgb, var(--line-strong) 78%, transparent);
-  border-radius: var(--radius);
-  background:
-    linear-gradient(90deg, rgba(87, 121, 117, 0.07) 1px, transparent 1px),
-    linear-gradient(0deg, rgba(87, 121, 117, 0.055) 1px, transparent 1px),
-    #edf1e8;
-  background-size: 28px 28px;
-
-}
-
-.map-detail-panel {
-  position: sticky;
-  top: 76px;
-  max-height: calc(100vh - 92px);
-  overflow: auto;
-  padding: 18px;
-  display: grid;
-  gap: 14px;
-}
-
 @media (max-width: 1180px) {
-  .official-map-board {
-    grid-template-columns: 1fr;
-  }
-
-  .map-command-header {
-    grid-template-columns: 1fr;
-  }
-
-  .map-command-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .map-control-panel {
-    position: static;
-  }
-
-  .map-detail-panel {
-    position: static;
-    max-height: none;
-    overflow: visible;
-  }
 
   .map-filter-group,
   .map-layer-toggles {
@@ -2257,30 +1838,6 @@ td {
 }
 
 @media (max-width: 820px) {
-  .official-map-board {
-    padding: 12px;
-  }
-
-  .map-command-header h1 {
-    font-size: 1.62rem;
-  }
-
-  .map-command-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .map-topbar {
-    grid-template-columns: 1fr;
-    display: grid;
-  }
-
-  .map-point-jump {
-    grid-template-columns: 1fr;
-  }
-
-  .map-control-panel {
-    grid-template-columns: 1fr;
-  }
 
   .map-filter-group {
     display: grid;
@@ -2290,14 +1847,10 @@ td {
   .map-filter-group > span {
     grid-column: 1 / -1;
   }
-
-  .map-frame {
-    overflow: hidden;
-  }
 }
 
 /* Phase A5 新增(非 legacy 移植):MapLibre 容器取代 #taichungRiskMap SVG。
-   .map-frame 的邊框/背景/圓角沿用既有樣式,僅補容器需要的明確尺寸。 */
+   計畫 18 之後外觀由 stage.css 的 .map-stage__canvas 決定,這裡只留容器尺寸。 */
 .maplibre-container {
   width: 100%;
   aspect-ratio: 16 / 9;
@@ -2311,139 +1864,6 @@ td {
   .maplibre-container {
     aspect-ratio: 4 / 5;
     min-height: 420px;
-  }
-}
-
-.map-detail-panel h3 {
-  margin-top: 0;
-}
-
-.map-detail-panel h4 {
-  margin-bottom: 8px;
-  font-size: 0.95rem;
-  color: var(--muted);
-}
-
-/* 放大檢視按鈕原本放在 .map-topbar(地圖卡片最上方),使用者反映把畫面捲到看地圖本體的
-   位置時,按鈕已經捲出畫面外、根本沒注意到——回報「想要放大看地圖」時其實功能已經做了,
-   只是找不到。改成疊在地圖畫布本身左上角(MapLibre 內建的縮放 +/- 按鈕在右上角,故意
-   放對角,不會互相遮擋),只要看得到地圖就一定看得到這顆按鈕,不受頁面捲動位置影響。 */
-.map-enlarge-overlay {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 5;
-  min-height: 40px;
-  padding: 0 14px;
-
-}
-
-/* 放大檢視:第一版用瀏覽器原生 Fullscreen API 做「沉浸模式」,使用者實際想要的其實是
-   像圖表工具常見的「燈箱(lightbox)放大」——點一下用一張蓋在頁面上方的大卡片呈現內容,
-   不是接管整個作業系統螢幕。改用 CSS `position:fixed` 疊層,不吃 Fullscreen API
-   的權限限制(也連帶讓這個功能在任何嵌入式/受限環境都能正常運作,不像原生 API 可能被
-   Permissions Policy 擋下)。#mapBoard 平常用 .maplibre-container 的 aspect-ratio:16/9
-   撐高度,放大時改成 fixed 疊層撐滿視窗大部分空間,.map-frame 吃掉剩餘高度而非固定比例。 */
-#mapBoard.is-enlarged {
-  position: fixed;
-  /* 使用者要求邊邊都不要留空白,「這就是一頁新的網頁」——不再留任何邊界,直接貼滿整個
-     視窗(inset:0),不做遮罩透出的鏡框效果。 */
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  /* 側欄原本 minmax(280px,0.75fr) 跟著整體寬度等比放大,使用者反映佔的版面太多——改成
-     固定寬度區間(不再用 fr 跟著母容器等比縮放),地圖欄用 minmax(0,1fr) 吃掉其餘全部
-     空間,螢幕越寬,地圖分到的空間增加得越多,側欄維持在易讀寬度就好。 */
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
-  /* 平常版面 .official-map-board 用 align-items:start,讓側欄依內容高度貼齊頂端(配合
-     position:sticky 隨頁面捲動)。放大時兩欄都要撐滿整個燈箱高度,故覆寫成 stretch,
-     不然側欄會維持內容高度、看起來像浮在一大片空白裡。 */
-  align-items: stretch;
-  width: 100%;
-  height: 100%;
-  padding: 12px;
-  background: var(--surface);
-  /* #mapBoard 繼承 .card 的 border-radius(見 base.css .card 規則),平常版面裡有
-     周圍留白襯托、看得出是張卡片;貼滿視窗後圓角只會讓下層頁面內容從四個角落的圓弧
-     縫隙透出來,變成一圈「看起來像沒對齊」的裝飾,沒有任何版面意義,直接歸零。 */
-  border-radius: 0;
-}
-
-/* .map-canvas-panel/.map-frame 平常各自是獨立的圓角卡片(border+radius+陰影),疊在一起
-   時形成「卡片裡面又一張卡片」的多層外框,使用者稱為「外圈無意義的階層」。放大時只留
-   地圖本體與側欄兩塊平面內容,中間不需要任何額外外框互相襯托,一律拿掉。 */
-#mapBoard.is-enlarged .map-canvas-panel,
-#mapBoard.is-enlarged .map-frame {
-  border: 0;
-  border-radius: 0;
-
-  background: none;
-}
-
-/* 第一版只收起搜尋框跟說明文字,保留標題列與控制面板(篩選/視角/重設/3D地形)——結果
-   使用者反映地圖看起來還是沒有明顯變大,原因是這兩塊加起來還是佔掉燈箱裡快 1/3 的高度。
-   對照參考範例站的燈箱(內容幾乎吃滿整個燈箱,只留標題一行),這裡改成整個標題列+控制
-   面板都收起來,只留地圖本體 + 側欄——放大檢視的目的是「把地圖本體放大看清楚」,篩選/
-   視角這些操作性功能關掉燈箱回到平常版面一樣用得到,不需要在放大狀態重複維持。
-   grid-template-rows 因此只剩 .map-frame 一列(display:none 元素不佔 grid row)。 */
-#mapBoard.is-enlarged .map-canvas-panel {
-  grid-template-rows: 1fr;
-  height: 100%;
-  min-height: 0;
-}
-
-/* 圖例與圖層開關也要一起收起。上面的 grid-template-rows: 1fr 是「只剩 .map-frame 一列」
-   的前提;2026-09-05 新增這兩塊之後,它們仍佔 grid row,會讓 .map-canvas-panel 溢出並
-   蓋住右上角的關閉鈕(E2E mapEnlarge 實測 pointer events 被攔截)。收起的理由與控制面板
-   相同:放大檢視是為了看清楚地圖本體,判讀圖例與切換圖層在平常版面一樣做得到。 */
-#mapBoard.is-enlarged .map-topbar,
-#mapBoard.is-enlarged #mapSearchForm,
-#mapBoard.is-enlarged #mapSearchResults,
-#mapBoard.is-enlarged .map-control-panel,
-#mapBoard.is-enlarged .map-legend,
-#mapBoard.is-enlarged .map-layer-toggles {
-  display: none;
-}
-
-#mapBoard.is-enlarged .map-frame {
-  min-height: 0;
-}
-
-#mapBoard.is-enlarged .maplibre-container {
-  width: 100%;
-  height: 100%;
-  aspect-ratio: unset;
-  min-height: 0;
-}
-
-/* 放大狀態下「✕ 關閉」移到右上角(使用者指定的位置,符合一般燈箱關閉鈕的慣例位置)。
-   MapLibre 內建縮放 +/- 按鈕也在右上角(疊在 #map 內部,跟我們的按鈕是同一個視覺角落),
-   故把縮放按鈕的容器往下推,讓出空間給關閉鈕,而不是兩個控制項疊在一起。 */
-#mapBoard.is-enlarged .map-enlarge-overlay {
-  top: 12px;
-  left: auto;
-  right: 12px;
-}
-
-#mapBoard.is-enlarged .maplibregl-ctrl-top-right {
-  top: 56px;
-}
-
-#mapBoard.is-enlarged .map-detail-panel {
-  position: static;
-  max-height: 100%;
-  overflow: auto;
-  border-radius: 0;
-
-}
-
-@media (max-width: 720px) {
-  #mapBoard.is-enlarged {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) auto;
-    inset: 0;
-    width: 100%;
-    height: 100%;
   }
 }
 
@@ -2600,7 +2020,7 @@ td {
 /* summary 內的 heading 不要再帶自己的外距,否則收合列會過高。
    padding-left 千萬不要歸零:.section-heading::before 是一條絕對定位在 left: 0 的
    5px 強調色 bar,那 18px 就是留給它的溝槽。歸零過一次,實測正式站上 bar 直接
-   壓在 eyebrow 文字上。 */
+   壓在標題文字上。 */
 .section-fold-summary .section-heading {
   margin: 0;
 }
@@ -2638,107 +2058,6 @@ td {
   .section-fold-summary h2 {
     font-size: 1.8rem;
   }
-}
-
-/* ---- 地圖右欄 rail(2026-09-06)----
-   使用者:「這個地圖是使用者最想看的內容,請給這張地圖完整的版面。」
-   改前實測 1920x1080:地圖本體只有 875x492,而地圖「上方」的控制項堆疊
-   (topbar 97 + 搜尋 118 + 控制列 98 + 圖層 78 + 圖例 144)高達 535px,
-   比地圖本身還高;右欄寬 507 卻只有 237 高,有 920px 是空白。
-   圖例與圖層開關搬到右欄那片空白,是同時解決兩邊的浪費。
-
-   為什麼要多包一層而不是直接放進 #mapDetailPanel:那個 aside 的內容是
-   src/main.ts 的 setHtml("mapDetailPanel", html) 整個換掉 innerHTML 的,
-   放進去等於點一下行政區就被清空。 */
-.map-side-rail {
-  display: grid;
-  gap: 12px;
-  align-content: start;
-  min-width: 0;
-}
-
-/* rail 裡的圖例與圖層開關原本橫躺在寬 900px 的地圖上方,現在在 340px 的直欄裡,
-   外距是為了前者調的,拿掉才不會在 rail 裡多出一段空隙。 */
-.map-side-rail .map-legend {
-  margin: 0;
-}
-
-/* 右欄從 minmax(380px, 0.82fr) 改成固定區間:它裝的是詳情面板 + 圖例 + 圖層開關,
-   這些內容有自然的易讀寬度,再寬只是把空白撐大(改前實測寬 507、高 237)。
-   地圖欄改 minmax(0, 1fr) 吃掉其餘全部,螢幕越寬地圖分到越多。
-
-   掛在 #mapBoard 而不是 .official-map-board:那個 class 同時也是 #gps-check
-   的容器,改它會把 GPS 查詢結果欄一起從 507px 縮到 340px。 */
-#mapBoard {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
-}
-
-/* 高度改用視窗比例而不是 16/9 的等比。16/9 的問題是「地圖越窄就越矮」——
-   欄寬被右欄吃掉之後,地圖高度也跟著被吃掉兩次。clamp 的三個值:
-   下限 480px 保證矮視窗(筆電 768px 高)仍可操作;68vh 是主要值;
-   上限 820px 免得在 4K 直立螢幕上變成一條過長的走廊。
-   放大燈箱不受影響——#mapBoard.is-enlarged .maplibre-container 的特異度
-   (1 id + 2 class)高於這裡的 (1 id + 1 class),仍然是 height: 100%。 */
-#mapBoard .maplibre-container {
-  aspect-ratio: auto;
-  height: clamp(480px, 68vh, 820px);
-}
-
-/* 上面兩條用 #mapBoard 提高特異度換來的代價:它們也蓋掉了 @media (max-width: 1180px)
-   內 `.official-map-board { grid-template-columns: 1fr }` 的單欄規則,以及計畫 13 為
-   375px 訂的 `.maplibre-container { aspect-ratio: 4/5; min-height: 420px }`。
-   實測後果:1024px 地圖從 940 縮到 582、820px 從 732 縮到 374、
-   375px 直接被壓成 52x612。兩條都要用同樣的特異度寫回來。 */
-@media (max-width: 1180px) {
-  #mapBoard {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 480px) {
-  #mapBoard .maplibre-container {
-    height: auto;
-    aspect-ratio: 4 / 5;
-    min-height: 420px;
-  }
-}
-
-/* ---- 搜尋列併進標題列(2026-09-06)----
-   .map-topbar 原本是 `justify-content: space-between` 卻只有一個子元素,右半邊整片空著;
-   而搜尋表單自己佔一整列 118px,因為 .map-point-jump 是兩欄 grid(auto + 1fr),
-   第三個子元素(送出鈕)被擠到第二列。兩件事合起來解決:表單搬進標題列右半邊,
-   並給它第三欄讓按鈕回到同一行。
-
-   關在 >=821px:.map-topbar 與 .map-point-jump 在 @media (max-width: 820px) 內都被
-   改成單欄堆疊,而 #mapSearchForm 的 id 特異度會蓋掉那條 class 規則——
-   這是本輪第三次遇到同一個陷阱(前兩次:#mapBoard 欄寬、#taichung-map 區塊寬),
-   一律用 min-width 關範圍,不比特異度。 */
-@media (min-width: 821px) {
-  .map-topbar {
-    align-items: center;
-  }
-
-  #mapSearchForm {
-    flex: 0 1 560px;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-}
-
-/* ---- 詳情面板的列高(2026-09-06)----
-   .map-detail-panel 是 display: grid 而且帶 max-height: calc(100vh - 92px)
-   (sticky 面板不能超過視窗)。grid 容器一旦有了確定的高度上限,Chromium 會把
-   auto 列壓到容器裝得下的大小,內容需要更高的列不會長高——文字直接溢出蓋到下一列。
-
-   實測民航局黃區的「適用範圍」(22 個行政區、82 字):膠囊盒子 34px、內容 6 行 149px,
-   上下各溢出約 43px 壓在「主管機關」與「會商機關」上面(使用者 2026-09-06 回報)。
-   把同一顆膠囊複製到沒有 max-height 的容器量是 155.6px,證明 class 本身沒問題;
-   對面板單獨關掉 max-height 也立刻回到 155.6px。
-
-   grid-auto-rows: max-content 讓列一律照內容量,不參與容器高度的分配;
-   面板本來就有 overflow: auto,超出的部分照常捲動。
-   #gpsResult 用同一個 class,同樣的潛在問題一併修掉。 */
-.map-detail-panel {
-  grid-auto-rows: max-content;
 }
 
 /* 計畫 18 Task 1(規格 §9.3)原本要在這裡把卡片的邊框一併拿掉(border-color: transparent),

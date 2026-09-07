@@ -450,14 +450,36 @@ html {
   border-bottom: 1px solid var(--line);
   background: transparent;
 }
+/* base.css 第 1348 行 `input, select { min-height: 60px; font-size: 1.16rem }` 是內文
+   表單的尺度(那裡的輸入框要好按)。它是元素選擇器,一定贏繼承,於是圖層開關的
+   checkbox 也吃到 60px,一列變成 62px 高——四個開關佔掉 269px。這是 Task 5 的
+   p/.muted/.notice、Task 7 的 .reason-list li 之後,同一類問題的第三次。 */
+.map-stage input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+}
 .map-layers .map-layer-toggle {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 28px;
+  font-size: 13px;
   border: 0;
   background: transparent;
   font-weight: 700;
+}
+/* base.css 的 `label span { display: block; margin-bottom: 8px; font-size: 1.12rem;
+   font-weight: 900 }` 是「表單欄位標題」的樣式(內文區的下拉上方那種)。開關的文字
+   不是欄位標題,是 checkbox 旁邊的一行字——套上去會變成 21px 粗體 + 8px 下距,
+   一列 45px。同一類問題的第四次(見上面 checkbox 的註解)。 */
+.map-layers .map-layer-toggle > span {
+  display: inline;
+  margin: 0;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
 }
 .map-layers .map-layer-toggle .legend-count {
   margin-left: auto;
@@ -620,8 +642,15 @@ html {
   margin-top: 4px;
 }
 .map-sheet .badge {
+  min-height: 0;
   padding: 2px 8px;
   font-size: 12px;
+}
+.hit > summary > .badge {
+  /* 徽章欄是固定 96px:最長的標籤要能折行,而不是把欄撐開 */
+  justify-content: center;
+  width: 100%;
+  text-align: center;
 }
 .map-sheet .notice {
   max-width: none;
@@ -660,7 +689,11 @@ html {
 }
 .hit > summary {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  /* 固定寬而不是 auto:每個 .hit 是各自的 grid,auto 會讓每一列的徽章欄寬各不相同
+     ——「演習/重大事件期間限制」10 個字、「黃區」2 個字,名稱起始位置就差了 70px,
+     整份清單掃起來是歪的(規格 §5.2 的示意圖是對齊的)。96px 容得下最長的那個標籤
+     折成兩行,其餘一行。 */
+  grid-template-columns: 96px minmax(0, 1fr);
   column-gap: 8px;
   row-gap: 2px;
   padding: 10px 0;

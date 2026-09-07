@@ -298,9 +298,17 @@ describe("buildGpsResultHtml(計畫 18:與點擊共用清單)", () => {
     expect(html).toContain("落在 <strong>1</strong> 處公告範圍內");
     expect(html.indexOf('class="badge danger"')).toBeGreaterThan(html.indexOf("臺中市政府公告範圍"));
     expect(html).toContain("臺中國家歌劇院");
+    // 場域項自己就帶兩個官方連結,結果底部不再重複列一次
     expect(html).toContain("查看臺中市政府官方公告");
     expect(html).toContain("前往民航局無人機資訊系統查詢即時狀態");
+    expect(html.split("前往民航局無人機資訊系統查詢即時狀態")).toHaveLength(2);
     FORBIDDEN_VERDICT_WORDS.forEach((word) => expect(withoutDisclaimer(html)).not.toContain(word));
+  });
+
+  it("只命中民航局空域:空域項只帶民航局連結,所以底部補上市府連結(各一次)", () => {
+    const html = buildGpsResultHtml({ ...base, zoneMatches: [], caaMatches: [airspace] });
+    expect(html.split("前往民航局無人機資訊系統查詢即時狀態")).toHaveLength(2);
+    expect(html.split("查看臺中市政府官方公告")).toHaveLength(2);
   });
 
   it("兩邊都沒命中:各自一行「未落在」,處數取自 phrase,沒有清單", () => {
@@ -309,6 +317,9 @@ describe("buildGpsResultHtml(計畫 18:與點擊共用清單)", () => {
     expect(html).toContain("交通部民航局空域");
     expect(html).toContain("未落在</strong>本工具收錄的民航局空域範圍內");
     expect(html).not.toContain("hit-list");
+    // 沒有清單時,兩個官方連結是使用者唯一的去處,必須都在
+    expect(html).toContain("查看臺中市政府官方公告");
+    expect(html).toContain("前往民航局無人機資訊系統查詢即時狀態");
   });
 
   it("命中民航局紅區:徽章是紅區、關鍵事實是罰則原文第一行", () => {
