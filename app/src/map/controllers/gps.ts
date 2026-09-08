@@ -1,8 +1,8 @@
 // GPS 定位查詢:工具列的定位鈕 + 雙來源判定 + 結果寫進側欄的 #gpsResult。
 // 「改用點擊地圖」那顆鈕在計畫 18 刪掉了——點地圖本來就是查詢(規格 §5.3)。
 // 用語規則見 panel.ts:絕不輸出「可以飛」「合法」等准駁用語。
-import { findMatchingAirspace, findMatchingZones } from "../../core/geo.ts";
-import type { CaaAirspaceCollection, OfficialZoneCollection } from "../../data/schema.ts";
+import { queryPoint } from "../../core/pointQuery.ts";
+import type { CaaAirspaceCollection, DistrictCollection, OfficialZoneCollection } from "../../data/schema.ts";
 import { geolocationErrorMessage, getCurrentPosition } from "../geolocate.ts";
 import { buildGpsErrorHtml, buildGpsPromptHtml, buildGpsResultHtml } from "../panel.ts";
 
@@ -19,6 +19,9 @@ export interface GpsControllerDeps {
   resultElement: HTMLElement;
   zoneFeatures: OfficialZoneCollection["features"];
   caaFeatures: CaaAirspaceCollection["features"] | null;
+  /** 計畫 21 起判定走 core/pointQuery.ts 的共用入口,它一併算行政區;GPS 結果目前不顯示
+   *  行政區,但三條查詢路徑(點擊 / GPS / 搜尋)必須餵同一份資料、走同一個函式。 */
+  districtFeatures: DistrictCollection["features"];
   zoneSourceUrl: string;
   officialMapUrl: string;
   /** 函式而非字串:manifest 可能晚到,每次取用都要看當下的值 */
@@ -43,13 +46,16 @@ export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run
     // 兩份資料分開比對、分開呈現:市府範圍罰則 3 萬–15 萬,民航局範圍 30 萬–150 萬,
     // 混在一起講會讓使用者低估機場周邊的風險。
     // 傳 feature 不是 properties:清單項要 bbox 面積當排序依據(規格 §5.1)
-    const zoneMatches = findMatchingZones(point, deps.zoneFeatures);
-    const caaMatches = deps.caaFeatures ? findMatchingAirspace(point, deps.caaFeatures) : [];
+    const query = queryPoint(point, {
+      zones: deps.zoneFeatures,
+      airspace: deps.caaFeatures,
+      districts: deps.districtFeatures,
+    });
     deps.beforeRender?.();
     deps.resultElement.innerHTML = buildGpsResultHtml({
       point,
-      zoneMatches,
-      caaMatches,
+      zoneMatches: query.zones,
+      caaMatches: query.airspace,
       hasCaaLayer: hasCaa,
       zoneSourceUrl: deps.zoneSourceUrl,
       officialMapUrl: deps.officialMapUrl,

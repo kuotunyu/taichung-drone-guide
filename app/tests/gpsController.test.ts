@@ -63,6 +63,7 @@ function mount(caa: boolean, options: { styleLoaded?: boolean } = {}) {
     resultElement: document.getElementById("r")!,
     zoneFeatures: [zone] as never,
     caaFeatures: caa ? ([airspace] as never) : null,
+    districtFeatures: [],
     zoneSourceUrl: "https://example.com",
     officialMapUrl: "https://drone.caa.gov.tw/",
     zoneCountPhrase: () => "臺中市政府公告的 517 處禁限飛區",

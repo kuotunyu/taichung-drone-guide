@@ -520,6 +520,7 @@ async function mountMap(data: MapData): Promise<void> {
     resultElement: byId("gpsResult"),
     zoneFeatures: zoneCollection.features,
     caaFeatures: caaCollection?.features ?? null,
+    districtFeatures: districtCollection.features,
     zoneSourceUrl: zoneCollection.metadata.sourceUrl,
     officialMapUrl: metadata.officialSnapshot.officialMapUrl,
     zoneCountPhrase,
