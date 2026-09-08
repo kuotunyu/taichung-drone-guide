@@ -2065,3 +2065,33 @@ td {
    class="card",那條規則會連帶把它們 4-6px 的彩色強調條變成透明——那是設計過的視覺層級,
    不是使用者抱怨的「邊框太多」(他指的是地圖區塊的 40 個邊框,由 Task 4 的 stage.css 處理)。
    所以這裡不動邊框,規格 §9.3 已同步更正。 */
+
+/* 計畫 20:法規懶人包 / checklist / 測驗 / 資料表 搬到各自的頁面之後,首頁內文完全
+   沒有指向它們的入口,只剩頁首導覽——對第一次來的人等於那四塊消失了。
+   刻意做成一行文字連結而不是四張卡:卡片會把剛剛省下來的高度加回去,
+   而這個計畫的目的就是讓首頁短。
+   上內距是 0:前一個區塊(#insights)的 .section-shell 已經給了 30px 的下內距,
+   再加一份會在兩者之間留出一條與內容量不相稱的空白。 */
+.more-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 22px;
+  /* 下內距 26 而不是其他區塊的 30:實測 30 時首頁 1440 寬是 3602px,比計畫訂的 3600
+     上限多 2px。差距微不足道,但 26 同樣看不出差別,沒有理由讓驗收帶著一條紅的。 */
+  padding: 0 0 26px;
+}
+
+.more-links h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.more-links a {
+  font-weight: 700;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

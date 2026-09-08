@@ -102,6 +102,22 @@ test("/rules 有重量級距圖(原本在首頁法規區)", async ({ page }) => 
   await expect(page.locator("#chartWeights svg, #chartWeights .weight-chart")).toHaveCount(1);
 });
 
+// 四塊搬走之後,首頁內文唯一指向它們的入口就是這條連結列。沒有斷言守著的話,
+// 下一次整理版面很容易把它當成「多餘的區塊」刪掉,而首頁看起來完全正常。
+test("首頁的「深入了解」連結列指向四個頁面,而且點得到", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  const links = page.locator("#more-links a");
+  await expect(links).toHaveCount(4);
+  await expect(links).toHaveText(["法規懶人包", "飛行前 checklist", "安全知識測驗", "資料表"]);
+
+  await links.first().click();
+  await expect(page).toHaveURL(/\/rules$/);
+  await expect(page.locator("main h2").first()).toHaveText("法規懶人包");
+});
+
 test("/checklist 與 /tables 有實際資料列", async ({ page }) => {
   await page.goto("/checklist");
   expect(await page.locator("#checklistGroups .checklist-group").count()).toBeGreaterThan(0);
