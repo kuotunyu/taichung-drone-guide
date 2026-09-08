@@ -33,12 +33,12 @@
     <header class="site-header">
       <h1 class="brand">臺中無人機飛行指南</h1>
       <nav class="quick-nav" aria-label="主要區塊">
-        <a href="#taichung-map">地圖</a>
-        <a href="#risk-checker">風險檢查</a>
-        <a href="#rule-brief">法規</a>
-        <a href="#checklist">Checklist</a>
-        <a href="#quiz">測驗</a>
-        <a href="#data-tables">資料表</a>
+        <a href="./#taichung-map">地圖</a>
+        <a href="./#risk-checker">風險檢查</a>
+        <a href="./rules">法規</a>
+        <a href="./checklist">Checklist</a>
+        <a href="./quiz">測驗</a>
+        <a href="./tables">資料表</a>
       </nav>
       <button class="theme-toggle" id="themeToggle" type="button" aria-label="切換為深色模式">
         <svg class="theme-icon theme-icon--moon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
@@ -150,18 +150,6 @@
         </aside>
       </section>
 
-      <section class="section-shell" id="rule-brief">
-        <div class="section-heading">
-          <h2>法規懶人包</h2>
-        </div>
-        <div class="card-grid" id="ruleCards"></div>
-        <div class="card wide-card">
-          <h3>無人機重量級距比較圖</h3>
-          <p class="muted">250g 以上須註冊,2kg 以上提高操作資格與任務管理提醒——與上方法規提醒對照。</p>
-          <div id="chartWeights"></div>
-        </div>
-      </section>
-
       <section class="section-shell" id="zone-analysis">
         <details class="section-fold">
           <summary class="section-fold-summary">
@@ -229,32 +217,6 @@
         </details>
       </section>
 
-      <section class="section-shell" id="checklist">
-        <details class="section-fold">
-          <summary class="section-fold-summary">
-            <div class="section-heading">
-              <h2>飛行前 checklist</h2>
-              <p>勾選狀態會保存在 localStorage，可重設或匯出 CSV。</p>
-            </div>
-            <span class="fold-badge">教學內容</span>
-          </summary>
-          <div class="section-fold-body panel-grid">
-            <div class="inline-actions">
-              <button type="button" class="ghost-action" id="resetChecklist">重設 checklist</button>
-              <button type="button" class="ghost-action" id="exportChecklist">匯出 checklist CSV</button>
-            </div>
-            <div class="card checklist-summary">
-              <div id="checklistGauge"></div>
-              <div>
-                <h3 id="checklistPercentText">0% 完成</h3>
-                <p id="checklistWarning">必要項目尚未完成。</p>
-              </div>
-            </div>
-            <div class="checklist-groups" id="checklistGroups"></div>
-          </div>
-        </details>
-      </section>
-
       <section class="section-shell" id="scenario-analysis">
         <details class="section-fold">
           <summary class="section-fold-summary">
@@ -277,57 +239,6 @@
             <div class="scenario-grid" id="scenarioCards"></div>
           </div>
         </details>
-      </section>
-
-      <section class="section-shell" id="quiz">
-        <details class="section-fold">
-          <summary class="section-fold-summary">
-            <div class="section-heading">
-              <h2>安全知識測驗</h2>
-              <p>10 題選擇題，提交後顯示分數與錯題解析。</p>
-            </div>
-            <span class="fold-badge">教學內容</span>
-          </summary>
-          <div class="section-fold-body panel-grid">
-            <div class="inline-actions">
-              <button type="button" class="ghost-action" id="resetQuiz">重新測驗</button>
-            </div>
-            <form class="card quiz-card" id="quizForm"></form>
-            <aside class="card quiz-result" id="quizResult" aria-live="polite">
-              <p class="muted">尚未作答。</p>
-            </aside>
-          </div>
-        </details>
-      </section>
-
-      <section class="section-shell" id="data-tables">
-        <div class="section-heading">
-          <h2>資料表</h2>
-        </div>
-        <div class="card table-card">
-          <div class="tabs" role="tablist" aria-label="資料表分類">
-            <button type="button" class="tab active" role="tab" id="tab-rules" aria-selected="true" aria-controls="dataTablePanel" tabindex="0" data-table-tab="rules">法規提醒</button>
-            <button type="button" class="tab" role="tab" id="tab-zones" aria-selected="false" aria-controls="dataTablePanel" tabindex="-1" data-table-tab="zones">臺中風險場域</button>
-            <button type="button" class="tab" role="tab" id="tab-scenarios" aria-selected="false" aria-controls="dataTablePanel" tabindex="-1" data-table-tab="scenarios">飛行情境範例</button>
-          </div>
-          <div id="dataTablePanel" role="tabpanel" aria-labelledby="tab-rules">
-            <div class="table-toolbar">
-              <input id="tableSearch" type="search" placeholder="搜尋目前資料表" />
-              <button type="button" class="ghost-action" id="exportTable">匯出 CSV</button>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead id="dataTableHead"></thead>
-                <tbody id="dataTableBody"></tbody>
-              </table>
-            </div>
-            <div class="pagination">
-              <button type="button" id="prevPage">上一頁</button>
-              <span id="pageInfo">第 1 頁</span>
-              <button type="button" id="nextPage">下一頁</button>
-            </div>
-          </div>
-        </div>
       </section>
 
       <section class="section-shell" id="insights">

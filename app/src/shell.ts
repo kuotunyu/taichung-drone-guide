@@ -14,7 +14,7 @@ import { registerSW } from "virtual:pwa-register";
 import { setHtml, setText } from "./core/dom.ts";
 import { loadTheme, saveTheme } from "./core/store.ts";
 import { metadata } from "./data/content.ts";
-import { buildCaaSourceRef, buildOfficialSourceRef } from "./data/manifest.ts";
+import { buildCaaSourceRef, buildOfficialSourceRef, loadDataVersions } from "./data/manifest.ts";
 import { buildSourceListHtml } from "./sections/staticContent.ts";
 import type { CaaManifest, ZonesManifest } from "./data/schema.ts";
 import type { SourceRef } from "./types.ts";
@@ -62,8 +62,10 @@ export function renderFooterSources(sources: SourceRef[]): void {
  */
 export function loadFooterSources(): void {
   renderFooterSources(buildAllSources(null, null));
-  void import("./data/manifest.ts")
-    .then(({ loadDataVersions }) => loadDataVersions())
+  // 靜態 import:manifest.ts 的 buildOfficialSourceRef / buildCaaSourceRef 本來就在這一檔
+  // 靜態引用,再動態 import 同一個模組不會多切出一個 chunk(rolldown 會報
+  // INEFFECTIVE_DYNAMIC_IMPORT),只是把同步的東西寫成非同步而已。
+  loadDataVersions()
     .then((versions) => renderFooterSources(buildAllSources(versions.zones, versions.caa)))
     .catch((error: unknown) => {
       // 頁尾少兩筆來源不影響這一頁的功能,不要讓它變成整頁失敗

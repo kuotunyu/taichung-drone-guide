@@ -1,10 +1,29 @@
 /// <reference types="vitest/config" />
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+const htmlEntry = (name: string): string => fileURLToPath(new URL("./" + name + ".html", import.meta.url));
+
 export default defineConfig({
-  // 相對路徑 base:讓 dist/ 可直接拖拉上傳 Netlify/Cloudflare Pages 或任意子路徑託管
+  // 相對路徑 base:讓 dist/ 可直接拖拉上傳 Netlify/Cloudflare Pages 或任意子路徑託管。
+  // 計畫 20 拆成五頁之後仍然成立:Cloudflare Pages 把 /rules.html 與 /rules/ 都 308
+  // 正規化到沒有尾斜線的 /rules(2026-09-08 對正式站實測),所以子頁的 ./assets/xxx
+  // 一律解析到 /assets/xxx,不會多一層。
   base: "./",
+  // 計畫 20:網站從一頁變五頁。Vite 預設只把 index.html 當入口,其餘四個 HTML
+  // 不列進來 build 就會直接漏掉它們——而 dev server 照樣開得起來,只跑 dev 不會發現。
+  build: {
+    rollupOptions: {
+      input: {
+        index: htmlEntry("index"),
+        rules: htmlEntry("rules"),
+        checklist: htmlEntry("checklist"),
+        quiz: htmlEntry("quiz"),
+        tables: htmlEntry("tables"),
+      },
+    },
+  },
   plugins: [
     VitePWA({
       registerType: "autoUpdate",

@@ -9,19 +9,17 @@
 // 會讓 base.css 蓋掉 stage.css。
 import { buildAllSources, mountShell, renderFooterSources } from "./shell.ts";
 
-import { byId, downloadCsv, fillSelect, setHtml, setText } from "./core/dom.ts";
+import { byId, downloadCsv, fillSelect, setHtml } from "./core/dom.ts";
 import { calculateRisk } from "./core/rules.ts";
 import { unique } from "./core/utils.ts";
-import { createInitialState, saveChecklist, type AppState } from "./core/store.ts";
+import { createInitialState, type AppState } from "./core/store.ts";
 import {
   checklistItems,
   districts,
   droneRules,
-  droneTypes,
   flightScenarios,
   metadata,
   purposes,
-  quizQuestions,
 } from "./data/content.ts";
 import { demoZones } from "./data/demoZones.ts";
 import { createMapDataIndex } from "./map/dataIndex.ts";
@@ -95,7 +93,6 @@ import { loadMapState, saveMapState } from "./map/mapState.ts";
 
 import { buildExtraKpiCards, buildKpiCards, computeKpiCards, heroOfficialState } from "./sections/kpis.ts";
 import { buildRiskResult, readRiskInput } from "./sections/riskChecker.ts";
-import { buildRuleCards } from "./sections/ruleCards.ts";
 import {
   buildTopZonesList,
   buildZoneTableRows,
@@ -104,34 +101,15 @@ import {
   topRiskZones,
 } from "./sections/zoneAnalysis.ts";
 import {
-  CHECKLIST_EXPORT_COLUMNS,
-  buildChecklistExportRows,
-  buildChecklistGroups,
-  computeChecklistSummary,
-} from "./sections/checklist.ts";
-import {
   buildScenarioCards,
   getScenarioRows,
   sortScenarioRows,
   type ScenarioSort,
 } from "./sections/scenarios.ts";
-import { QUIZ_EMPTY_RESULT_HTML, buildQuizForm, buildQuizResult, gradeQuiz } from "./sections/quiz.ts";
-import {
-  buildPageInfoText,
-  buildTableBody,
-  buildTableConfigs,
-  buildTableHead,
-  computeSearchedSortedRows,
-  computeTablePage,
-  exportFilename,
-} from "./sections/dataTables.ts";
+// 資料表本體在 /tables,但「匯出目前篩選的場域 CSV」(場域分析區)要用同一份欄位定義
+import { buildTableConfigs } from "./sections/dataTables.ts";
 import { buildInsightCards, computeInsights } from "./sections/insights.ts";
-import {
-  renderBarChart,
-  renderDonutChart,
-  renderGauge,
-  renderWeightChart,
-} from "./charts/renderers.ts";
+import { renderBarChart, renderDonutChart } from "./charts/renderers.ts";
 
 const state: AppState = createInitialState();
 
@@ -217,17 +195,13 @@ function renderStaticContent(): void {
   renderFooterSources(allSources());
 }
 
+// 計畫 20:法規懶人包 / checklist / 測驗 / 資料表 已搬到 /rules /checklist /quiz /tables,
+// 各自有 entry(src/pages/*.ts),首頁不再渲染它們。
 function renderAll(): void {
   renderKpisSection();
   renderRiskResultSection();
-  renderRuleCardsSection();
   renderZoneAnalysisSection();
-  renderChecklistSection();
-  renderChecklistSummarySection();
   renderScenariosSection();
-  renderQuizSection();
-  renderWeightChartSection();
-  renderDataTableSection();
   renderInsightsSection();
 }
 
@@ -259,11 +233,6 @@ function renderRiskResultSection(): void {
   setHtml("riskResult", buildRiskResult(state.lastRisk));
 }
 
-// ---- 法規懶人包 ----
-function renderRuleCardsSection(): void {
-  setHtml("ruleCards", buildRuleCards(droneRules));
-}
-
 // ---- 臺中風險場域分析 ----
 function currentZoneFilter() {
   return {
@@ -285,17 +254,6 @@ function renderZoneAnalysisSection(): void {
 }
 
 // ---- checklist ----
-function renderChecklistSection(): void {
-  setHtml("checklistGroups", buildChecklistGroups(checklistItems, state.checkedItems));
-}
-
-function renderChecklistSummarySection(): void {
-  const summary = computeChecklistSummary(checklistItems, state.checkedItems);
-  setText("checklistPercentText", summary.percentText);
-  setText("checklistWarning", summary.warningText);
-  renderGauge("checklistGauge", summary.percent, "完成率");
-}
-
 // ---- 情境範例分析 ----
 function renderScenariosSection(): void {
   const sort = byId<HTMLSelectElement>("scenarioSort").value as ScenarioSort;
@@ -303,48 +261,6 @@ function renderScenariosSection(): void {
 }
 
 // ---- 安全知識測驗 ----
-function renderQuizSection(): void {
-  setHtml("quizForm", buildQuizForm(quizQuestions));
-}
-
-function submitQuiz(event: SubmitEvent): void {
-  event.preventDefault();
-  const answers: Record<string, number> = {};
-  quizQuestions.forEach((question) => {
-    const selected = document.querySelector<HTMLInputElement>(`input[name="${question.id}"]:checked`);
-    if (selected) answers[question.id] = Number(selected.value);
-  });
-  setHtml("quizResult", buildQuizResult(gradeQuiz(quizQuestions, answers)));
-}
-
-// ---- 重量級距圖(法規區)----
-// 原 #charts 區塊 5 張圖中唯一不重複的一張:另外 4 張與 §5 場域分析 / §6 checklist /
-// §7 情境是同一份 demo 資料的重畫(zoneAnalysis.ts:60 與 chartsSection.ts:21 是同一個計算)。
-function renderWeightChartSection(): void {
-  renderWeightChart("chartWeights", droneTypes);
-}
-
-// ---- 資料表 ----
-function renderDataTableSection(): void {
-  const config = tableConfigs[state.activeTable];
-  const tableState = state.table[state.activeTable];
-  const page = computeTablePage(config, tableState);
-  tableState.page = page.page;
-
-  setHtml("dataTableHead", buildTableHead(config.columns, tableState));
-  setHtml("dataTableBody", buildTableBody(page.rows, config.columns));
-  setText("pageInfo", buildPageInfoText(page));
-  byId<HTMLButtonElement>("prevPage").disabled = page.page <= 1;
-  byId<HTMLButtonElement>("nextPage").disabled = page.page >= page.totalPages;
-}
-
-function exportCurrentTable(): void {
-  const config = tableConfigs[state.activeTable];
-  const tableState = state.table[state.activeTable];
-  const rows = computeSearchedSortedRows(config, tableState);
-  downloadCsv(exportFilename(state.activeTable), rows, config.columns);
-}
-
 // ---- 自動洞察 ----
 function renderInsightsSection(): void {
   const insights = computeInsights({
@@ -757,111 +673,7 @@ function bindEvents(): void {
     downloadCsv("taichung-filtered-risk-zones.csv", state.filteredZones, tableConfigs.zones.columns);
   });
 
-  byId("checklistGroups").addEventListener("change", (event) => {
-    const target = event.target as HTMLElement;
-    if (!target.matches('input[type="checkbox"][data-check-id]')) return;
-    const id = target.getAttribute("data-check-id");
-    if (!id) return;
-    if ((target as HTMLInputElement).checked) state.checkedItems.add(id);
-    else state.checkedItems.delete(id);
-    saveChecklist(state);
-    renderChecklistSummarySection();
-    renderInsightsSection();
-  });
-
-  byId("resetChecklist").addEventListener("click", () => {
-    state.checkedItems = new Set();
-    saveChecklist(state);
-    renderChecklistSection();
-    renderChecklistSummarySection();
-    renderInsightsSection();
-  });
-
-  byId("exportChecklist").addEventListener("click", () => {
-    downloadCsv(
-      "taichung-drone-checklist.csv",
-      buildChecklistExportRows(checklistItems, state.checkedItems),
-      CHECKLIST_EXPORT_COLUMNS,
-    );
-  });
-
   byId("scenarioSort").addEventListener("change", renderScenariosSection);
-
-  byId("quizForm").addEventListener("submit", submitQuiz);
-  byId("resetQuiz").addEventListener("click", () => {
-    renderQuizSection();
-    setHtml("quizResult", QUIZ_EMPTY_RESULT_HTML);
-  });
-
-  // WAI-ARIA Tabs pattern。接手時只綁 click,但 markup 宣告了 role=tablist——
-  // 宣告了 tablist 語意就必須實作它的鍵盤契約(方向鍵移動 + roving tabindex),
-  // 否則對螢幕報讀使用者比完全不加 role 更糟。
-  const tabButtons = Array.from(document.querySelectorAll<HTMLElement>("[data-table-tab]"));
-
-  function activateTab(button: HTMLElement, focus: boolean): void {
-    const key = button.getAttribute("data-table-tab") as AppState["activeTable"];
-    state.activeTable = key;
-    tabButtons.forEach((tab) => {
-      const active = tab === button;
-      tab.classList.toggle("active", active);
-      tab.setAttribute("aria-selected", active ? "true" : "false");
-      tab.setAttribute("tabindex", active ? "0" : "-1");
-    });
-    byId("dataTablePanel").setAttribute("aria-labelledby", button.id);
-    byId<HTMLInputElement>("tableSearch").value = state.table[state.activeTable].search;
-    renderDataTableSection();
-    if (focus) button.focus();
-  }
-
-  tabButtons.forEach((button, position) => {
-    button.addEventListener("click", () => activateTab(button, false));
-    button.addEventListener("keydown", (event) => {
-      const last = tabButtons.length - 1;
-      let next: number | null = null;
-      if (event.key === "ArrowRight") next = position === last ? 0 : position + 1;
-      else if (event.key === "ArrowLeft") next = position === 0 ? last : position - 1;
-      else if (event.key === "Home") next = 0;
-      else if (event.key === "End") next = last;
-      if (next === null) return;
-      event.preventDefault();
-      // 自動啟用模式:方向鍵同時移動焦點與切換分頁(內容切換成本低,符合 WAI-ARIA 建議)
-      activateTab(tabButtons[next]!, true);
-    });
-  });
-
-  byId("tableSearch").addEventListener("input", (event) => {
-    const tableState = state.table[state.activeTable];
-    tableState.search = (event.target as HTMLInputElement).value;
-    tableState.page = 1;
-    renderDataTableSection();
-  });
-
-  byId("dataTableHead").addEventListener("click", (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLElement>("[data-sort-key]");
-    if (!button) return;
-    const key = button.getAttribute("data-sort-key");
-    if (!key) return;
-    const tableState = state.table[state.activeTable];
-    if (tableState.sortKey === key) {
-      tableState.sortDir = tableState.sortDir === "asc" ? "desc" : "asc";
-    } else {
-      tableState.sortKey = key;
-      tableState.sortDir = "asc";
-    }
-    renderDataTableSection();
-  });
-
-  byId("prevPage").addEventListener("click", () => {
-    state.table[state.activeTable].page -= 1;
-    renderDataTableSection();
-  });
-
-  byId("nextPage").addEventListener("click", () => {
-    state.table[state.activeTable].page += 1;
-    renderDataTableSection();
-  });
-
-  byId("exportTable").addEventListener("click", exportCurrentTable);
 }
 
 document.addEventListener("DOMContentLoaded", init);
