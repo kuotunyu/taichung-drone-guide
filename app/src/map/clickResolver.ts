@@ -5,6 +5,7 @@
 // 現在改成:全部命中都回傳,依「嚴重度 → bbox 面積小者優先」排序,面板整個列出來
 // (規格 docs/superpowers/specs/2026-09-06-map-stage-design.md §5.1)。
 import type { CaaAirspaceFeature, OfficialZoneFeature } from "../data/schema.ts";
+import type { PointQueryResult } from "../core/pointQuery.ts";
 
 export type ClickHitKind = "marker" | "airspace" | "zone" | "district";
 
@@ -19,11 +20,20 @@ export interface HitMeta {
   center: [number, number];
 }
 
+/**
+ * 命中是怎麼來的。計畫 21 起法律範圍(場域 / 空域)的真相是幾何(core/pointQuery.ts),
+ * 不取決於圖層有沒有畫出來;rendered 命中只剩兩種用途——教學標記(它本來就隨開關),
+ * 以及 zoom < 12 時被點到的場域「圖示」(小場域畫成點,座標本身不在多邊形裡)。
+ * "icon" 只會出現在 rendered 有、幾何沒有的場域 / 空域上;教學標記不標。
+ */
+export type HitVia = "geometry" | "icon";
+
 export interface ClickHit {
   kind: ClickHitKind;
   id: string;
   severity: Severity;
   specificity: number;
+  via?: HitVia;
 }
 
 export interface ClickLayerIds {
@@ -97,12 +107,60 @@ export function resolveClickHits(
       if (name) hit = { kind: "district", id: name, severity: DISTRICT_SEVERITY, specificity: Number.POSITIVE_INFINITY };
     }
     if (!hit) continue;
-    const key = `${hit.kind}:${hit.id}`;
+    const key = hitKey(hit);
     if (seen.has(key)) continue;
     seen.add(key);
     hits.push(hit);
   }
+  return sortHits(hits);
+}
+
+function hitKey(hit: ClickHit): string {
+  return hit.kind + ":" + hit.id;
+}
+
+/** 規格 §5.1:嚴重度 → bbox 面積小者優先。三個入口(rendered / geometry / merge)共用。 */
+export function sortHits(hits: ClickHit[]): ClickHit[] {
   return hits.sort((a, b) => a.severity - b.severity || a.specificity - b.specificity);
+}
+
+/**
+ * 幾何命中 → ClickHit(計畫 21)。meta 查不到的略過,與 resolveClickHits 同一條規則:
+ * 不猜嚴重度。這裡的結果**不受圖層開關影響**——這正是它存在的理由。
+ */
+export function geometryHits(result: PointQueryResult, meta: HitMetaLookup): ClickHit[] {
+  const hits: ClickHit[] = [];
+  for (const zone of result.zones) {
+    const id = zone.properties.id;
+    const found = meta.zoneMeta(id);
+    if (found) hits.push({ kind: "zone", id, severity: found.severity, specificity: found.specificity, via: "geometry" });
+  }
+  for (const space of result.airspace) {
+    const name = space.properties.name;
+    const found = meta.airspaceMeta(name);
+    if (found) {
+      hits.push({ kind: "airspace", id: name, severity: found.severity, specificity: found.specificity, via: "geometry" });
+    }
+  }
+  return sortHits(hits);
+}
+
+/**
+ * 幾何命中為主,rendered 命中補兩種東西:教學標記(不標 via),以及幾何沒有、畫面上卻被
+ * 點到的場域 / 空域(標 via: "icon"——低 zoom 的點,或多邊形邊緣的像素誤差)。
+ * 行政區不進來:它由 pointQuery 的幾何決定,拿不到才由呼叫端退回 rendered(districtOf)。
+ */
+export function mergeHits(geometry: ClickHit[], rendered: ClickHit[]): ClickHit[] {
+  const seen = new Set(geometry.map(hitKey));
+  const merged = [...geometry];
+  for (const hit of rendered) {
+    if (hit.kind === "district") continue;
+    const key = hitKey(hit);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(hit.kind === "marker" ? hit : { ...hit, via: "icon" });
+  }
+  return sortHits(merged);
 }
 
 /** 面板清單只列法律範圍與標記:行政區永遠命中,列了只是噪音(它顯示在 head 的小字)。 */

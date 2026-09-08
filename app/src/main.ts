@@ -23,6 +23,7 @@ import {
 } from "./data/content.ts";
 import { demoZones } from "./data/demoZones.ts";
 import { createMapDataIndex } from "./map/dataIndex.ts";
+import { queryPoint } from "./core/pointQuery.ts";
 import { wireZoneBrowser } from "./map/wiring/zoneBrowser.ts";
 import { wireApplyToChecker } from "./map/wiring/applyToChecker.ts";
 import { createLayerGate, waitForStyle } from "./map/wiring/lifecycle.ts";
@@ -586,6 +587,13 @@ async function mountMap(data: MapData): Promise<void> {
     map,
     layerIds: clickLayerIds,
     meta: index,
+    // 計畫 21:法律範圍的命中由幾何決定,與 GPS 同一個入口;圖層開關只影響繪製
+    queryPoint: (lngLat) =>
+      queryPoint(lngLat, {
+        zones: zoneCollection.features,
+        airspace: caaCollection?.features ?? null,
+        districts: districtCollection.features,
+      }),
     onHits: (hits, district) => {
       if (hits.length === 0) {
         // 只點到行政區:沿用點行政區的行為(高亮 + fitBounds + 面板摘要)

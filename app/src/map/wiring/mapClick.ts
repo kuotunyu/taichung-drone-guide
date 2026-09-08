@@ -3,10 +3,19 @@
 //
 // 計畫 12 之前是三個 per-layer handler 靠註冊順序「最後贏」;計畫 12 改成單一 resolver
 // 但只顯示一個主答案;計畫 18 起全部命中都交出去,面板整個列出來(規格 §5)。
+//
+// 計畫 21:法律範圍(場域 / 空域)的命中改由幾何決定(core/pointQuery.ts,GPS 同一條路),
+// 不再取決於圖層有沒有畫出來。之前只走 queryRenderedFeatures,使用者關掉「民航局空域」
+// 開關,同一點就少一項(2026-09-09 實測中科點 ON 4 項 / OFF 3 項);關掉「市府公告」
+// 517 處全部消失。rendered 命中只剩兩種用途:教學標記(本來就隨開關),以及 zoom < 12
+// 時被點到的場域圖示(小場域畫成點,座標不在多邊形裡)——後者標 via: "icon"。
 import type maplibregl from "maplibre-gl";
+import type { PointQueryResult } from "../../core/pointQuery.ts";
 import {
   districtOf,
+  geometryHits,
   legalHits,
+  mergeHits,
   resolveClickHits,
   type ClickHit,
   type ClickLayerIds,
@@ -17,6 +26,8 @@ export interface MapClickDeps {
   map: maplibregl.Map;
   layerIds: ClickLayerIds;
   meta: HitMetaLookup;
+  /** 幾何查詢(注入,不在這裡讀資料);圖層開關對它沒有影響。 */
+  queryPoint(lngLat: [number, number]): PointQueryResult;
   /** hits 已排序且不含行政區;district 是命中的行政區名(永遠會命中,除非點在市界外) */
   onHits(hits: ClickHit[], district: string | null): void;
 }
@@ -28,9 +39,13 @@ export function wireMapClick(deps: MapClickDeps): void {
     const layers = [layerIds.markers, layerIds.airspace, ...layerIds.zones, layerIds.districts].filter(
       (id): id is string => id !== null && map.getLayer(id) !== undefined,
     );
-    const hits = resolveClickHits(map.queryRenderedFeatures(event.point, { layers }) as never, layerIds, deps.meta);
-    if (hits.length === 0) return;
-    deps.onHits(legalHits(hits), districtOf(hits));
+    const rendered = resolveClickHits(map.queryRenderedFeatures(event.point, { layers }) as never, layerIds, deps.meta);
+    const geometry = deps.queryPoint([event.lngLat.lng, event.lngLat.lat]);
+    const hits = legalHits(mergeHits(geometryHits(geometry, deps.meta), rendered));
+    // 行政區也走幾何(「行政區界線」開關關掉時 rendered 拿不到);市界外才會兩邊都沒有
+    const district = geometry.district?.properties.name ?? districtOf(rendered);
+    if (hits.length === 0 && district === null) return;
+    deps.onHits(hits, district);
   });
 }
 

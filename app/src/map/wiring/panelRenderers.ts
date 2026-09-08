@@ -13,6 +13,7 @@ import {
   buildZoneHitItem,
   countPhrase,
   HEAD_SUBTITLE_BY_KIND,
+  ICON_HIT_NOTE_HTML,
   type HitListItem,
 } from "../hitList.ts";
 import { buildDistrictPanel } from "../panel.ts";
@@ -77,13 +78,17 @@ export function createPanelRenderers(deps: PanelRendererDeps): SelectionRenderer
     hits: (hits, district) => {
       const headDistrict = district ?? undefined;
       const items = hits
-        .map((hit) =>
-          hit.kind === "zone"
-            ? zoneItem(hit.id, headDistrict)
-            : hit.kind === "airspace"
-              ? airspaceItem(hit.id, headDistrict)
-              : markerItem(hit.id),
-        )
+        .map((hit) => {
+          const item =
+            hit.kind === "zone"
+              ? zoneItem(hit.id, headDistrict)
+              : hit.kind === "airspace"
+                ? airspaceItem(hit.id, headDistrict)
+                : markerItem(hit.id);
+          // 計畫 21:幾何沒命中、畫面上卻點到的場域圖示——說清楚這不是精確比對
+          if (item && hit.kind === "zone" && hit.via === "icon") item.bodyHtml = ICON_HIT_NOTE_HTML + item.bodyHtml;
+          return item;
+        })
         .filter((item): item is HitListItem => item !== null);
       if (items.length === 0) return null;
       const first = hits[0]!;

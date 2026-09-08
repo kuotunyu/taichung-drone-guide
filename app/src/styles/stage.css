@@ -927,3 +927,8 @@ html {
 .map-sheet__status-more[open] > summary {
   margin-bottom: 2px;
 }
+
+/* 計畫 21:低 zoom 點到場域圖示(幾何沒命中)時,展開後 body 最上面的一行說明。 */
+.hit__note {
+  margin: 0 0 6px;
+}

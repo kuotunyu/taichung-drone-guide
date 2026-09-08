@@ -134,3 +134,54 @@ test("點在只有行政區的地方:head 顯示行政區,沒有清單", async (
   await expect(page.locator("#mapSheetTitle")).toContainText("霧峰區");
   await expect(page.locator("#mapSheetSubtitle")).not.toContainText("這一點適用");
 });
+
+// ---- 計畫 21(U01):命中不得取決於圖層開關 ----
+// 2026-09-09 實測改前:中科點民航局圖層 ON 4 項 / OFF 3 項;關「市府公告」517 處全消失。
+// 現在法律範圍的命中來自幾何(core/pointQuery.ts),圖層開關只影響繪製。
+// jumpAndClick 的 waitFor 只能等「還開著」的圖層——命中不需要圖層畫出來,只需要 canvas 收到點擊。
+type LayerKey = "districts" | "official" | "caa";
+
+async function setLayersOff(page: import("@playwright/test").Page, off: LayerKey[]): Promise<void> {
+  const popover = page.locator("#mapLayersPopover");
+  await popover.locator("> summary").click();
+  for (const key of ["districts", "official", "caa"] as LayerKey[]) {
+    const box = page.locator('#mapLayerToggles input[data-map-layer="' + key + '"]');
+    if (off.includes(key)) await box.uncheck();
+    else await box.check();
+  }
+  await popover.locator("> summary").click();
+}
+
+const ALL_ON = [
+  { layer: "official-zones-fill", min: 3 },
+  { layer: "caa-airspace-fill", min: 1 },
+  { layer: "districts-fill", min: 1 },
+];
+
+for (const off of [["caa"], ["official"], ["districts"], ["caa", "official", "districts"]] as LayerKey[][]) {
+  test("關掉 " + off.join("+") + " 圖層:中科點仍是 4 項且名稱相同,head 仍是西屯區", async ({ page }) => {
+    await installMapMocks(page);
+    await page.goto("/");
+    await waitForAppReady(page);
+
+    await jumpAndClick(page, ZHONGKE, 14, ALL_ON);
+    const baseline = await page.locator("#mapHitList details.hit .hit__name").allTextContents();
+    expect(baseline).toHaveLength(4);
+
+    await setLayersOff(page, off);
+    const stillOn = ALL_ON.filter(
+      (w) =>
+        !(off.includes("official") && w.layer === "official-zones-fill") &&
+        !(off.includes("caa") && w.layer === "caa-airspace-fill") &&
+        !(off.includes("districts") && w.layer === "districts-fill"),
+    );
+    await jumpAndClick(page, ZHONGKE, 14, stillOn);
+
+    await expect(page.locator("#mapHitList details.hit")).toHaveCount(4);
+    expect(await page.locator("#mapHitList details.hit .hit__name").allTextContents()).toEqual(baseline);
+    await expect(page.locator("#mapSheetTitle")).toHaveText("西屯區");
+    await expect(page.locator("#mapSheetSubtitle")).toHaveText("這一點適用 4 項範圍");
+    // 幾何命中的項目不該有「點到圖示」的提示
+    await expect(page.locator("#mapHitList .hit__note")).toHaveCount(0);
+  });
+}

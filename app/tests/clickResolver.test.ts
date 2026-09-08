@@ -4,10 +4,13 @@
 import { describe, expect, it } from "vitest";
 import {
   districtOf,
+  geometryHits,
   legalHits,
+  mergeHits,
   resolveClickHits,
   SEVERITY_BY_CAA,
   SEVERITY_BY_RESTRICTION,
+  type ClickHit,
   type HitMeta,
 } from "../src/map/clickResolver.ts";
 
@@ -116,5 +119,63 @@ describe("嚴重度對照表(跨市府與民航局用同一把尺)", () => {
   it("禁止 = 紅區 = 0;演習期間 1;有條件 = other 2;限高 = 黃區 3", () => {
     expect(SEVERITY_BY_RESTRICTION).toEqual({ prohibited: 0, "event-restricted": 1, conditional: 2, other: 2, altitude: 3 });
     expect(SEVERITY_BY_CAA).toEqual({ prohibited: 0, other: 2, altitude: 3 });
+  });
+});
+
+// ---- 計畫 21:幾何命中與合併 ----
+const geo = (zones: string[], airspace: string[], district: string | null) =>
+  ({
+    zones: zones.map((id) => ({ properties: { id } })),
+    airspace: airspace.map((name) => ({ properties: { name } })),
+    district: district ? { properties: { name: district } } : null,
+    caaAvailable: true,
+  }) as never;
+
+const keys = (hits: ClickHit[]) => hits.map((h) => h.kind + ":" + h.id);
+
+describe("geometryHits(計畫 21:圖層開關對它沒有影響)", () => {
+  it("中科點:三個場域 + 黃區,依嚴重度與面積排序,全部標 via geometry", () => {
+    const hits = geometryHits(geo(["中509-1", "中509", "臺鐵-臺中"], ["臺中清泉崗機場200呎以上禁止施放範圍"], "西屯區"), meta);
+    expect(keys(hits)).toEqual([
+      "zone:中509",
+      "zone:臺鐵-臺中",
+      "zone:中509-1",
+      "airspace:臺中清泉崗機場200呎以上禁止施放範圍",
+    ]);
+    expect(hits.every((h) => h.via === "geometry")).toBe(true);
+  });
+
+  it("meta 查不到的略過,不猜嚴重度(與 resolveClickHits 同一條規則)", () => {
+    expect(geometryHits(geo(["不存在"], ["也不存在"], null), meta)).toEqual([]);
+  });
+});
+
+describe("mergeHits(幾何為主,rendered 只補教學標記與圖示)", () => {
+  const g = geometryHits(geo(["中509"], [], "西屯區"), meta);
+
+  it("同一場域幾何與 rendered 都有:只算一次,保留 geometry", () => {
+    const r = resolveClickHits([feat(ids.zones[1]!, { id: "中509" })], ids, meta);
+    const merged = mergeHits(g, r);
+    expect(keys(merged)).toEqual(["zone:中509"]);
+    expect(merged[0]?.via).toBe("geometry");
+  });
+
+  it("rendered 才有的場域(低 zoom 點到圖示)保留並標 via icon", () => {
+    const r = resolveClickHits([feat(ids.zones[1]!, { id: "中1" })], ids, meta);
+    const merged = mergeHits(g, r);
+    expect(keys(merged)).toEqual(["zone:中1", "zone:中509"]); // 中1 面積更小,排前面
+    expect(merged.find((h) => h.id === "中1")?.via).toBe("icon");
+  });
+
+  it("教學標記照舊進來、不標 via;rendered 的行政區不進來", () => {
+    const r = resolveClickHits([feat(ids.markers, { id: "p1" }), feat(ids.districts, { name: "西屯區" })], ids, meta);
+    const merged = mergeHits(g, r);
+    expect(keys(merged)).toEqual(["zone:中509", "marker:p1"]);
+    expect(merged[1]?.via).toBeUndefined();
+  });
+
+  it("rendered 是空的(圖層全關):結果就是幾何命中,一項都不會少", () => {
+    const all = geometryHits(geo(["中509", "中509-1"], ["臺中清泉崗機場200呎以上禁止施放範圍"], "西屯區"), meta);
+    expect(keys(mergeHits(all, []))).toEqual(keys(all));
   });
 });

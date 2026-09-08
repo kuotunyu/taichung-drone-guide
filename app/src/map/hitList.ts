@@ -43,6 +43,10 @@ function districtsLine(districts: string[], headDistrict?: string): string {
   return `<p class="hit__districts">適用範圍:${escapeHtml(districts.join("、"))}</p>`;
 }
 
+/** 計畫 21:rendered 有、幾何沒有的場域(低 zoom 點到圖示)。放在展開後的 body 最上面。 */
+export const ICON_HIT_NOTE_HTML =
+  '<p class="hit__note muted">點到的是場域圖示;放大到看得見範圍後點在範圍內,才是精確比對。</p>';
+
 export const SHEET_EMPTY_HTML = '<p class="muted">點地圖任一處查詢,或用工具列搜尋地標、行政區與場域。</p>';
 export const HIT_LIST_EMPTY_HTML =
   '<p class="muted">這一點不在本工具收錄的任何公告範圍內(不含臨時管制與演習公告)。</p>';
