@@ -1,11 +1,11 @@
 // 資料表:分頁(rules 14 筆=2 頁)、切分頁籤(zones 42 筆=5 頁)、排序指示與順序反轉、
 // 搜尋過濾+頁碼重置。筆數斷言依賴 content.ts/demoZones.ts 的資料事實(14 規則/42 場域)。
 import { expect, test } from "@playwright/test";
-import { installMapMocks } from "./helpers/mocks.ts";
+
+// 計畫 20(2026-09-08)起資料表是獨立的一頁 /tables;這一頁沒有地圖,不需要 installMapMocks。
 
 test("分頁翻頁與頁碼資訊", async ({ page }) => {
-  await installMapMocks(page);
-  await page.goto("/");
+  await page.goto("/tables");
 
   await expect(page.locator("#dataTableBody tr")).toHaveCount(10);
   await expect(page.locator("#pageInfo")).toHaveText("第 1 / 2 頁，共 14 筆");
@@ -21,8 +21,7 @@ test("分頁翻頁與頁碼資訊", async ({ page }) => {
 });
 
 test("切換分頁籤:aria-selected 與資料集切換", async ({ page }) => {
-  await installMapMocks(page);
-  await page.goto("/");
+  await page.goto("/tables");
 
   const zonesTab = page.locator('[data-table-tab="zones"]');
   await zonesTab.click();
@@ -32,8 +31,7 @@ test("切換分頁籤:aria-selected 與資料集切換", async ({ page }) => {
 });
 
 test("排序:點欄位出現指示符,再點反轉順序", async ({ page }) => {
-  await installMapMocks(page);
-  await page.goto("/");
+  await page.goto("/tables");
   await page.locator('[data-table-tab="zones"]').click();
   await expect(page.locator("#pageInfo")).toContainText("共 42 筆");
 
@@ -51,8 +49,7 @@ test("排序:點欄位出現指示符,再點反轉順序", async ({ page }) => {
 });
 
 test("搜尋過濾列數並重置頁碼", async ({ page }) => {
-  await installMapMocks(page);
-  await page.goto("/");
+  await page.goto("/tables");
   await page.locator('[data-table-tab="zones"]').click();
   await page.locator("#nextPage").click(); // 先翻到第 2 頁,證明搜尋會把頁碼拉回 1
   await expect(page.locator("#pageInfo")).toContainText("第 2 /");
@@ -69,8 +66,7 @@ test("搜尋過濾列數並重置頁碼", async ({ page }) => {
 // 缺 tabpanel、缺 roving tabindex、缺方向鍵——宣告了 tablist 語意卻沒實作它的鍵盤契約,
 // 對螢幕報讀使用者比完全不加 role 更糟。
 test("tabs 符合 WAI-ARIA pattern:aria-controls / tabpanel / 方向鍵切換", async ({ page }) => {
-  await installMapMocks(page);
-  await page.goto("/");
+  await page.goto("/tables");
 
   const tabs = page.locator('[role="tab"]');
   await expect(tabs).toHaveCount(3);

@@ -62,7 +62,8 @@ test("深色主題亦無 critical/serious 違規", async ({ page }) => {
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-// 收合的內容不在無障礙樹裡,上面兩條掃不到那五個區塊(2026-09-06 起預設收合)。
+// 收合的內容不在無障礙樹裡,上面兩條掃不到那三個區塊(2026-09-06 起預設收合;
+// 計畫 20 起 checklist 與 quiz 搬出首頁,所以從五個剩三個)。
 // 收合本身沒問題,但不能因此失去對那些內容的 a11y 覆蓋——否則哪天收合區塊裡出現
 // 對比不足或缺 label,測試會安靜地放行。
 test("全部展開後仍無 critical/serious 違規(收合不能變成 a11y 的擋箭牌)", async ({ page }) => {
@@ -75,6 +76,21 @@ test("全部展開後仍無 critical/serious 違規(收合不能變成 a11y 的�
     folds.forEach((d) => d.setAttribute("open", ""));
     return folds.length;
   });
-  expect(opened).toBe(5);
+  expect(opened).toBe(3);
   expect(await seriousViolations(page)).toEqual([]);
 });
+
+// 計畫 20 的四個子頁面同樣要掃。上面三條只掃首頁——四頁拆出去之後,那些內容
+// 從「首頁裡收合的區塊」變成「別的網址上的整頁」,首頁的掃描完全碰不到它們。
+// 這些頁面沒有地圖,所以不需要 installMapMocks 也不需要 waitForAppReady;
+// 等頁尾來源清單出現就代表 shell 與該頁的 render 都跑完了。
+for (const path of ["/rules", "/checklist", "/quiz", "/tables"]) {
+  test(path + " 無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+    await page.goto(path);
+    await page.waitForSelector("#sourceList li", { state: "attached" });
+    expect(await seriousViolations(page), path + " 淺色").toEqual([]);
+
+    await page.locator("#themeToggle").click();
+    expect(await seriousViolations(page), path + " 深色").toEqual([]);
+  });
+}

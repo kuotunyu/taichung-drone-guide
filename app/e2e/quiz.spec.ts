@@ -2,17 +2,14 @@
 // 「全選第一個選項=滿分」依賴目前題庫 answerIndex 全為 0 的資料事實;若日後題庫調整,
 // 主斷言(分數格式 regex)仍成立,精確分數斷言需同步更新。
 import { expect, test } from "@playwright/test";
-import { installMapMocks } from "./helpers/mocks.ts";
 
-// 2026-09-06 起這一節預設收合(使用者選的「降級為可收合」),要先展開才點得到。
-// 這是刻意的行為變更,不是為了讓測試過而放寬斷言。
+// 計畫 20(2026-09-08)起測驗是獨立的一頁 /quiz,不再是首頁裡預設收合的區塊,
+// 所以不需要 installMapMocks(這一頁沒有地圖),也不需要先展開收合列。
 
 const QUIZ_IDS = Array.from({ length: 10 }, (_, i) => `quiz-${String(i + 1).padStart(3, "0")}`);
 
 test("作答評分:滿分、扣分解析、重新測驗", async ({ page }) => {
-  await installMapMocks(page);
-  await page.goto("/");
-  await page.locator("#quiz > details.section-fold > summary").click();
+  await page.goto("/quiz");
   await expect(page.locator("#quizResult")).toContainText("尚未作答");
 
   for (const id of QUIZ_IDS) {

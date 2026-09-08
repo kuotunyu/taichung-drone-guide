@@ -44,15 +44,17 @@ test("外部底圖全 mock 下,shell 完整渲染且零 console error", async ({
   // 2026-09-06 計畫 18:「GPS 查詢」連結刪除(定位鈕在地圖工具列上,#gps-check 卡片不再存在)
   await expect(page.locator(".quick-nav a")).toHaveCount(6);
 
-  // §charts 已移除(它是 §5/§6/§7 的重複渲染);重量級距圖搬進法規區
+  // §charts 已移除(它是 §5/§6/§7 的重複渲染)
   await expect(page.locator("#charts")).toHaveCount(0);
-  await expect(page.locator("#rule-brief #chartWeights svg, #rule-brief #chartWeights .weight-chart")).toHaveCount(1);
   await expect(page.locator("#chartChecklistGauge")).toHaveCount(0);
 
-  // 各 section 有實際內容
-  expect(await page.locator("#checklistGroups .checklist-group").count()).toBeGreaterThan(0);
-  await expect(page.locator("#quizForm .quiz-question")).toHaveCount(10);
-  await expect(page.locator("#dataTableBody tr")).toHaveCount(10);
+  // 計畫 20:這四塊搬到各自的頁面了,首頁不該再有它們。漏刪的話首頁會長回 7886px,
+  // 而「頁面長度」沒有任何其他關卡在守。
+  for (const id of ["rule-brief", "checklist", "quiz", "data-tables"]) {
+    await expect(page.locator("#" + id), id).toHaveCount(0);
+  }
+
+  // 首頁留下的 section 有實際內容
   expect((await page.locator("#kpiGrid").innerHTML()).length).toBeGreaterThan(0);
   await expect(page.locator("#gpsResult")).toContainText("尚未查詢");
 
@@ -60,4 +62,49 @@ test("外部底圖全 mock 下,shell 完整渲染且零 console error", async ({
   await expect(page.locator("#footerDisclaimer")).toContainText("不代表正式核准");
 
   expect(errors).toEqual([]);
+});
+
+// 計畫 20 的四個子頁面。首頁的 smoke 管不到它們,而它們各自有獨立的 entry
+// (src/pages/*.ts)——接線漏一支只會是那一頁空白,首頁完全正常。
+const SUB_PAGES = [
+  { path: "/rules", title: "法規懶人包 — 臺中無人機飛行指南", heading: "法規懶人包" },
+  { path: "/checklist", title: "飛行前 checklist — 臺中無人機飛行指南", heading: "飛行前 checklist" },
+  { path: "/quiz", title: "安全知識測驗 — 臺中無人機飛行指南", heading: "安全知識測驗" },
+  { path: "/tables", title: "資料表 — 臺中無人機飛行指南", heading: "資料表" },
+];
+
+for (const { path, title, heading } of SUB_PAGES) {
+  test(path + " 完整渲染且零 console error", async ({ page }) => {
+    const errors = trackConsoleErrors(page);
+    await page.goto(path);
+
+    await expect(page).toHaveTitle(title);
+    await expect(page.locator("main h2").first()).toHaveText(heading);
+
+    // 共用外殼三件事:導覽六條、頁尾免責聲明、頁尾來源清單(後者要等 manifest 回來)
+    await expect(page.locator(".quick-nav a")).toHaveCount(6);
+    await expect(page.locator("#footerDisclaimer")).toContainText("不代表正式核准");
+    await expect(page.locator("#sourceList li").first()).toBeAttached();
+
+    // 導覽列標出目前這一頁,而且只標一個
+    await expect(page.locator('.quick-nav a[aria-current="page"]')).toHaveCount(1);
+
+    // 子頁不該把地圖也拖下來(地圖只在首頁,maplibre 是最大的那塊 chunk)
+    await expect(page.locator("#map")).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
+}
+
+test("/rules 有重量級距圖(原本在首頁法規區)", async ({ page }) => {
+  await page.goto("/rules");
+  await expect(page.locator("#ruleCards .rule-card, #ruleCards .card").first()).toBeVisible();
+  await expect(page.locator("#chartWeights svg, #chartWeights .weight-chart")).toHaveCount(1);
+});
+
+test("/checklist 與 /tables 有實際資料列", async ({ page }) => {
+  await page.goto("/checklist");
+  expect(await page.locator("#checklistGroups .checklist-group").count()).toBeGreaterThan(0);
+  await page.goto("/tables");
+  await expect(page.locator("#dataTableBody tr")).toHaveCount(10);
 });

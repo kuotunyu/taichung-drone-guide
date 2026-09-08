@@ -8,8 +8,10 @@ import { expect, test } from "@playwright/test";
 
 import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
 
-const FOLDED_DEMO = ["insights", "zone-analysis", "scenario-analysis"];
-const FOLDED_ALL = [...FOLDED_DEMO, "checklist", "quiz"];
+// 計畫 20(2026-09-08)起 checklist 與 quiz 搬到 /checklist 與 /quiz 各自成頁,
+// 到了自己的頁面就沒有理由再收起來(計畫 §2),所以首頁的收合區塊從 5 個剩 3 個。
+// 這不是把預期值放寬:那兩塊不在首頁上了,再斷言它們「在首頁且預設收合」是錯的。
+const FOLDED = ["insights", "zone-analysis", "scenario-analysis"];
 
 const foldOf = (id: string): string => `#${id} > details.section-fold`;
 const summaryOf = (id: string): string => `${foldOf(id)} > summary.section-fold-summary`;
@@ -57,7 +59,7 @@ test("純 demo 的區塊都預設收合,而且都標了非官方資料", async (
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
-  for (const id of FOLDED_DEMO) {
+  for (const id of FOLDED) {
     await expect(page.locator(foldOf(id)), id).toHaveJSProperty("open", false);
     await expect(page.locator(summaryOf(id)), id).toContainText("非官方資料");
   }
@@ -77,8 +79,22 @@ test("收合列裡沒有按鈕(按鈕放 summary 會連帶觸發展開收合)", 
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
-  for (const id of FOLDED_ALL) {
+  for (const id of FOLDED) {
     await expect(page.locator(`${summaryOf(id)} button`), id).toHaveCount(0);
     await expect(page.locator(foldOf(id)), id).toHaveJSProperty("open", false);
   }
+});
+
+// 搬出去的兩頁不該還包著收合外殼——unwrap 漏做的話頁面會變成「整頁只有一條收合列」,
+// 而上面那些以首頁為對象的斷言完全看不到這件事。
+test("/checklist 與 /quiz 沒有收合外殼,內容直接可見", async ({ page }) => {
+  await page.goto("/checklist");
+  await expect(page.locator("details.section-fold")).toHaveCount(0);
+  await expect(page.locator(".fold-badge")).toHaveCount(0);
+  await expect(page.locator("#checklistGroups")).toBeVisible();
+
+  await page.goto("/quiz");
+  await expect(page.locator("details.section-fold")).toHaveCount(0);
+  await expect(page.locator(".fold-badge")).toHaveCount(0);
+  await expect(page.locator("#quizForm")).toBeVisible();
 });
