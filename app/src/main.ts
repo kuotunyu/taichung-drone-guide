@@ -5,19 +5,14 @@
 // 20 個風險標記(真實經緯度)+ 等級篩選 + 帶入檢查器工作流;Phase A7 加入官方 515 處圖層;
 // Phase A8 加入 GPS「我能在這裡飛嗎」即時 point-in-polygon 判定。
 // 計畫 18(2026-09-06)起 #taichung-map 是 header 底下視窗高度的工作台,側欄由 map/sheet.ts 管理。
-import "./styles/tokens.css";
-import "./styles/base.css";
-import "./styles/stage.css"; // 計畫 18:舞台/工具列/側欄/header;必須在 base.css 之後
-import { registerSW } from "virtual:pwa-register";
-
-// PWA:新版 service worker 接管時重新載入頁面(vite.config.ts 的 injectRegister: false 有說明)。
-// jsdom 沒有 navigator.serviceWorker,registerSW 會直接略過,單元測試不受影響。
-registerSW({ immediate: true });
+// shell.ts 必須排在所有 import 的最前面:CSS 的三支與其順序在它裡面,晚一步引入
+// 會讓 base.css 蓋掉 stage.css。
+import { buildAllSources, mountShell, renderFooterSources } from "./shell.ts";
 
 import { byId, downloadCsv, fillSelect, setHtml, setText } from "./core/dom.ts";
 import { calculateRisk } from "./core/rules.ts";
 import { unique } from "./core/utils.ts";
-import { createInitialState, saveChecklist, saveTheme, loadTheme, type AppState } from "./core/store.ts";
+import { createInitialState, saveChecklist, type AppState } from "./core/store.ts";
 import {
   checklistItems,
   districts,
@@ -47,8 +42,6 @@ import { loadValidatedGeoJson } from "./data/loader.ts";
 import { perfMark } from "./core/perf.ts";
 import { afterFirstPaint } from "./core/frame.ts";
 import {
-  buildCaaSourceRef,
-  buildOfficialSourceRef,
   formatCompactMonth,
   formatMonthLabel,
   loadDataVersions,
@@ -133,7 +126,6 @@ import {
   exportFilename,
 } from "./sections/dataTables.ts";
 import { buildInsightCards, computeInsights } from "./sections/insights.ts";
-import { computeStaticContent } from "./sections/staticContent.ts";
 import {
   renderBarChart,
   renderDonutChart,
@@ -164,16 +156,14 @@ function officialZoneCountLabel(): string {
 }
 
 function allSources() {
-  const official = zonesManifest ? [buildOfficialSourceRef(zonesManifest)] : [];
-  const caa = buildCaaSourceRef(caaManifest);
-  return [...metadata.sources, ...official, ...(caa ? [caa] : [])];
+  return buildAllSources(zonesManifest, caaManifest);
 }
 const scenarioRows = getScenarioRows(flightScenarios, demoZones);
 const tableConfigs = buildTableConfigs(droneRules, demoZones, scenarioRows);
 
 function init(): void {
   perfMark("init:start");
-  applyTheme(loadTheme());
+  mountShell({ onThemeChange: (theme) => repaintMapLayers?.(theme) });
   populateFormOptions();
   renderStaticContent();
   bindEvents();
@@ -212,20 +202,6 @@ function init(): void {
     });
 }
 
-function applyTheme(theme: "light" | "dark"): void {
-  document.documentElement.setAttribute("data-theme", theme);
-  const nextLabel = theme === "dark" ? "淺色模式" : "深色模式";
-  const label = document.getElementById("themeLabel");
-  if (label) label.textContent = nextLabel;
-  // aria-label 必須包含可見文字(WCAG 2.5.3 Label in Name),故隨可見文字同步更新,
-  // 不能只在 HTML 寫死一個不隨狀態變化的固定敘述。
-  const button = document.getElementById("themeToggle");
-  if (button) button.setAttribute("aria-label", `切換為${nextLabel}`);
-  // 地圖圖層顏色寫在 MapLibre paint 屬性裡,不吃 CSS 變數,必須主動重繪;
-  // 舊版沒有這一步,深色模式下 29 個區名維持近黑色幾乎看不見。
-  repaintMapLayers?.(theme);
-}
-
 function populateFormOptions(): void {
   fillSelect("districtInput", districts, false);
   fillSelect("purposeInput", purposes, false);
@@ -234,13 +210,11 @@ function populateFormOptions(): void {
   fillSelect("zoneRiskFilter", ["低", "中", "高", "極高"], true);
 }
 
+// sourceCount / checklistCount / zoneCount 三個 id 計畫 18 起掛在 KPI 卡的 <strong> 上
+// (地圖標題塊沒了),由 renderKpisSection 寫。免責聲明由 mountShell 寫一次(不隨 manifest 變)。
+// 這裡只剩會隨 manifest 增加兩筆的頁尾來源清單。
 function renderStaticContent(): void {
-  const values = computeStaticContent(allSources(), checklistItems, officialZoneCountValue());
-  // sourceCount / checklistCount / zoneCount 三個 id 計畫 18 起掛在 KPI 卡的 <strong> 上
-  // (地圖標題塊沒了),由 renderKpisSection 寫;這裡先寫會因為元素還不存在而拋錯。
-  setHtml("sourceList", values.sourceListHtml);
-  // 免責聲明原本在 index.html 與 content.ts 各寫一份,改一邊另一邊會靜默走樣
-  setText("footerDisclaimer", metadata.disclaimer);
+  renderFooterSources(allSources());
 }
 
 function renderAll(): void {
@@ -767,12 +741,6 @@ async function mountMap(data: MapData): Promise<void> {
 
 // ---- 事件綁定 ----
 function bindEvents(): void {
-  byId("themeToggle").addEventListener("click", () => {
-    const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    applyTheme(next);
-    saveTheme(next);
-  });
-
   byId("riskForm").addEventListener("submit", (event) => {
     event.preventDefault();
     state.lastRisk = calculateRisk(readRiskInput(), demoZones);
