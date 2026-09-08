@@ -7,7 +7,7 @@
 本工具僅供飛行前自我檢查與教學展示,**不代表正式核准**;實際飛行前仍應查詢交通部民航局遙控無人機
 管理資訊系統與臺中市政府最新公告。全站文案刻意避免「可以飛」「合法」等准駁用語。
 
-> 本專案是對舊版(見專案根目錄 `index.html`/`css`/`js`,純 HTML/CSS/JS、零依賴)的重建。
+> 本專案是對舊版(見專案根目錄 `legacy/`,純 HTML/CSS/JS、零依賴)的重建。
 > 舊站保留作為歷史對照,本目錄(`app/`)是目前實際維護與部署的版本。
 
 ## 這次重建做了什麼
@@ -59,9 +59,15 @@ npm run lint        # ESLint(typescript-eslint,涵蓋 src/tests/e2e)
 
 ```text
 app/
-├── index.html            # 唯一頁面,所有區塊的殼
+├── index.html            # 首頁:地圖工作台 + 風險檢查 + 場域分析 + 情境 + 洞察 + 結論
+├── rules.html            # /rules      法規懶人包(計畫 20)
+├── checklist.html        # /checklist  飛行前 checklist
+├── quiz.html             # /quiz       安全知識測驗
+├── tables.html           # /tables     資料表
 ├── src/
-│   ├── main.ts            # 薄編排層:讀 DOM → 呼叫下面的純函式 → 寫 DOM,不含業務邏輯
+│   ├── shell.ts           # 五頁共用外殼:CSS 與其順序 / registerSW / 主題 / 頁尾 / 導覽目前位置
+│   ├── main.ts            # 首頁的薄編排層:讀 DOM → 呼叫下面的純函式 → 寫 DOM,不含業務邏輯
+│   ├── pages/             # 四個子頁的 entry(和 main.ts 同一種東西,各自只接自己那一塊)
 │   ├── core/               # 與 DOM/MapLibre 無關的純函式(最好測、最少變動)
 │   │   ├── rules.ts         # 風險分數引擎
 │   │   ├── utils.ts         # 搜尋/排序/分頁/CSV/localStorage 等工具
@@ -75,7 +81,7 @@ app/
 │   │   ├── demoZones.ts      # 42 筆教學示意場域(非官方資料,UI 上有明確標示)
 │   │   ├── schema.ts         # zod schema:內容資料 + 官方 GeoJSON 格式契約
 │   │   └── loader.ts         # fetch + zod 驗證的 GeoJSON 載入器
-│   ├── sections/            # 10 個非地圖功能區塊(2026-09 起移除重複的圖表區),每個都是「build*() 純函式 + 薄 DOM wrapper」
+│   ├── sections/            # 非地圖功能區塊(2026-09 起移除重複的圖表區;計畫 20 起分散在五個頁面),每個都是「build*() 純函式 + 薄 DOM wrapper」
 │   ├── map/                 # MapLibre GL 相關
 │   │   ├── engine.ts          # 地圖初始化(底圖、控制項)
 │   │   ├── palette.ts         # 地圖色票單一來源(含深色變體;與 tokens.css 由測試釘住同步)
@@ -284,8 +290,8 @@ python crosscheck.py        # 以民航局圖資對帳市府解析結果,產出 
 | 指令 | 內容 | 耗時 | 什麼時候跑 |
 |---|---|---|---|
 | `npm run verify:quick` | 型別 ×2 + ESLint | ~20 秒 | **pre-commit hook 自動跑** |
-| `npm run verify:fast` | 再加 399 單元 + 73 pytest | ~90 秒 | 一批工作做完 |
-| `npm run verify` | 再加 build + 27 E2E | ~3.5 分鐘 | **`npm run deploy` 自動跑** |
+| `npm run verify:fast` | 再加單元 + pytest(數量以輸出為準) | ~3.5 分鐘 | 一批工作做完 |
+| `npm run verify` | 再加 build + E2E | ~8 分鐘 | **`npm run deploy` 自動跑** |
 
 一關失敗就停,印出實際錯誤與「單獨重跑」的指令,並回非零 exit code。
 
@@ -324,7 +330,7 @@ hash 命名的 assets 永久快取,`/`(入口 HTML)與 `sw.js` 不快取以確�
 
 ## 測試
 
-**Vitest 單元測試**(數量與覆蓋率一律以 `npm run coverage` 的輸出為準;2026-09-07 盤點時 src 語句覆蓋 96.06%,1,442/1,501)涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、10 個 UI
+**Vitest 單元測試**(數量與覆蓋率一律以 `npm run coverage` 的輸出為準;2026-09-08 盤點時 src 語句覆蓋 95.94%)涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、10 個 UI
 區塊的渲染邏輯、官方 GeoJSON 的 zod schema 與硬斷言(seq 覆蓋、bbox、環閉合)、地圖互動邏輯
 (假 Map 物件)、GPS point-in-polygon 比對(用真實 512 筆官方資料驗證,含凹多邊形與
 MultiPolygon 邊界案例)、Geolocation 錯誤處理、地點搜尋(本地比對 + mock Nominatim)、
@@ -332,7 +338,7 @@ MultiPolygon 邊界案例)、Geolocation 錯誤處理、地點搜尋(本地比�
 地圖放大燈箱(aria 對話框語意 + Tab 焦點循環)、manifest 推導的版次文案與資料鮮度、
 地圖色票與 tokens.css 圖例色塊的同步(並斷言法律圖層與教學標記絕不同色)、
 民航局空域交付檔與雙來源 GPS 判定。`npm run coverage` 產出 v8 覆蓋率報表
-(`main.ts` 的 bootstrap 由 E2E 覆蓋,不計入單元覆蓋率)。
+(`main.ts` 與 `src/pages/*` 的 bootstrap 由 E2E 覆蓋,不計入單元覆蓋率;`shell.ts` 不排除,見 `tests/shell.test.ts`)。
 
 重複度盤點:`node scripts/css-duplicates.mjs --min=3`(列出同一情境下被宣告多次的 selector);死 class 掃描:`node scripts/css-unused.mjs`(結果要人工確認,動態組出的 class 會被誤判)。
 CSS 整併時用 `scripts/css-snapshot.mjs` 抓 computed-style 快照做零回歸證據:對 25 個代表性

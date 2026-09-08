@@ -108,6 +108,10 @@ export default defineConfig({
     }),
   ],
   test: {
+    // src/shell.ts 靜態 import virtual:pwa-register(vite-plugin-pwa 的虛擬模組),
+    // 那個模組只存在於 dev server 與 build 的模組圖裡,vitest 解析不到。理由與替身
+    // 的正當性寫在 tests/stubs/pwa-register.ts 檔頭。
+    alias: { "virtual:pwa-register": fileURLToPath(new URL("./tests/stubs/pwa-register.ts", import.meta.url)) },
     // jsdom 提供 localStorage/document 等瀏覽器全域;預設 node 環境下
     // getStorage/setStorage 會因 localStorage 未定義而永遠靜默落回 fallback,
     // 測不出真正的持久化行為(mapState.ts 的還原/升級邏輯需要真的 localStorage)。
@@ -122,9 +126,16 @@ export default defineConfig({
       // 模組會直接隱形;明列 src/** 讓缺口以 0% 現形。排除:main.ts(2026-09-05 拆解後
       // 只剩 DOMContentLoaded bootstrap 與接線,地圖行為已在 src/map/controllers/* 與
       // dataIndex / selectionCoordinator 有單元測試,剩下的接線由 e2e/ 覆蓋)、
+      // src/pages/*(計畫 20 拆出的四支子頁 entry,和 main.ts 是同一種東西:讀 DOM →
+      // 呼叫 sections/* 的純函式 → 綁事件,邏輯本身在 sections/* 已有單元測試,接線由
+      // e2e/checklist|quiz|dataTable.spec.ts 覆蓋)、
       // 純型別檔、純資料檔(對字面資料算覆蓋率沒有意義,只會灌水總分)。
+      //
+      // shell.ts 刻意**不**排除:它有真正可測的東西(buildAllSources 是純函式,主題與
+      // 導覽是 jsdom 測得到的 DOM 行為),而且它是五個 entry 都會跑的第一段程式,
+      // 壞掉是五頁一起壞。見 tests/shell.test.ts。
       include: ["src/**/*.ts"],
-      exclude: ["src/main.ts", "src/types.ts", "src/data/content.ts", "src/data/demoZones.ts"],
+      exclude: ["src/main.ts", "src/pages/**", "src/types.ts", "src/data/content.ts", "src/data/demoZones.ts"],
       reporter: ["text", "html"],
     },
   },

@@ -790,9 +790,11 @@ summary {
     grid-template-columns: 1fr auto;
   }
 
-  /* 原本是 display: none,等於平板與手機完全沒有跳段入口——實測 375px 下全頁 11 個區塊、
-     收合前 62 個畫面(R2-P2-7)。改成可橫向捲動的一列 chip:不佔垂直空間,
-     overflow-x 掛在自己身上所以不會把整頁撐出水平捲軸。 */
+  /* 原本是 display: none,等於平板與手機完全沒有跳段入口——當時實測 375px 下全頁
+     11 個區塊、收合前 62 個畫面(R2-P2-7)。改成可橫向捲動的一列 chip:不佔垂直空間,
+     overflow-x 掛在自己身上所以不會把整頁撐出水平捲軸。
+     計畫 20(2026-09-08)之後首頁只剩 7 個區塊、375 寬 7.4 個畫面,而這一列同時是
+     切換到 /rules /checklist /quiz /tables 的唯一頁首入口,更不能藏。 */
   .quick-nav {
     display: flex;
     /* 基礎規則是 flex-wrap: wrap,這裡一定要蓋掉:不蓋的話 375px 下它會折成三列、

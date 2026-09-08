@@ -12,12 +12,13 @@
 - 這是一個**純靜態站**(Vite + TypeScript + MapLibre GL)+ 一條 **Python 資料 pipeline**,把臺中市政府公告的無人機禁限飛區 PDF 解析成 GeoJSON 上圖,並提供 GPS「我能在這裡飛嗎」查詢。定位(2026-09-05 使用者再次確認):**求職作品集 demo 為主**——「資料誠實 + 工程品質」與「效果」同等重要;不是要做給飛手在戶外拿手機用的產品。
 - **網站已上線**:https://taichung-drone-guide.pages.dev(Cloudflare Pages,免費方案,純靜態零計費)。
 - 資料**四個來源都是最新的**(2026-09-07 用 `check_freshness.py --all` 對官方端點實測,exit 0:市府公告 115年度第2次修正生效至今 45 天、民航局快照 2026-09-04、行政區界 1140318、管理規則 113/11/14)。以後只要跑 `cd pipeline && python check_freshness.py --all`。
-- 關卡全綠:前端單元 / pipeline pytest / E2E / axe 零 critical/serious / `validate.py` / `crosscheck.py`;`npm run deploy` 會強制跑完整關卡才上傳。**測試數與覆蓋率一律以指令輸出為準**,這份文件不寫死(2026-09-07 盤點:**488 單元**(63 檔)/ **98 pytest** / **54 E2E**(19 檔;`pwaOffline` 另用 `playwright.pwa.config.ts` 手動跑)/ 語句覆蓋 **96.06%**)。
-- **第二輪十份計畫(09–18)全部執行完畢**,逐份結果見第 5 節。做到的:軟 404 與 og/canonical、Lighthouse a11y 與 seo 皆 100、重疊法律範圍全部列出、底圖掛掉時 GPS 與場域下拉照常可用、pipeline 換期路徑不再寫死且可演練、覆蓋率 89.9% → 96%、歷史文件歸檔;計畫 16 把五個教學/demo 區塊降級為預設收合並補回行動版跳段導覽(375px 全頁 62 → 20 個畫面);計畫 17 把地圖面積放大 2.25 倍。
-- **最後一份是計畫 18「地圖工作台」(2026-09-07 上線)**,起因是使用者對地圖的四點回饋。現在的樣子:**header 底下直接是視窗高度的地圖**,工具列與圖層浮窗浮在地圖上,結果在右側 360px 的三段式側欄(head / 可捲 body / foot),手機是可展開的底部抽屜。點任一點會列出**「這一點適用 N 項範圍」依嚴重度與 bbox 面積排序的清單**,而不是只顯示一個猜測的主答案。實測:1920 首屏地圖可見高度 **395 → 1,024px**、375 **0 → 583px**、地圖區塊圓角 / 邊框 **45 / 40 → 11 / 10**、地圖前的文字段落 **9 → 0**。
+- 關卡全綠:前端單元 / pipeline pytest / E2E / axe 零 critical/serious / `validate.py` / `crosscheck.py`;`npm run deploy` 會強制跑完整關卡才上傳。**測試數與覆蓋率一律以指令輸出為準**,這份文件不寫死(2026-09-08 盤點:**513 單元**(65 檔)/ **98 pytest** / **68 E2E**(20 檔;`pwaOffline` 的 2 條另用 `playwright.pwa.config.ts` 手動跑)/ 語句覆蓋 **95.94%**)。
+- **第二輪計畫 09–20 全部執行完畢**,逐份結果見第 5 節。做到的:軟 404 與 og/canonical、Lighthouse a11y 與 seo 皆 100、重疊法律範圍全部列出、底圖掛掉時 GPS 與場域下拉照常可用、pipeline 換期路徑不再寫死且可演練、覆蓋率 89.9% → 96%、歷史文件歸檔;計畫 16 把五個教學/demo 區塊降級為預設收合並補回行動版跳段導覽(375px 全頁 62 → 20 個畫面);計畫 17 把地圖面積放大 2.25 倍。
+- **網站現在是五頁**(計畫 20,2026-09-08):首頁(地圖 + 風險檢查 + 場域分析 + 情境 + 洞察 + 結論)、`/rules`、`/checklist`、`/quiz`、`/tables`。起因是使用者說「整個網頁有點太長了要滑很久」。首頁 1440 寬 **7,886 → 3,598px**(8.8 → 4.0 個畫面)、375 寬 **13,707 → 6,028px**(16.9 → 7.4 個畫面),DOM 節點 −22%、行動版 TBT −27%。五頁共用 `src/shell.ts`,導覽列同一份標記在首頁是錨點、在子頁是跨頁導覽。
+- **計畫 18「地圖工作台」(2026-09-07 上線)**,起因是使用者對地圖的四點回饋。現在的樣子:**header 底下直接是視窗高度的地圖**,工具列與圖層浮窗浮在地圖上,結果在右側 360px 的三段式側欄(head / 可捲 body / foot),手機是可展開的底部抽屜。點任一點會列出**「這一點適用 N 項範圍」依嚴重度與 bbox 面積排序的清單**,而不是只顯示一個猜測的主答案。實測:1920 首屏地圖可見高度 **395 → 1,024px**、375 **0 → 583px**、地圖區塊圓角 / 邊框 **45 / 40 → 11 / 10**、地圖前的文字段落 **9 → 0**。
 - **沒做到、且已決定不再追的**:行動版效能 70 分——瓶頸是 MapLibre 本身的 TBT,剩下手段超出作品集 demo 的合理投入(第 4 節 R2-P1-1)。**2026-09-07 拿計畫 18 上線前後的兩個正式部署同機同時比對:桌機 64 → 65(CLS 0.142 → 0.028)、行動 55 → 47**;行動掉 8 分是滿版地圖在受限 CPU 上多花 897 ms TBT 的代價,是「地圖是主角」這個需求的直接結果,如實記錄。`mountMap` 150 行也沒做到(實得 289,再抽只會變成一堆三行的包裝函式)。
 - **原本懸而未決的那件事已經決定了**:42 筆 demo 場域與 20 個教學標記**全部保留**,但五個相關區塊改成預設收合(使用者 2026-09-06 選「降級為可收合」,不是移除)。細節與實測數字在第 4 節末尾。
-- **目前沒有待辦計畫**。第 4 節 27 列裡 **23 列已結**;剩下四條都不是「忘了做」,是「查過之後決定不做」:R2-P1-1(行動版效能,瓶頸是 MapLibre 本身)、R2-P1-3(`mountMap` 行數)、R2-P3-9(深色模式底圖仍是亮的)、R2-P3-10(`npm audit` 5 個 high,全在建置期依賴,生產依賴是 0)。R2-P3-5 隨計畫 18 關閉(放大燈箱整個刪了),R2-P1-7 已修(2026-09-06)。
+- **目前沒有待辦計畫**(計畫 20 已完成、待上線)。第 4 節 27 列裡 **23 列已結**;剩下四條都不是「忘了做」,是「查過之後決定不做」:R2-P1-1(行動版效能,瓶頸是 MapLibre 本身)、R2-P1-3(`mountMap` 行數)、R2-P3-9(深色模式底圖仍是亮的)、R2-P3-10(`npm audit` 5 個 high,全在建置期依賴,生產依賴是 0)。R2-P3-5 隨計畫 18 關閉(放大燈箱整個刪了),R2-P1-7 已修(2026-09-06)。
 
 ---
 
@@ -30,7 +31,7 @@
 | 資料 | Python 3.9.13(`pipeline/.venv`,`pipeline/.python-version`)+ PyMuPDF + shapely + pyshp + requests;requirements 已釘死版本 |
 | 版控 | git,分支 `master`(**不要改名**,理由見第 6 節第 12 條)。**沒有 remote、沒有雲端 CI**(使用者 2026-09-05 決定暫不放 GitHub);關卡改以本機強制(`app/scripts/verify-all.mjs` 三層 + pre-commit hook + deploy 前置) |
 | 開網站 | 線上:https://taichung-drone-guide.pages.dev。本機開發:`cd app && npm run dev`(或雙擊根目錄 `啟動本機開發伺服器.bat`) |
-| 部署 | `cd app && npm run deploy`(= `npm run verify` 七道關卡 + `wrangler pages deploy`)→ `npm run deploy:verify`(**16 項**線上驗證)。首次在新機器要 `npx wrangler login` |
+| 部署 | `cd app && npm run deploy`(= `npm run verify` 七道關卡 + `wrangler pages deploy`)→ `npm run deploy:verify`(**37 項**線上驗證)。首次在新機器要 `npx wrangler login` |
 | 資料更新 | **換期當天照 `docs/RUNBOOK-資料換期.md`**(給負責人本人,每步都有「應該看到什麼」);原理說明在 `app/README.md`〈資料更新〉 |
 
 **一次跑完所有關卡**(接手時、每次改完都跑;`npm run verify` 就是這一串的前端部分):
@@ -224,7 +225,7 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 
 | # | 問題 | 證據 | 計畫 |
 |---|---|---|---|
-| R2-P1-1 | **效能**:Lighthouse 行動版 **48 分**——TBT 3,530 ms、TTI 7.0 s、主執行緒 6.9 s(Script Evaluation 4,636 ms、Style & Layout 1,837 ms);桌機 dev server 實測首次繪製 **2,008 ms**、單一 long task **1,317 ms**。主因是 `engine` chunk(MapLibre)腳本 3,663 ms + 12 個區塊同步渲染 + 2,539 個 DOM 節點。**不是**第一輪 P3-1 猜的 zod:實測 zod 驗 514 處只要 **9.9 ms**,那條已作廢 | `npx lighthouse https://taichung-drone-guide.pages.dev`;Playwright `PerformanceObserver('longtask')`;in-browser 計時 `officialZoneCollectionSchema.parse` | **10 已完成並上線**(2026-09-06,行動 42 → 56、桌機 85 達標)。**11 也做完了,但四個 task 回退了三個,行動版沒有再進步**(仍 49–56,視機器狀態)。11 的前提「掛載是 1.3 秒的 long task」實測不成立——`map:style-loaded` 到 `map:layers-added` 只有 **7 ms**,四個手法都建立在錯誤前提上。**建議停在這裡**:瓶頸是 MapLibre 建立與 style 解析造成的 TBT 約 2,300–2,800 ms,剩下的手段(預切 PMTiles、換底圖樣式、不用 MapLibre)超出作品集 demo 的合理投入。逐項結果與量測環境的限制見 `docs/perf/2026-09-05-baseline.md` |
+| R2-P1-1 | **效能**:Lighthouse 行動版 **48 分**——TBT 3,530 ms、TTI 7.0 s、主執行緒 6.9 s(Script Evaluation 4,636 ms、Style & Layout 1,837 ms);桌機 dev server 實測首次繪製 **2,008 ms**、單一 long task **1,317 ms**。主因是 `engine` chunk(MapLibre)腳本 3,663 ms + 12 個區塊同步渲染 + 2,539 個 DOM 節點。**不是**第一輪 P3-1 猜的 zod:實測 zod 驗 514 處只要 **9.9 ms**,那條已作廢 | `npx lighthouse https://taichung-drone-guide.pages.dev`;Playwright `PerformanceObserver('longtask')`;in-browser 計時 `officialZoneCollectionSchema.parse` | **10 已完成並上線**(2026-09-06,行動 42 → 56、桌機 85 達標)。**11 也做完了,但四個 task 回退了三個,行動版沒有再進步**(仍 49–56,視機器狀態)。11 的前提「掛載是 1.3 秒的 long task」實測不成立——`map:style-loaded` 到 `map:layers-added` 只有 **7 ms**,四個手法都建立在錯誤前提上。**建議停在這裡**:瓶頸是 MapLibre 建立與 style 解析造成的 TBT 約 2,300–2,800 ms,剩下的手段(預切 PMTiles、換底圖樣式、不用 MapLibre)超出作品集 demo 的合理投入。逐項結果與量測環境的限制見 `docs/perf/2026-09-05-baseline.md`。**2026-09-08 計畫 20(四頁拆分)後同機同時再比一次:正式站(舊,單頁)36 / 本地(新,五頁)35——等於打平**,而 TBT 7,347 → 5,397 ms(−27%)、DOM 節點 2,550 → 1,994(−22%)。分數沒動但主執行緒工作確實少了,代表瓶頸仍在 MapLibre 本身,與這一列原本的結論一致。注意上面那個 48 是別的機器狀態下量的,今天這台兩邊都只有 35–36;**跨日期比 Lighthouse 分數沒有意義,只能同機同時比** |
 | R2-P1-2 | CSS 整併第一輪只做了 3 組;仍有 **24 個 selector 在同一情境下有 ≥3 份規則**(`select` 5 份、`.tab`/`.card`/`h2`/`.notice` 各 4 份、`.map-detail-panel` 在 ≤1180 內 5 份…)、**52 個有 2 份**。快照工具已就位,剩下是體力活 | `base.css` 2,560 行;盤點腳本 `app/scripts/css-duplicates.mjs` 已進 repo | ✅ **13 已完成**(2026-09-06)。**計畫記的數字是錯的**——實測是 16 個 >=3 份、37 個 2 份,不是 24/52;差額是把群組規則(`button, input, select {`)誤算成單獨宣告。合併 10 組(2 個 4 份 + 8 個 3 份),**剩下 6 組刻意不合併並加註解**:它們中間夾著同樣涉及該 selector 的 @media 覆寫,合併會反過來蓋掉它。base.css 2,565 → 2,530 行(未達計畫寫的2,300,因為母數本來就只有一半)。全程 css-snapshot 零視覺回歸 |
 | R2-P1-3 | ~~`initMap()` 又長回 **271 行**~~ **描述已過時**:計畫 10 Task 3 把 `initMap()` 拆成 `loadMapData()`(只做網路與驗證)與 `mountMap()`(掛 MapLibre、加圖層、接線),`initMap` 這個名字已不存在。`mountMap` 仍然很長、`main.ts` 仍在 800 行上下。**做計畫 14 之前要先重新盤點行數**,不要照抄這一列的數字 | `app/src/main.ts` 的 `mountMap` | ◐ **14 已執行**(2026-09-06)。抽出六個 wiring 模組,`mountMap` **376 → 289 行**、`main.ts` 927 → 828。**未達計畫寫的 150 行**:剩下的是十來個各 10-25 行的接線區塊,再抽只會變成一堆三行的包裝函式,是把行數搬到別處而不是讓程式更好讀 |
 | R2-P1-4 | 文件過度宣稱:`app/README.md` 寫覆蓋率「約 95%」,實測 **89.9%**(`palette.ts` 40%、`engine.ts` 52%、`sortHelpers.ts` 67%、`markers.ts` 71%);測試數寫 344/19,實際 408/27 | `npm run coverage`;`app/README.md:46,48,104,323` | ✅ **14 已完成**(2026-09-06)。覆蓋率補到 **96.24%**(重構後一度掉到 90.05%,新模組沒測試);README 改成「數量與覆蓋率一律以 `npm run coverage` 輸出為準」,只留一個帶日期的快照 |
@@ -493,6 +494,68 @@ compact 模式的設計);1920 的搜尋框佔 927px 看起來很空,但符合規
 
 **三、css-snapshot 有一個結構性盲點:它在「沒有選取」的狀態下抓。** `.hit__name` / `.ghost-action` / `.badge` 都在取樣清單裡,但抓快照時側欄是空的、那些元素根本不存在,所以 Task 2 改徽章與按鈕樣式時**快照完全沒覆蓋**(diff 只報了圖例 h3 的寬度變化)。這不是這輪造成的,但值得記:**快照證明的是「沒選取時的頁面沒變」,不是「所有狀態都沒變」**;動選取後才出現的元素,要自己量。
 
+### 計畫 20 — 首頁瘦身,四個區塊獨立成頁(2026-09-08,`docs/superpowers/plans/2026-09-08-20-split-pages.md`)
+
+**起因**:使用者實際使用後說「整個網頁有點太長了要滑很久」,要求法規 / Checklist / 測驗 /
+資料表一開始不要出現,點表頭去各自的頁面。改前實測首頁 1440 寬 7,886px(8.8 個畫面)、
+375 寬 13,707px(16.9 個畫面),那四塊占 55% / 57%。
+
+**做法**:真正的多頁(MPA),不是 hash 路由。四份 HTML 放 `app/` 根目錄,Vite
+`build.rollupOptions.input` 一起建置,各有 entry(`src/pages/*.ts`),共用 `src/shell.ts`
+(CSS 與其順序、`registerSW`、主題、頁尾、導覽 `aria-current`)。
+
+依據是對正式站探測到的 Cloudflare Pages 行為:根目錄的 `foo.html` 以 **200** 供在 `/foo`,
+而 `/foo.html` 與 `/foo/` 都 308 正規化回**沒有尾斜線**的 `/foo`——所以現有的 `base: "./"`
+不必改。不用 hash 路由是因為 R2-P0-1 刻意不開 Pages 的 SPA 模式(要真 404),而且區塊
+留在 DOM 只是隱藏的話首頁根本沒變輕。資料表的網址用 `/tables` 不用 `/data`,避免和資料
+目錄 `/data/` 只差一個斜線。
+
+**結果**:首頁 1440 **7,886 → 3,598px**(8.8 → 4.0 個畫面)、375 **13,707 → 6,028px**
+(16.9 → 7.4 個畫面);DOM 節點 2,550 → 1,994(−22%);行動版 TBT 7,347 → 5,397 ms(−27%)。
+E2E 54 → 68、單元 488 → 513、`deploy:verify` 16 → 37 項。詳細量測見 `docs/ACCEPTANCE.md`
+的「首頁瘦身:四頁拆分」節。
+
+**四件值得記的事:**
+
+**一、PWA 的 navigateFallback 照規則應該打壞子頁,實際上沒有,而且刻意不動它。**
+`sw.js` 的 `NavigationRoute` denylist 只排除 `/data/` 與帶副檔名的路徑,`/rules` 兩者皆非。
+但 `precacheAndRoute` 的 `PrecacheRoute` 排在它之前,`cleanURLs` 預設 true 會拿 `/rules`
+去試 `rules.html` 並命中預快取。離線實測四頁全部 200 且各自正確。**把它們加進 denylist
+反而會讓離線斷線。** 這是 workbox 的內部行為不是我們的保證,`e2e/pwaOffline.spec.ts` 補了
+斷言守住——它只在離線時才顯現,連著網路時 Cloudflare 會給對的頁面,線上完全看不出來。
+
+**二、行動版 Lighthouse 沒有變好,而且不能拿 R2-P1-1 的 48 分來比。** 同機同時比對:
+正式站(舊)36、本地新版 35,等於打平;48 是別的機器狀態下的數字。Lighthouse 報的 LCP
+5,590 → 8,609 **不是回歸**——未節流下量兩邊 LCP 元素與大小完全相同(`P.muted` size 12,716),
+新版還略快(928 vs 956 ms),那是模擬節流在 TBT 5–7 秒量級的雜訊。像對像的比較要等
+上線後對正式站重跑。
+
+**三、覆蓋率掉下來時,先分清楚是「沒測」還是「不該算」。** 拆頁後覆蓋率 96.06% → 86.92%,
+全來自 `shell.ts` 與 `src/pages/*` 都是 0%。處置不同:`src/pages/*` 和 `main.ts` 是同一種
+東西(bootstrap + 接線),排除;`shell.ts` 有真正可測的純函式與 DOM 行為,而且是五個 entry
+都會跑的第一段程式,**補測試而不是排除**(`tests/shell.test.ts` 9 條,實得 89.18%)。
+最終 95.94%。
+
+**四、`virtual:pwa-register` 在 vitest 裡解析不到。** 任何 import `src/shell.ts` 的單元測試
+都會撞到 `TypeError: The argument 'filename' must be a file URL object...`。解法是
+`vite.config.ts` 的 `test.alias` 指到 `tests/stubs/pwa-register.ts`;no-op 是正確的替身,
+因為 jsdom 沒有 `navigator.serviceWorker`,真正的 `registerSW` 本來就什麼都不做。
+
+**兩筆間歇性失敗,都是規則 17 的實例,不是這輪造成的:**
+
+1. Task 5 跑整套時 `e2e/mapToolbar.spec.ts:34`(圖層浮窗 reload 後仍開著)失敗一次,單獨
+   重跑 4 passed、整套重跑 68 passed。當時沒留下斷言細節——重跑時 Playwright 清掉了
+   `test-results/`。
+2. Task 6 剛改完 `base.css` 就跑 `npm run verify`,紅在 `a11y.spec.ts:70`,徵狀與規則 17
+   記載的第三次一字不差(`waitForSelector` 逾時但 call log 寫 `locator resolved to
+   5 elements`,webServer 同時吐底圖 mock 沒接上的 AJAXError)。**這次先備份
+   `test-results/` 再重跑**,證據留下來了,已補進規則 17 作為第四次實例。
+
+**教訓:遇到 E2E 紅燈,第一件事是把 `test-results/` 複製出來**——Playwright 下一次執行會
+清掉它,而「無法重現」加上「沒有證據」等於什麼都學不到。
+
+---
+
 ## 6. 全域規則(每一份計畫都隱含這一節)
 
 執行任何計畫前先讀完。這些不是風格偏好,每一條背後都有已經發生過的事故。
@@ -514,9 +577,12 @@ compact 模式的設計);1920 的搜尋框佔 927px 看起來很空,但符合規
 14. **10 / 11 / 12 / 14 都動 `app/src/main.ts`,只能依序做**。13 與 15 可插隊。
 15. **用 Bash heredoc 寫檔案時,成對的反斜線會被吃掉一層。** `\\s` 會變成 `\s`,JS 模板字串再把 `\s` 解讀成純字母 `s`,正規表示式就此永遠不匹配。危險的是它不會報錯:計畫 09 Task 3 的 `indexHead.test.ts` 因此讓「meta 文案不含寫死版次/日期/處數」那條斷言讀到 null、拿空字串去比對而**假性通過**——規則 3 的守門員在睡覺。`perl -0pi`、`sed`、Python 字面值三種寫法都中過。寫含正規表示式的檔案時,用 Python 以 `chr(92)` 組出反斜線,寫完一定要回頭數檔案裡的反斜線數量。
 16. **Lighthouse:本機有 Chrome,直接跑就好。** 2026-09-05 實測這台機器裝有 Google Chrome 152(`C:\Program Files\Google\Chrome\Application\chrome.exe`),`npx lighthouse <url>` 會自己找到它,不需要 `CHROME_PATH`、不需要遠端偵錯埠。**注意**:若你是在受限的自動化環境(例如 agent 的沙箱 shell)裡跑,chrome-launcher 可能 spawn 失敗回 `spawn UNKNOWN`——那是沙箱不給起子行程,不是機器沒有 Chrome。該情況下的替代路徑:用 Playwright 開一個帶 `--remote-debugging-port=9222` 的 chromium(實測可行),再用 `npx lighthouse --port=9222` 連上去。
-17. **不要在「剛寫完原始檔」的同一個指令裡立刻起跑 E2E 全套。** `playwright.config.ts` 的 webServer 是 `npm run dev -- --port 5190` 且 `reuseExistingServer: true`——**帶 HMR 而且跨次執行共用**。改完 `base.css` 立刻起跑,HMR 更新會打在測試開頁的瞬間。2026-09-06 計畫 17 撞到兩次,徵狀分別是 `mapEnlarge` 對話框語意失敗、以及 `waitForAppReady` 等 `#mapLayerToggles input` 逾時並伴隨 `SyntaxError: Unexpected end of JSON input`(dev server 回了截斷的回應);兩次都在單獨重跑與後續連三次全套中通過。**同理,不要一邊跑 E2E 一邊跑 `css-snapshot.mjs`**——它會另外開 chromium 打同一批 dev server。這很可能也是 R2-P3-5(`mapEnlarge` 焦點循環偶發)一直重現不了的原因。作法:改完檔案先讓 HMR 靜下來(或分成兩個指令),再跑測試。**2026-09-06 換機器後又見第三次**:`a11y.spec.ts:48` 的 `waitForAppReady` 等 `#mapViewFilter [data-map-view]` 逾時,但 call log 同時寫著 `locator resolved to 5 elements`——選擇器明明找到了卻仍然 attached 逾時,那是元素在等待期間被反覆重建的徵狀。當時同一台機器上並行跑著別的指令。單獨重跑 47 passed、隨後完整七道關卡也全過,兩次都沒重現。**所以判斷準則是:E2E 要單獨跑,不要一邊跑一邊做別的事**——否則你會拿到一個無法重現的紅燈,然後浪費時間找不存在的 bug。
+17. **不要在「剛寫完原始檔」的同一個指令裡立刻起跑 E2E 全套。** `playwright.config.ts` 的 webServer 是 `npm run dev -- --port 5190` 且 `reuseExistingServer: true`——**帶 HMR 而且跨次執行共用**。改完 `base.css` 立刻起跑,HMR 更新會打在測試開頁的瞬間。2026-09-06 計畫 17 撞到兩次,徵狀分別是 `mapEnlarge` 對話框語意失敗、以及 `waitForAppReady` 等 `#mapLayerToggles input` 逾時並伴隨 `SyntaxError: Unexpected end of JSON input`(dev server 回了截斷的回應);兩次都在單獨重跑與後續連三次全套中通過。**同理,不要一邊跑 E2E 一邊跑 `css-snapshot.mjs`**——它會另外開 chromium 打同一批 dev server。這很可能也是 R2-P3-5(`mapEnlarge` 焦點循環偶發)一直重現不了的原因。作法:改完檔案先讓 HMR 靜下來(或分成兩個指令),再跑測試。**2026-09-06 換機器後又見第三次**:`a11y.spec.ts:48` 的 `waitForAppReady` 等 `#mapViewFilter [data-map-view]` 逾時,但 call log 同時寫著 `locator resolved to 5 elements`——選擇器明明找到了卻仍然 attached 逾時,那是元素在等待期間被反覆重建的徵狀。當時同一台機器上並行跑著別的指令。單獨重跑 47 passed、隨後完整七道關卡也全過,兩次都沒重現。**2026-09-08 計畫 20 Task 6 見第四次,而且這次原因明確**:剛改完 `base.css` 與兩支 spec 的註解就直接跑 `npm run verify`,E2E 那一關紅在 `a11y.spec.ts:70`,徵狀與第三次一模一樣——`waitForSelector` 等 `#mapViewFilter [data-map-view]` 逾時,call log 卻寫著 `locator resolved to 5 elements`;webServer 同時吐 `AJAXError: Failed to fetch (0): https://tiles.openfreemap.org/styles/liberty`(route mock 在 HMR 重載的瞬間沒接上)。**讓檔案靜置後單獨重跑 68 passed,接著完整七道關卡也全過。** 這次有把 `test-results/` 先複製出來再重跑,所以證據留下來了——**下次遇到紅燈,第一件事是備份 `test-results/`,Playwright 下一次執行會把它清掉。**
+
+**所以判斷準則是:E2E 要單獨跑,不要一邊跑一邊做別的事**——否則你會拿到一個無法重現的紅燈,然後浪費時間找不存在的 bug。
 
 18. **這個專案的文件比檔案更容易腐爛,動完程式一定要回頭 grep 同一批事實還寫在哪裡。** 病史:R2-P1-4(`app/README.md` 寫覆蓋率「約 95%」實測 89.9%、測試數 344/19 實際 408/27)、R2-P3-1(`ACCEPTANCE.md` 866 行把九輪紀錄混在一起)、2026-09-07 兩次整理各再抓到一批(README 的檔案樹列著計畫 18 已刪的 `enlarge.ts`、`e2e/` 寫「9 個 spec」實際 20 個、漏掉六個新模組;`如何開啟網站.md` 與規則 12 都寫「hash 前綴的網址是預覽版」,而實測正式部署也會印 hash——那個錯誤判準會讓人以為部署失敗)。**相對地,兩次「整理檔案」總共只刪掉一個空目錄、搬動一個資料夾**:這個專案從來沒有檔案囤積問題,只有文件與現實脫節。所以改完程式的收尾動作不是「看看有沒有垃圾檔」,是 `grep` 你剛改掉的那個事實(檔名、數字、行為)還被哪幾份文件宣稱著。
+19. **同一份東西存在於多個檔案時,加一支斷言它們一致的測試;依賴第三方的內部行為時,加一條斷言守住那個行為。** 規則 18 說的是「文件與現實脫節」,這一條是它在程式裡的版本。兩個實例都來自計畫 20:(a) 五個 HTML 各有一份 `<header>` / `<footer>`,改一份忘了其他四份,使用者從子頁點過去就少一條連結,而任何以單頁為對象的測試都看不見——`tests/pageShell.test.ts` 斷言五份逐字相同。(b) 離線時 `/rules` 能拿到法規頁,靠的是 workbox 的路由順序與 `cleanURLs` 預設值,不是我們寫死的保證;它一旦變了,**線上完全看不出來**,因為連著網路時 Cloudflare 會給對的頁面——`e2e/pwaOffline.spec.ts` 補了斷言。**判準:如果某個行為壞掉之後,你平常的使用路徑不會發現,那它就必須有測試。**
 
 ---
 
@@ -526,7 +592,7 @@ compact 模式的設計);1920 的搜尋框佔 927px 看起來很空,但符合規
 cd "<專案根目錄>"
 git status --short && git log --oneline | head -3      # 應為乾淨、最新 commit 是你預期的
 cd pipeline && PYTHONIOENCODING=utf-8 .venv/Scripts/python check_freshness.py --all   # 看結論那一行
-cd ../app && npm run verify:fast 2>&1 | tail -8         # 型別 x2 / lint / 單元 / pytest,約 90 秒
+cd ../app && npm run verify:fast 2>&1 | tail -8         # 型別 x2 / lint / 單元 / pytest,約 3-4 分鐘
 ```
 
 三段都綠再開始。如果 `check_freshness.py` 回報官方有更新,**先處理資料**(照 `docs/RUNBOOK-資料換期.md`),再做計畫裡的事——資料錯的時候,其他改進都是在裝飾一個錯的東西。

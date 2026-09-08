@@ -45,7 +45,8 @@ test("375px:地圖高度至少 380px(16/9 在窄螢幕只剩約 197px,連縮放�
 });
 
 // R2-P2-7:.quick-nav 在 @media (max-width: 1180px) 內原本是 display: none,
-// 等於平板與手機完全沒有跳段入口,而收合之後全頁仍有 11 個區塊、約 20 個畫面。
+// 等於平板與手機完全沒有跳段入口。計畫 20 之後它更關鍵:首頁只剩 7 個區塊
+// (375 寬 7.4 個畫面),而這一列是切換到另外四頁的頁首入口。
 test("375px:跳段導覽看得見且可用(原本是 display: none)", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await installMapMocks(page);

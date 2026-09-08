@@ -7,7 +7,8 @@ import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
 
 const KNOWN_VIOLATIONS: string[] = [];
 
-// axe 對整頁(12 個區塊、資料表數百列)跑完 wcag2a/2aa/21a/21aa 全部規則,單獨跑約 6 秒;
+// axe 對整頁跑完 wcag2a/2aa/21a/21aa 全部規則,單獨跑約 6 秒(計畫 20 之前首頁有 12 個
+// 區塊含資料表數百列,現在是 7 個區塊,資料表在 /tables);
 // 全套 fullyParallel 時與其他 worker 搶 CPU 會超過預設的 30 秒 timeout。這不是效能瑕疵,
 // 是這類檢測的固有成本——調高本檔 timeout,不縮減檢測範圍。
 test.describe.configure({ timeout: 120_000 });
