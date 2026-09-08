@@ -67,3 +67,36 @@ test("工具列裡沒有任何控制項比 bar 高;下拉的 placeholder 不截�
   expect(m.appearance).toBe("none");
   expect(m.border).toBe("0px");
 });
+
+// 2026-09-08:使用者在正式站截圖回報搜尋框的 placeholder 被切成「搜尋地標、行政區或」。
+// 上面那條在預設的 1280 下量,而 1280 剛好塞得下(可用 202px、需要 198px,只差 4px),
+// 所以它一路綠燈卻擋不住這個問題。這條專門量會出事的那三個寬度。
+for (const width of [1180, 1024, 900]) {
+  test(width + "px:搜尋框的 placeholder 不截字,工具列仍是單列", async ({ page }) => {
+    await page.setViewportSize({ width, height: 880 });
+    await installMapMocks(page);
+    await page.goto("/");
+    await waitForAppReady(page);
+
+    const m = await page.evaluate(() => {
+      const bar = document.querySelector(".map-toolbar")!;
+      const input = document.querySelector(".map-toolbar__search input") as HTMLInputElement;
+      const cs = getComputedStyle(input);
+      const c = document.createElement("canvas").getContext("2d")!;
+      c.font = cs.font;
+      const kids = Array.from(bar.children).filter((e) => getComputedStyle(e).display !== "none");
+      return {
+        need: c.measureText(input.placeholder).width,
+        avail: input.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+        barH: bar.getBoundingClientRect().height,
+        rows: new Set(kids.map((e) => Math.round(e.getBoundingClientRect().top))).size,
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+
+    expect(m.need, "placeholder 放得下").toBeLessThanOrEqual(m.avail);
+    expect(m.rows, "工具列沒有折行").toBe(1);
+    expect(m.barH, "工具列高度不變").toBeLessThanOrEqual(40);
+    expect(m.overflow, "沒有水平溢出").toBe(false);
+  });
+}
