@@ -35,10 +35,15 @@ describe("public/ 的爬蟲與 404 檔", () => {
     expect(text).toContain(`Sitemap: ${siteUrl}/sitemap.xml`);
   });
 
-  it("sitemap.xml:單一網址 = 正式網址", () => {
+  // 計畫 20(2026-09-08)之前這一條叫「單一網址」,斷言 <loc> 恰好 1 個——那時整個網站
+  // 真的只有一頁。四個區塊拆成 /rules /checklist /quiz /tables 之後,「1 個」這個預期值
+  // 本身就錯了(sitemap 漏列頁面等於叫爬蟲不要收錄它們),不是實作沒做到,故一併更新。
+  it("sitemap.xml:五個頁面全部列出", () => {
     const xml = read("sitemap.xml");
     expect(xml).toContain("<urlset");
-    expect(xml).toContain(`<loc>${siteUrl}/</loc>`);
-    expect((xml.match(/<loc>/g) ?? []).length).toBe(1);
+    for (const path of ["/", "/rules", "/checklist", "/quiz", "/tables"]) {
+      expect(xml).toContain(`<loc>${siteUrl}${path}</loc>`);
+    }
+    expect((xml.match(/<loc>/g) ?? []).length).toBe(5);
   });
 });

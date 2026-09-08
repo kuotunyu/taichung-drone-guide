@@ -41,6 +41,20 @@ check(missingPage.status === 404, `不存在的路徑回 404(實得 ${missingPag
 const missingData = await fetch(`${base}/data/nope.json`);
 check(missingData.status === 404, `不存在的資料檔回 404(實得 ${missingData.status})`);
 
+// (1c) 計畫 20 的四個子頁面。Cloudflare Pages 把根目錄的 rules.html 供在 /rules,
+// 這件事本地測不出來(vite preview 的路由規則和 Pages 不一樣),只有對線上端點打才知道。
+const SUB_PAGES = [
+  { slug: "rules", heading: "法規懶人包" },
+  { slug: "checklist", heading: "飛行前 checklist" },
+  { slug: "quiz", heading: "安全知識測驗" },
+  { slug: "tables", heading: "資料表" },
+];
+for (const { slug } of SUB_PAGES) {
+  const head = await fetch(`${base}/${slug}`, { method: "HEAD" });
+  check(head.status === 200, `/${slug} 回 200(實得 ${head.status})`);
+  check(/no-cache/.test(head.headers.get("cache-control") ?? ""), `/${slug} Cache-Control no-cache`);
+}
+
 // (2) 資料版次與本地 repo 一致
 const local = JSON.parse(readFileSync(new URL("../public/data/zones-manifest.json", import.meta.url), "utf8"));
 const remote = await (await fetch(`${base}/data/zones-manifest.json`)).json();
@@ -66,6 +80,26 @@ check((await page.locator("#gpsResult").textContent())?.includes("尚未查詢")
 // 官方場域下拉(計畫 04):514 處 + 民航局 4 處,是鍵盤使用者的唯一入口
 check((await page.locator("#mapZoneSelect optgroup").count()) >= 29, "場域下拉的行政區分組 >= 29");
 check(errors.length === 0, `零 pageerror(${errors.length})`);
+
+// 四個區塊已經搬走,首頁不該再有它們——漏刪的話首頁會長回去,而高度回歸沒有其他關卡在守
+const orphans = await page.evaluate(() =>
+  ["rule-brief", "checklist", "quiz", "data-tables"].filter((id) => document.getElementById(id)),
+);
+check(orphans.length === 0, `首頁不再含四個已搬走的區塊(殘留:${orphans.join("、") || "無"})`);
+
+// (3b) 四個子頁面各自載得起來
+for (const { slug, heading } of SUB_PAGES) {
+  const sub = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const subErrors = [];
+  sub.on("pageerror", (e) => subErrors.push(String(e)));
+  await sub.goto(`${base}/${slug}`, { waitUntil: "domcontentloaded" });
+  await sub.waitForSelector("#sourceList li", { state: "attached", timeout: 30_000 });
+  check((await sub.locator("main h2").first().textContent())?.trim() === heading, `/${slug} 標題為「${heading}」`);
+  check((await sub.locator("#footerDisclaimer").textContent())?.trim().length > 0, `/${slug} 頁尾免責聲明已渲染`);
+  check(subErrors.length === 0, `/${slug} 零 pageerror(${subErrors.length})`);
+  await sub.close();
+}
+
 await browser.close();
 
 console.log(failures === 0 ? "部署驗證全部通過" : `${failures} 項失敗`);

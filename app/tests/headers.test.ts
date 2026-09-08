@@ -30,6 +30,12 @@ describe("public/_headers", () => {
     expect(ruleFor("/index.html")).toMatch(/no-cache/);
     expect(ruleFor("/sw.js")).toMatch(/no-cache/);
   });
+  it("計畫 20 的四個子頁面 HTML 同樣不快取(兩種路徑都要,理由同 / 與 /index.html)", () => {
+    for (const slug of ["rules", "checklist", "quiz", "tables"]) {
+      expect(ruleFor(`/${slug}`)).toMatch(/no-cache/);
+      expect(ruleFor(`/${slug}.html`)).toMatch(/no-cache/);
+    }
+  });
   it("robots.txt 與 sitemap.xml 短快取(爬蟲會重抓,不必永久)", () => {
     expect(ruleFor("/robots.txt")).toMatch(/max-age=3600/);
     expect(ruleFor("/sitemap.xml")).toMatch(/max-age=3600/);

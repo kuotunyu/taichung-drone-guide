@@ -18,6 +18,33 @@
 /index.html
   Cache-Control: no-cache
 
+# 計畫 20 的四個子頁面。理由同上:HTML 是入口,快取住就等於使用者永遠停在舊版。
+# 每頁兩條的原因和 / 與 /index.html 那組完全相同——Pages 把 /rules.html 308 轉址到
+# /rules,只寫 .html 的話規則只套在轉址回應上,真正的內容拿到的是 Pages 預設值。
+/rules
+  Cache-Control: no-cache
+
+/rules.html
+  Cache-Control: no-cache
+
+/checklist
+  Cache-Control: no-cache
+
+/checklist.html
+  Cache-Control: no-cache
+
+/quiz
+  Cache-Control: no-cache
+
+/quiz.html
+  Cache-Control: no-cache
+
+/tables
+  Cache-Control: no-cache
+
+/tables.html
+  Cache-Control: no-cache
+
 /sw.js
   Cache-Control: no-cache
 

@@ -58,6 +58,23 @@ export default defineConfig({
         // service worker 的離線導覽 fallback 預設把所有導覽請求都回 index.html——
         // 這在瀏覽器端重演了 Cloudflare 的 SPA 軟 404。帶副檔名的路徑(robots.txt、
         // sitemap.xml、任何打錯的檔名)與 /data/ 一律不 fallback。
+        //
+        // 計畫 20 的四個子頁面(/rules /checklist /quiz /tables)沒有副檔名,照這條規則
+        // 應該會被 fallback 成首頁——但實際上不會,而且**刻意不加進這個清單**。原因是
+        // workbox 的路由順序:precacheAndRoute() 註冊的 PrecacheRoute 排在 NavigationRoute
+        // 之前,而 PrecacheRoute 的 cleanURLs 預設為 true,會拿 /rules 去試 rules.html 並
+        // 命中預快取,輪不到 fallback。把它們加進 denylist 反而會讓離線時直接斷線。
+        //
+        // 2026-09-08 實測(build + vite preview,等 SW controller 就緒後 setOffline(true)):
+        //   /          200  title="臺中無人機飛行指南與風險檢查工具"  h2="地圖查詢"
+        //   /rules     200  title="法規懶人包 — …"                    h2="法規懶人包"
+        //   /checklist 200  title="飛行前 checklist — …"              h2="飛行前 checklist"
+        //   /quiz      200  title="安全知識測驗 — …"                  h2="安全知識測驗"
+        //   /tables    200  title="資料表 — …"                        h2="資料表"
+        // 預快取 33 項,含全部 6 個 HTML(index / rules / checklist / quiz / tables / 404)。
+        //
+        // 這是隱性依賴(workbox 的路由順序 + cleanURLs 預設值),不是我們寫死的保證,
+        // 所以 e2e/pwaOffline.spec.ts 有一條斷言在守:離線開 /quiz 必須拿到測驗頁而不是首頁。
         navigateFallbackDenylist: [/^\/data\//, /\.[a-z0-9]{2,5}$/i],
         runtimeCaching: [
           {
