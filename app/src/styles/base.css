@@ -2097,3 +2097,20 @@ td {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* 計畫 21(U03):風險表單的欄位錯誤。--danger 在淺色是 #ba3d35(對 --surface-2 4.95:1)、
+   深色是 #ff746c(5.41:1),兩者都過 WCAG AA 的 4.5:1 文字門檻與 3:1 非文字門檻;
+   邊框用同一個 token,不另外調色。 */
+.field-error {
+  display: block;
+  margin-top: 5px;
+  color: var(--danger);
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.risk-form input[aria-invalid="true"] {
+  border-color: var(--danger);
+  outline: 1px solid var(--danger);
+  outline-offset: -2px;
+}

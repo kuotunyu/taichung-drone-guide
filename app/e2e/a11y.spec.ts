@@ -95,3 +95,23 @@ for (const path of ["/rules", "/checklist", "/quiz", "/tables"]) {
     expect(await seriousViolations(page), path + " 深色").toEqual([]);
   });
 }
+
+// 計畫 21(U03)新增的欄位錯誤樣式:上面那些掃描量的是**預設狀態**,那時錯誤訊息是
+// hidden 的,等於完全沒被掃到。錯誤狀態的顏色對比、aria-invalid 與 aria-describedby
+// 的關聯,要在它真的出現時才驗得到。
+test("風險表單的欄位錯誤狀態無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await page.locator("#weightInput").fill("");
+  await page.locator("#altitudeInput").fill("");
+  await page.locator("#riskForm button.primary-action").click();
+  await expect(page.locator("#weightInputError")).toBeVisible();
+
+  expect(await seriousViolations(page), "淺色").toEqual([]);
+
+  await page.locator("#themeToggle").click();
+  await expect(page.locator("#weightInputError")).toBeVisible();
+  expect(await seriousViolations(page), "深色").toEqual([]);
+});

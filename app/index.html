@@ -118,7 +118,7 @@
           <h2>飛行風險檢查器</h2>
           <p>輸入任務條件後，系統會產生 0 到 100 的教學用風險分數與謹慎建議。</p>
         </div>
-        <form class="risk-form card" id="riskForm">
+        <form class="risk-form card" id="riskForm" novalidate>
           <label>
             <span>行政區</span>
             <select id="districtInput" name="district"></select>
@@ -127,13 +127,34 @@
             <span>飛行目的</span>
             <select id="purposeInput" name="purpose"></select>
           </label>
+          <!-- min 是給輔助技術與數字微調鈕的提示,真正的判定在 sections/riskChecker.ts 的
+               validateRiskFormValues(規則是「大於 0」);form 有 novalidate,瀏覽器不會
+               自己擋,負數與空白改由 JS 擋並給出可讀訊息與焦點。 -->
           <label>
             <span>無人機重量 g</span>
-            <input id="weightInput" name="droneWeight" type="number" min="0" value="249" />
+            <input
+              id="weightInput"
+              name="droneWeight"
+              type="number"
+              min="1"
+              required
+              aria-describedby="weightInputError"
+              value="249"
+            />
+            <span class="field-error" id="weightInputError" hidden></span>
           </label>
           <label>
             <span>預計飛行高度 m</span>
-            <input id="altitudeInput" name="altitude" type="number" min="0" value="40" />
+            <input
+              id="altitudeInput"
+              name="altitude"
+              type="number"
+              min="1"
+              required
+              aria-describedby="altitudeInputError"
+              value="40"
+            />
+            <span class="field-error" id="altitudeInputError" hidden></span>
           </label>
           <div class="toggle-grid">
             <label><input type="checkbox" id="nightInput" /> <span>夜間飛行</span></label>

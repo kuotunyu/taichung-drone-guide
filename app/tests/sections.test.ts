@@ -11,7 +11,7 @@ import {
   quizQuestions,
 } from "../src/data/content.ts";
 import { demoZones } from "../src/data/demoZones.ts";
-import { buildKpiCards, computeKpiCards, heroOfficialState, heroRiskScore } from "../src/sections/kpis.ts";
+import { buildKpiCards, computeKpiCards, heroOfficialState, heroRiskScore, NOT_EVALUATED } from "../src/sections/kpis.ts";
 import { buildRiskResult } from "../src/sections/riskChecker.ts";
 import { buildRuleCards } from "../src/sections/ruleCards.ts";
 import {
@@ -56,6 +56,8 @@ const scenarioRows = getScenarioRows(flightScenarios, demoZones);
 function expectKpiMatchesLegacyExceptOfficialCard(
   cards: Parameters<typeof buildKpiCards>[0],
   legacyHtml: string,
+  /** 額外豁免的卡片索引,由呼叫端自己斷言(計畫 21 的「尚未評估」用到)。 */
+  exempt: readonly number[] = [],
 ): void {
   const rendered = buildKpiCards(cards).split("</article>").filter(Boolean);
   const legacy = legacyHtml.split("</article>").filter(Boolean);
@@ -65,6 +67,8 @@ function expectKpiMatchesLegacyExceptOfficialCard(
       expect(card).toContain("2026.07 官方禁限區");
       expect(card).toContain("517");
       expect(card).not.toContain("515");
+    } else if (exempt.includes(index)) {
+      // 呼叫端負責斷言
     } else {
       expect(card).toBe(legacy[index]);
     }
@@ -116,9 +120,36 @@ describe("kpis(初始 + 風險送出後)", () => {
     });
     // 官方禁限區那張卡的標籤與數值改由 manifest 驅動(legacy 寫死「2026.06 / 515」),
     // 其餘 5 張仍必須與 legacy 逐字相同。
-    expectKpiMatchesLegacyExceptOfficialCard(cards, fixture.initial.kpiGrid);
-    expect(String(heroRiskScore(null))).toBe(fixture.initial.heroRiskScore);
+    // 第 6 張卡(index 5)計畫 21 起與 legacy 不同,理由見下方;其餘 4 張仍逐字相同。
+    expectKpiMatchesLegacyExceptOfficialCard(cards, fixture.initial.kpiGrid, [5]);
     expect(heroOfficialState(null)).toBe(fixture.initial.heroOfficialState);
+  });
+
+  /**
+   * 規則 4 的例外:「預期值本身被證明是錯的」。
+   *
+   * legacy 在**還沒算過風險**時把「使用者目前風險分數」印成 0,而真的算出 0 分時也印 0——
+   * 同一張卡上「未知」與「最安全」長得一模一樣。2026-09-08 的外部可用性評估(U03,
+   * docs/usability-review-2026-09-08/)就是從這裡開始誤判:重量與高度兩欄清空提交,
+   * 畫面給出 0 分「低風險」。
+   *
+   * 這裡改的是**未評估**那一格;風險送出後的 kpiGrid 與 heroRiskScore 仍與 legacy
+   * 逐位元相同(見下一條測試),沒有為了讓測試過而放寬任何東西。
+   */
+  it("計畫 21:尚未評估時不印 0(legacy 印 0,那個預期值本身是錯的)", () => {
+    expect(fixture.initial.heroRiskScore, "legacy 當時印的就是 0").toBe("0");
+    expect(fixture.initial.kpiGrid).toContain("<span>使用者目前風險分數</span><strong>0</strong>");
+
+    const cards = computeKpiCards({
+      rulesCount: droneRules.length,
+      officialZoneCount: 517,
+      officialZoneLabel: "2026.07 官方禁限區",
+      checklistCount: checklistItems.length,
+      scenarios: scenarioRows,
+      lastRisk: null,
+    });
+    expect(cards[5]).toEqual({ label: "使用者目前風險分數", value: NOT_EVALUATED });
+    expect(heroRiskScore(null)).toBe(NOT_EVALUATED);
   });
 
   it("風險送出後(case-02 驗收案例)", () => {
@@ -145,6 +176,7 @@ describe("kpis(初始 + 風險送出後)", () => {
       scenarios: scenarioRows,
       lastRisk: risk,
     });
+    // 算過之後這一張卡仍與 legacy 逐位元相同——計畫 21 只改「未評估」那一格
     expectKpiMatchesLegacyExceptOfficialCard(cards, fixture.afterRiskSubmit.kpiGrid);
     expect(String(heroRiskScore(risk))).toBe(fixture.afterRiskSubmit.heroRiskScore);
     expect(heroOfficialState(risk)).toBe(fixture.afterRiskSubmit.heroOfficialState);

@@ -49,6 +49,64 @@ export function inferRiskFlagsFromText(text: string, previousNight: boolean): In
   };
 }
 
+/**
+ * 計畫 21(U03):重量與高度的表單驗證。
+ *
+ * 改前 readRiskInput() 用 `Number(value) || 0` 讀值,`core/rules.ts` 也是同一招——兩欄清空
+ * 提交會得到 0 分「低風險」(2026-09-09 實測),等於把「未知」呈現成「最安全」。
+ *
+ * 為什麼驗證放在這裡而不是修 calculateRisk:calculateRisk 與 readRiskInput 都是 legacy
+ * 逐位元保真的函式(tests/rules.test.ts 對照 legacy-rules.fixture.json、
+ * tests/sections.test.ts 對照 legacy-sections.fixture.json),不能動。正確的作法是
+ * 在呼叫它們**之前**就把無效輸入擋下來。
+ */
+export interface RiskFieldError {
+  field: "weightInput" | "altitudeInput";
+  message: string;
+}
+
+export type RiskFormValidation =
+  | { ok: true; weight: number; altitude: number }
+  | { ok: false; errors: RiskFieldError[] };
+
+/**
+ * 合理性上限,不是法定門檻。25 公斤是民航局對「遙控無人機」的定義上限,拿來抓
+ * 「單位打成公斤」這類輸入錯誤。**不要**改成 250 / 2000 g——那兩個是 core/rules.ts
+ * 的計分門檻,把計分門檻當成表單上限會讓超限任務根本填不進來(評估 U03 明確提醒過)。
+ */
+export const MAX_WEIGHT_G = 25_000;
+/** 同理:5,000 公尺是「這一定是打錯單位」的界線,不是法定高度上限(那是 400 呎 / 120 m)。
+ *  使用者本來就可能在規劃需要申請的超限任務,表單不該替他決定。 */
+export const MAX_ALTITUDE_M = 5_000;
+
+export function validateRiskFormValues(raw: { weight: string; altitude: string }): RiskFormValidation {
+  const errors: RiskFieldError[] = [];
+  const weight = Number(raw.weight);
+  const altitude = Number(raw.altitude);
+
+  // 空白會被 Number("") 算成 0,和真的填 0 一樣沒有意義,共用同一句訊息。
+  // 負數也走這條:加了 novalidate 之後瀏覽器不再擋 min,改由這裡擋並給出可讀的訊息。
+  if (raw.weight.trim() === "" || !Number.isFinite(weight) || weight <= 0) {
+    errors.push({ field: "weightInput", message: "請輸入無人機重量(公克),必須大於 0" });
+  } else if (weight > MAX_WEIGHT_G) {
+    errors.push({ field: "weightInput", message: "超過遙控無人機定義的 25 公斤,請確認單位是公克" });
+  }
+
+  if (raw.altitude.trim() === "" || !Number.isFinite(altitude) || altitude <= 0) {
+    errors.push({ field: "altitudeInput", message: "請輸入預計飛行高度(公尺),必須大於 0" });
+  } else if (altitude > MAX_ALTITUDE_M) {
+    errors.push({ field: "altitudeInput", message: "超過 5,000 公尺,請確認單位是公尺" });
+  }
+
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, weight, altitude };
+}
+
+/** 輸入無效時的結果區。刻意不沿用「尚未產生結果」——那會讓人以為只是還沒按下按鈕;
+ *  也絕不留著上一次的分數,那正是 U03 的問題。 */
+export const RISK_INVALID_RESULT_HTML =
+  '<p class="notice">請先修正上面標示的欄位,再產生風險檢查結果。</p>' +
+  '<p class="muted">沒有填寫的條件不會被當成 0 分。</p>';
+
 const EMPTY_RESULT_HTML =
   '<p class="muted">尚未產生結果。請輸入任務條件後產生風險檢查。</p>' +
   '<p class="notice">本工具不會輸出「可以飛」或「合法飛」結論，只提供風險提示。</p>';

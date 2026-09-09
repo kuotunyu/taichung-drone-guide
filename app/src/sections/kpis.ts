@@ -3,9 +3,17 @@ import { escapeHtml } from "../core/utils.ts";
 import type { RiskResult } from "../types.ts";
 import type { ScenarioRow } from "./scenarios.ts";
 
+/**
+ * 計畫 21(U03):還沒算過風險時,「使用者目前風險分數」顯示這個字串而不是 0。
+ * legacy 顯示 0,而 0 在同一張卡上與「真的算出 0 分」長得一模一樣——把「未知」
+ * 呈現成「最安全」。這是評估 U03 指出的問題的一部分,不是版面偏好。
+ */
+export const NOT_EVALUATED = "尚未評估";
+
 export interface KpiCard {
   label: string;
-  value: number;
+  /** 大多數是數字;只有「使用者目前風險分數」在未評估時是 NOT_EVALUATED。 */
+  value: number | string;
 }
 
 export interface KpiInputs {
@@ -21,7 +29,7 @@ export interface KpiInputs {
 export function computeKpiCards(inputs: KpiInputs): KpiCard[] {
   const highScenarios = inputs.scenarios.filter((s) => s.computedScore >= 50);
   const officialScenarios = inputs.scenarios.filter((s) => s.officialCheck);
-  const riskScore = inputs.lastRisk ? inputs.lastRisk.score : 0;
+  const riskScore: number | string = inputs.lastRisk ? inputs.lastRisk.score : NOT_EVALUATED;
   return [
     { label: "法規提醒數", value: inputs.rulesCount },
     { label: inputs.officialZoneLabel, value: inputs.officialZoneCount },
@@ -51,8 +59,8 @@ export function buildExtraKpiCards(extra: { sourceCount: number; officialState: 
   );
 }
 
-export function heroRiskScore(lastRisk: RiskResult | null): number {
-  return lastRisk ? lastRisk.score : 0;
+export function heroRiskScore(lastRisk: RiskResult | null): number | string {
+  return lastRisk ? lastRisk.score : NOT_EVALUATED;
 }
 
 export function heroOfficialState(lastRisk: RiskResult | null): string {

@@ -93,7 +93,13 @@ import { SHEET_EMPTY_HTML } from "./map/hitList.ts";
 import { loadMapState, saveMapState } from "./map/mapState.ts";
 
 import { buildExtraKpiCards, buildKpiCards, computeKpiCards, heroOfficialState } from "./sections/kpis.ts";
-import { buildRiskResult, readRiskInput } from "./sections/riskChecker.ts";
+import {
+  buildRiskResult,
+  readRiskInput,
+  RISK_INVALID_RESULT_HTML,
+  validateRiskFormValues,
+  type RiskFieldError,
+} from "./sections/riskChecker.ts";
 import {
   buildTopZonesList,
   buildZoneTableRows,
@@ -232,6 +238,31 @@ function renderKpisSection(): void {
 // ---- 風險檢查器 ----
 function renderRiskResultSection(): void {
   setHtml("riskResult", buildRiskResult(state.lastRisk));
+}
+
+// 計畫 21(U03):欄位錯誤的呈現。判定本身是純函式(validateRiskFormValues),
+// 這裡只做「寫 DOM」:aria-invalid + 關聯的錯誤文字 + 焦點移到第一個錯誤欄位。
+const RISK_FIELDS = ["weightInput", "altitudeInput"] as const;
+
+function clearRiskFieldErrors(): void {
+  RISK_FIELDS.forEach((field) => {
+    byId(field).removeAttribute("aria-invalid");
+    const message = byId(`${field}Error`);
+    message.textContent = "";
+    message.hidden = true;
+  });
+}
+
+function showRiskFieldErrors(errors: RiskFieldError[]): void {
+  clearRiskFieldErrors();
+  errors.forEach(({ field, message }) => {
+    byId(field).setAttribute("aria-invalid", "true");
+    const element = byId(`${field}Error`);
+    element.textContent = message;
+    element.hidden = false;
+  });
+  // 焦點移到第一個錯誤欄位:表單在視窗外時,只把訊息寫進 DOM 使用者不會知道發生什麼事
+  byId(errors[0]!.field).focus();
 }
 
 // ---- 臺中風險場域分析 ----
@@ -668,6 +699,23 @@ async function mountMap(data: MapData): Promise<void> {
 function bindEvents(): void {
   byId("riskForm").addEventListener("submit", (event) => {
     event.preventDefault();
+    // 先擋無效輸入:空白 / 0 / 負數 / 非數字都不得產生分數(U03)。
+    // readRiskInput 與 calculateRisk 是 legacy 保真函式,兩者對缺值都退回 0——
+    // 所以必須在呼叫它們之前就攔下來,不能改它們。
+    const validation = validateRiskFormValues({
+      weight: byId<HTMLInputElement>("weightInput").value,
+      altitude: byId<HTMLInputElement>("altitudeInput").value,
+    });
+    if (!validation.ok) {
+      showRiskFieldErrors(validation.errors);
+      // 未知不是低風險:清掉上一次的分數,KPI 與結果一起回到「尚未評估」
+      state.lastRisk = null;
+      setHtml("riskResult", RISK_INVALID_RESULT_HTML);
+      renderKpisSection();
+      renderInsightsSection();
+      return;
+    }
+    clearRiskFieldErrors();
     state.lastRisk = calculateRisk(readRiskInput(), demoZones);
     renderRiskResultSection();
     renderKpisSection();
