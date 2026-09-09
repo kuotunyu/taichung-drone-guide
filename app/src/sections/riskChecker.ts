@@ -1,6 +1,6 @@
 // 原樣移植自 legacy app.js readRiskInput()/renderRiskResult()。
 import { badgeClass, escapeHtml } from "../core/utils.ts";
-import type { RiskInput, RiskResult } from "../types.ts";
+import type { OfficialContext, RiskInput, RiskResult } from "../types.ts";
 
 export function readRiskInput(): RiskInput {
   return {
@@ -111,8 +111,38 @@ const EMPTY_RESULT_HTML =
   '<p class="muted">尚未產生結果。請輸入任務條件後產生風險檢查。</p>' +
   '<p class="notice">本工具不會輸出「可以飛」或「合法飛」結論，只提供風險提示。</p>';
 
-export function buildRiskResult(risk: RiskResult | null): string {
-  if (!risk) return EMPTY_RESULT_HTML;
+/**
+ * 計畫 21(U02):官方限制區塊。放在分數環**之前**——使用者第一眼該看到的是官方公告
+ * 怎麼說,不是教學分數。
+ *
+ * 文案不得出現「可以飛」「合法」,連否定句也不行(ROADMAP 規則 2,守門測試逐字比對),
+ * 所以是「不代表官方限制已解除」而不是「不評定是否合法」。
+ * 也刻意不寫成永久禁飛:restriction 由呼叫端帶原本的分類文字過來(禁止飛航 / 限高 /
+ * 演習期間限制…),不在這裡改寫。
+ */
+export function buildOfficialContextHtml(context: OfficialContext | null | undefined): string {
+  if (!context) return "";
+  return (
+    '<section class="official-context" aria-labelledby="officialContextTitle">' +
+    "<h3 id=\"officialContextTitle\">官方限制(已選場域資訊)</h3>" +
+    `<p class="official-context__zone"><strong>${escapeHtml(context.label)}</strong> ` +
+    `<span class="${escapeHtml(context.badgeClass)}">${escapeHtml(context.restriction)}</span></p>` +
+    "<p>這是所選場域的公告資訊,不是實際起降座標的比對;請先確認最新公告與適用程序。" +
+    `<a href="${escapeHtml(context.sourceUrl)}" target="_blank" rel="noopener">臺中市政府公告</a></p>` +
+    '<p class="notice">下方的條件提示分數不代表官方限制已解除。</p>' +
+    "</section>"
+  );
+}
+
+/** 輸入無效時:官方限制照樣要在(它與輸入對不對無關),下面接「請先修正欄位」。 */
+export function buildInvalidRiskResult(context?: OfficialContext | null): string {
+  return buildOfficialContextHtml(context) + RISK_INVALID_RESULT_HTML;
+}
+
+/** 第二個參數是後加的:不傳時輸出與 legacy 逐位元相同(sections.test.ts 的保真比對靠這點)。 */
+export function buildRiskResult(risk: RiskResult | null, officialContext?: OfficialContext | null): string {
+  const official = buildOfficialContextHtml(officialContext);
+  if (!risk) return official + EMPTY_RESULT_HTML;
 
   const flags = [
     { label: "官方圖資", value: risk.flags.officialCheck ? "需進一步查詢官方資料" : "仍建議查詢" },
@@ -133,6 +163,7 @@ export function buildRiskResult(risk: RiskResult | null): string {
     : "";
 
   return (
+    official +
     `<div class="score-ring" style="--score-deg:${risk.score * 3.6}deg"><strong>${risk.score}</strong></div>` +
     `<p><span class="${badgeClass(risk.level.label)}">${risk.level.label}風險</span></p>` +
     '<h3>謹慎建議</h3><ul class="reason-list">' +

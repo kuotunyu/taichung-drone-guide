@@ -2114,3 +2114,34 @@ td {
   outline: 1px solid var(--danger);
   outline-offset: -2px;
 }
+
+/* 計畫 21(U02):風險結果最上方的官方限制區塊。
+   左側強調條用中性的 --accent 而不是危險色——嚴重度由徽章表達(禁止飛航 / 限高 /
+   演習期間限制各有自己的顏色),外框再上一次色會蓋掉那個區別。 */
+.official-context {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.official-context h3 {
+  margin: 0 0 6px;
+}
+
+.official-context p {
+  margin: 0 0 6px;
+}
+
+.official-context p:last-child {
+  margin-bottom: 0;
+}
+
+.official-context__zone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: baseline;
+}

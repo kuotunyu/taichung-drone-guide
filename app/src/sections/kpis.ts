@@ -1,6 +1,6 @@
 // 原樣移植自 legacy app.js renderKpis()。拆成純函式(可測)+ 薄 DOM wrapper。
 import { escapeHtml } from "../core/utils.ts";
-import type { RiskResult } from "../types.ts";
+import type { OfficialContext, RiskResult } from "../types.ts";
 import type { ScenarioRow } from "./scenarios.ts";
 
 /**
@@ -63,6 +63,14 @@ export function heroRiskScore(lastRisk: RiskResult | null): number | string {
   return lastRisk ? lastRisk.score : NOT_EVALUATED;
 }
 
-export function heroOfficialState(lastRisk: RiskResult | null): string {
+/**
+ * 「官方查詢」KPI。第二個參數是計畫 21(U02)後加的:帶入過官方場域之後,這一格
+ * 不該還停在「待查詢」——那會讓人以為官方資料還沒看過。不傳時輸出與 legacy 相同。
+ */
+export function heroOfficialState(
+  lastRisk: RiskResult | null,
+  officialContext?: OfficialContext | null,
+): string {
+  if (officialContext) return `已選場域:${officialContext.restriction}`;
   return lastRisk && lastRisk.flags.officialCheck ? "建議查詢" : "待查詢";
 }

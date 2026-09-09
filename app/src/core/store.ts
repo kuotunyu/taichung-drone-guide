@@ -2,7 +2,7 @@
 // 本檔仍是單一可變物件(未過度設計成 Redux 等級),但集中在一處、型別化,
 // 並把 localStorage 持久化封裝成明確的 save/load 函式,方便各 section 呼叫而不直接碰 storage。
 import { getStorage, setStorage } from "./utils.ts";
-import type { DemoZone, RiskResult } from "../types.ts";
+import type { DemoZone, OfficialContext, RiskResult } from "../types.ts";
 
 export const STORAGE_KEYS = {
   theme: "taichung-drone-theme",
@@ -21,6 +21,12 @@ export interface TableState {
 
 export interface AppState {
   lastRisk: RiskResult | null;
+  /**
+   * 計畫 21(U02):從地圖帶入的官方限制,與 lastRisk 並列而不是塞進它。
+   * 本輪刻意**不**持久化——它綁在「這一次的任務」上,跨天殘留反而危險;
+   * 真正的任務草稿是後續計畫(U10)的事。
+   */
+  officialContext: OfficialContext | null;
   checkedItems: Set<string>;
   /** 目前套用行政區/類型/風險篩選後的場域清單,供「匯出目前篩選 CSV」使用。 */
   filteredZones: DemoZone[];
@@ -31,6 +37,7 @@ export interface AppState {
 export function createInitialState(): AppState {
   return {
     lastRisk: null,
+    officialContext: null,
     checkedItems: new Set(getStorage<string[]>(STORAGE_KEYS.checklist, [])),
     filteredZones: [],
     activeTable: "rules",

@@ -94,9 +94,9 @@ import { loadMapState, saveMapState } from "./map/mapState.ts";
 
 import { buildExtraKpiCards, buildKpiCards, computeKpiCards, heroOfficialState } from "./sections/kpis.ts";
 import {
+  buildInvalidRiskResult,
   buildRiskResult,
   readRiskInput,
-  RISK_INVALID_RESULT_HTML,
   validateRiskFormValues,
   type RiskFieldError,
 } from "./sections/riskChecker.ts";
@@ -231,13 +231,16 @@ function renderKpisSection(): void {
   setHtml(
     "kpiGrid",
     buildKpiCards(cards, KPI_CARD_IDS) +
-      buildExtraKpiCards({ sourceCount: allSources().length, officialState: heroOfficialState(state.lastRisk) }),
+      buildExtraKpiCards({
+        sourceCount: allSources().length,
+        officialState: heroOfficialState(state.lastRisk, state.officialContext),
+      }),
   );
 }
 
 // ---- 風險檢查器 ----
 function renderRiskResultSection(): void {
-  setHtml("riskResult", buildRiskResult(state.lastRisk));
+  setHtml("riskResult", buildRiskResult(state.lastRisk, state.officialContext));
 }
 
 // 計畫 21(U03):欄位錯誤的呈現。判定本身是純函式(validateRiskFormValues),
@@ -253,7 +256,7 @@ function clearRiskFieldErrors(): void {
   });
 }
 
-function showRiskFieldErrors(errors: RiskFieldError[]): void {
+function showRiskFieldErrors(errors: RiskFieldError[], focusFirstError: boolean): void {
   clearRiskFieldErrors();
   errors.forEach(({ field, message }) => {
     byId(field).setAttribute("aria-invalid", "true");
@@ -261,8 +264,36 @@ function showRiskFieldErrors(errors: RiskFieldError[]): void {
     element.textContent = message;
     element.hidden = false;
   });
-  // 焦點移到第一個錯誤欄位:表單在視窗外時,只把訊息寫進 DOM 使用者不會知道發生什麼事
-  byId(errors[0]!.field).focus();
+  // 焦點移到第一個錯誤欄位:表單在視窗外時,只把訊息寫進 DOM 使用者不會知道發生什麼事。
+  // 從地圖「帶入」進來時不搶焦點——那條路的焦點要去結果區(見 wireApplyToChecker)。
+  if (focusFirstError) byId(errors[0]!.field).focus();
+}
+
+/**
+ * 驗證 → 算分 → 重繪。表單送出與「帶入風險檢查器」共用同一條路。
+ *
+ * 計畫 21 Task 4 才發現的洞:Task 3 只把驗證加在 submit,而帶入走的是 onChanged,
+ * 它直接呼叫 calculateRisk——使用者把重量清空之後再從地圖帶入場域,照樣會算出
+ * 0 分。兩條路都必須先過同一個驗證。
+ */
+function recomputeRisk(options: { focusFirstError: boolean }): void {
+  const validation = validateRiskFormValues({
+    weight: byId<HTMLInputElement>("weightInput").value,
+    altitude: byId<HTMLInputElement>("altitudeInput").value,
+  });
+  if (!validation.ok) {
+    // 未知不是低風險:清掉上一次的分數,KPI 與結果一起回到「尚未評估」。
+    // 官方限制不受影響——它是公告事實,與使用者填了什麼無關(U02)。
+    showRiskFieldErrors(validation.errors, options.focusFirstError);
+    state.lastRisk = null;
+    setHtml("riskResult", buildInvalidRiskResult(state.officialContext));
+  } else {
+    clearRiskFieldErrors();
+    state.lastRisk = calculateRisk(readRiskInput(), demoZones);
+    renderRiskResultSection();
+  }
+  renderKpisSection();
+  renderInsightsSection();
 }
 
 // ---- 臺中風險場域分析 ----
@@ -538,11 +569,18 @@ async function mountMap(data: MapData): Promise<void> {
     panel: byId("mapDetailPanel"),
     index,
     setDistrictSelectValue,
+    zoneSourceUrl: zoneCollection.metadata.sourceUrl,
+    setOfficialContext: (context) => {
+      state.officialContext = context;
+    },
     onChanged: () => {
-      state.lastRisk = calculateRisk(readRiskInput(), demoZones);
-      renderRiskResultSection();
-      renderKpisSection();
-      renderInsightsSection();
+      // 不搶欄位焦點:這條路的焦點要落在結果區
+      recomputeRisk({ focusFirstError: false });
+      // 使用者 2026-09-08 回報「按鈕變成已帶入,但畫面留在地圖」——帶入之後要把人
+      // 帶到結果,否則他不知道剛才那一下做了什麼。
+      const result = byId("riskResult");
+      result.scrollIntoView({ block: "start" });
+      result.focus();
     },
   });
 
@@ -699,27 +737,16 @@ async function mountMap(data: MapData): Promise<void> {
 function bindEvents(): void {
   byId("riskForm").addEventListener("submit", (event) => {
     event.preventDefault();
-    // 先擋無效輸入:空白 / 0 / 負數 / 非數字都不得產生分數(U03)。
-    // readRiskInput 與 calculateRisk 是 legacy 保真函式,兩者對缺值都退回 0——
-    // 所以必須在呼叫它們之前就攔下來,不能改它們。
-    const validation = validateRiskFormValues({
-      weight: byId<HTMLInputElement>("weightInput").value,
-      altitude: byId<HTMLInputElement>("altitudeInput").value,
-    });
-    if (!validation.ok) {
-      showRiskFieldErrors(validation.errors);
-      // 未知不是低風險:清掉上一次的分數,KPI 與結果一起回到「尚未評估」
-      state.lastRisk = null;
-      setHtml("riskResult", RISK_INVALID_RESULT_HTML);
-      renderKpisSection();
-      renderInsightsSection();
-      return;
-    }
-    clearRiskFieldErrors();
-    state.lastRisk = calculateRisk(readRiskInput(), demoZones);
+    recomputeRisk({ focusFirstError: true });
+  });
+
+  // 手動改行政區就清掉帶入的官方限制:使用者已經換了地點,上一個場域的公告不再適用。
+  // setDistrictSelectValue 是程式設值,不會觸發 change,所以「帶入」不會把自己清掉。
+  byId("districtInput").addEventListener("change", () => {
+    if (state.officialContext === null) return;
+    state.officialContext = null;
     renderRiskResultSection();
     renderKpisSection();
-    renderInsightsSection();
   });
 
   ["zoneDistrictFilter", "zoneTypeFilter", "zoneRiskFilter"].forEach((id) => {

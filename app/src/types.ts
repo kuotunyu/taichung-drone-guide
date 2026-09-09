@@ -143,3 +143,33 @@ export interface QuizQuestion {
   answerIndex: number;
   explanation: string;
 }
+
+/**
+ * 計畫 21(U02):使用者從地圖「帶入風險檢查器」時一起帶過來的官方限制。
+ *
+ * 為什麼要有這個:帶入之前側欄明明標著「禁止飛航」,帶入之後結果區只剩教學分數——
+ * 取消一個 checkbox 就變成 0 分「低風險」(2026-09-09 實測 中157 高美重要濕地:
+ * 25 分中風險 → 取消「靠近人群」→ 0 分低風險,而官方禁止資訊完全消失)。
+ *
+ * 官方公告與教學分數是性質不同的兩種資訊,不能讓後者蓋掉前者。所以官方限制**並列**
+ * 保存在這裡,不經過 calculateRisk——那支是 legacy 逐位元保真的函式,不能動,
+ * 而且把官方限制塞進分數也是錯的:分數再高也不等於公告,分數是 0 也不代表沒有公告。
+ */
+export interface OfficialContext {
+  /** 目前只有市府場域有「帶入風險檢查器」按鈕;民航局空域與精確點位帶入是後續計畫的事。 */
+  source: "zone";
+  /** 「中157 高美重要濕地」——與側欄清單的 .hit__name 同一份組法(id + 空格 + name) */
+  label: string;
+  /** 徽章文字,如「禁止飛航」「演習期間限制」 */
+  restriction: string;
+  /** 徽章 class。由地圖端(map/badges.ts)決定並帶過來,避免 sections/ 反向依賴 map/ */
+  badgeClass: string;
+  /**
+   * 這份資訊的精確度。selected-zone = 使用者選了一個場域,**不是**對實際起降座標做的
+   * 比對;文案必須說清楚,不能讓人以為已經確認過起降點。
+   */
+  precision: "selected-zone";
+  sourceUrl: string;
+  /** 擷取時間(ISO)。查詢時間不是飛行許可有效期,後續的任務草稿(U10)要用它判斷新舊。 */
+  capturedAt: string;
+}

@@ -115,3 +115,21 @@ test("風險表單的欄位錯誤狀態無 critical/serious 違規(深淺兩色)
   await expect(page.locator("#weightInputError")).toBeVisible();
   expect(await seriousViolations(page), "深色").toEqual([]);
 });
+
+// 計畫 21(U02)的官方限制區塊同理:預設狀態下它不存在,上面那些掃描碰不到它。
+// 帶入之後才有標題階層、徽章對比與連結可辨識性可以驗。
+test("帶入官方場域後的結果區無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await page.locator("#mapZoneSelect").selectOption("中157");
+  await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
+  await expect(page.locator("#riskResult .official-context")).toBeVisible();
+
+  expect(await seriousViolations(page), "淺色").toEqual([]);
+
+  await page.locator("#themeToggle").click();
+  await expect(page.locator("#riskResult .official-context")).toBeVisible();
+  expect(await seriousViolations(page), "深色").toEqual([]);
+});
