@@ -71,7 +71,9 @@ app/
 │   ├── core/               # 與 DOM/MapLibre 無關的純函式(最好測、最少變動)
 │   │   ├── rules.ts         # 風險分數引擎
 │   │   ├── utils.ts         # 搜尋/排序/分頁/CSV/localStorage 等工具
-│   │   ├── geo.ts           # GPS 判定:point-in-polygon 比對(@turf/boolean-point-in-polygon)
+│   │   ├── geo.ts           # point-in-polygon 比對(@turf/boolean-point-in-polygon)
+│   │   ├── pointQuery.ts    # 一個座標對三份官方資料的共用查詢入口(點擊 / GPS 都走它,
+│   │   │                    #   計畫 21:命中不再取決於圖層有沒有畫出來)
 │   │   ├── dom.ts           # 極薄的 DOM 讀寫 helper
 │   │   ├── store.ts         # 應用程式狀態初始化與 localStorage 持久化
 │   │   └── sortHelpers.ts
@@ -330,7 +332,7 @@ hash 命名的 assets 永久快取,`/`(入口 HTML)與 `sw.js` 不快取以確�
 
 ## 測試
 
-**Vitest 單元測試**(數量與覆蓋率一律以 `npm run coverage` 的輸出為準;2026-09-08 盤點時 src 語句覆蓋 95.94%)涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、10 個 UI
+**Vitest 單元測試**(數量與覆蓋率一律以 `npm run coverage` 的輸出為準;2026-09-09 盤點時 src 語句覆蓋 96.33%)涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、10 個 UI
 區塊的渲染邏輯、官方 GeoJSON 的 zod schema 與硬斷言(seq 覆蓋、bbox、環閉合)、地圖互動邏輯
 (假 Map 物件)、GPS point-in-polygon 比對(用真實 512 筆官方資料驗證,含凹多邊形與
 MultiPolygon 邊界案例)、Geolocation 錯誤處理、地點搜尋(本地比對 + mock Nominatim)、
