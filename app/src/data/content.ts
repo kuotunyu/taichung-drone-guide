@@ -31,7 +31,7 @@ export const metadata: AppMetadata = {
       "note": "飛行活動、圖資查詢與管理資訊請以官方系統為準。"
     },
     {
-      "name": "交通部民用航空局：一般民眾遙控無人機常見問題",
+      "name": "交通部民用航空局：遙控無人機註冊與操作證篇",
       "url": "https://www.caa.gov.tw/Article.aspx?a=2425&lang=1",
       "note": "註冊、操作證與民眾常見問題請以最新公告為準。"
     },
@@ -39,6 +39,11 @@ export const metadata: AppMetadata = {
       "name": "交通部民用航空局：遙控無人機操作規範",
       "url": "https://www.caa.gov.tw/Article.aspx?a=2430&lang=1",
       "note": "高度、距離、人群、夜間與活動限制請以官方規範為準。"
+    },
+    {
+      "name": "交通部民用航空局：一般民眾常見問題",
+      "url": "https://www.caa.gov.tw/Article.aspx?a=3005&lang=1",
+      "note": "一般民眾的常見問題整理，實際規定仍以最新公告為準。"
     },
     {
       "name": "臺中市政府交通局：遙控無人機禁飛場域查詢",
@@ -127,7 +132,7 @@ export const droneRules: DroneRule[] = [
     "summary": "較重機體失控風險較高，操作前需特別確認操作資格。",
     "detail": "2kg 以上機體通常涉及更高操作要求。若為專業、法人或特定活動用途，更應先查詢民航局規範。",
     "riskLevel": "高",
-    "sourceName": "交通部民用航空局：一般民眾遙控無人機常見問題",
+    "sourceName": "交通部民用航空局：遙控無人機註冊與操作證篇",
     "sourceNote": "實際資格與申請條件以官方資料為準。"
   },
   {
@@ -197,7 +202,7 @@ export const droneRules: DroneRule[] = [
     "summary": "專業操作、活動拍攝或法人用途可能涉及保險與責任。",
     "detail": "保險不是降低現場危害的唯一手段，但能協助釐清事故責任與風險承擔。",
     "riskLevel": "中",
-    "sourceName": "交通部民用航空局：一般民眾遙控無人機常見問題",
+    "sourceName": "交通部民用航空局：遙控無人機註冊與操作證篇",
     "sourceNote": "保險與責任要求請依活動條件與官方規範確認。"
   },
   {

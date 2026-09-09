@@ -12,6 +12,11 @@
 // 資料修正(有意為之,非轉寫錯誤):
 //   flightScenarios 移除 legacy 過時欄位 riskScore —— 舊站 UI(app.js getScenarioRows)
 //   一律即時重算未使用該欄位,且其中 10 筆與引擎實算不符(見 tests/rules.test.ts 明文清單)。
+//
+//   資料來源標籤(2026-09-09,計畫 21):legacy 把 a=2425 標成「一般民眾遙控無人機常見問題」,
+//   但那個網址實際上是「第99條之14…」旁邊的「第99條之10 註冊與操作證篇」;真正的
+//   「一般民眾常見問題」是 a=3005。標籤錯會讓使用者點進去找不到他被告知的東西。
+//   見下方 SOURCE_NAME_FIXES / EXTRA_SOURCES。
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +45,37 @@ const D = globalThis.TAICHUNG_DRONE_DATA;
 if (!D) throw new Error("legacy data.js 載入失敗");
 
 const json = (value) => JSON.stringify(value, null, 2);
+
+// ---- 資料來源標籤修正(計畫 21,見檔頭)----
+// 證據:2026-09-09 抓三個頁面的 <title>——
+//   a=2425 → 「第99條之10 註冊與操作證篇 - 交通部民用航空局」
+//   a=2430 → 「第99條之14 操作規範篇 - 交通部民用航空局」
+//   a=3005 → 「一般民眾常見問題 - 交通部民用航空局」
+// 網址是對的,錯的是標籤。名稱沿用 legacy 的全形冒號(ROADMAP 規則 6)。
+const SOURCE_NAME_FIXES = new Map([
+  ["https://www.caa.gov.tw/Article.aspx?a=2425&lang=1", "交通部民用航空局：遙控無人機註冊與操作證篇"],
+]);
+const EXTRA_SOURCES = [
+  {
+    name: "交通部民用航空局：一般民眾常見問題",
+    url: "https://www.caa.gov.tw/Article.aspx?a=3005&lang=1",
+    note: "一般民眾的常見問題整理，實際規定仍以最新公告為準。",
+  },
+];
+
+const renamedSources = new Map();
+D.metadata.sources = D.metadata.sources.map((source) => {
+  const fixed = SOURCE_NAME_FIXES.get(source.url);
+  if (!fixed) return source;
+  renamedSources.set(source.name, fixed);
+  return { ...source, name: fixed };
+});
+// 法規卡片以 sourceName 字串指回來源,改名要一起帶
+D.droneRules = D.droneRules.map((rule) =>
+  renamedSources.has(rule.sourceName) ? { ...rule, sourceName: renamedSources.get(rule.sourceName) } : rule,
+);
+// a=3005 在 legacy 完全沒有出現過;補一筆,「常見問題」才有真正指得到的地方
+D.metadata.sources = [...D.metadata.sources, ...EXTRA_SOURCES];
 
 const scenariosWithoutStale = D.flightScenarios.map((scenario) => {
   const { riskScore, ...rest } = scenario;

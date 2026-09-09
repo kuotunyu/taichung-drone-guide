@@ -50,6 +50,22 @@ const fixture = fixtureJson as any;
 const scenarioRows = getScenarioRows(flightScenarios, demoZones);
 
 /**
+ * 規則 4 的例外之二:legacy 的資料來源**標籤**本身是錯的。
+ *
+ * legacy 把 https://www.caa.gov.tw/Article.aspx?a=2425&lang=1 標成
+ * 「一般民眾遙控無人機常見問題」,但 2026-09-09 抓該頁 <title> 是
+ * 「第99條之10 註冊與操作證篇 - 交通部民用航空局」;真正的「一般民眾常見問題」是 a=3005。
+ * 網址是對的,錯的是標籤——使用者點進去會找不到他被告知的東西。
+ *
+ * 修正做在抽取腳本的邊界(scripts/extract-legacy-content.mjs 的 SOURCE_NAME_FIXES,
+ * ROADMAP 規則 1),所以保真比對把這個**刻意**的差異正規化掉,其餘仍逐位元相同。
+ */
+const LEGACY_SOURCE_NAME = "交通部民用航空局：一般民眾遙控無人機常見問題";
+const FIXED_SOURCE_NAME = "交通部民用航空局：遙控無人機註冊與操作證篇";
+const withFixedSourceName = (legacyHtml: string): string =>
+  legacyHtml.split(LEGACY_SOURCE_NAME).join(FIXED_SOURCE_NAME);
+
+/**
  * KPI 六張卡中,第 2 張(官方禁限區)的標籤與數值已改為 manifest 驅動,
  * 不可能再與 legacy fixture 逐字相同;其餘 5 張仍是保真移植,必須完全一致。
  */
@@ -99,6 +115,22 @@ describe("static content(sourceCount/checklistCount/zoneCount/sourceList)", () =
     expect(result.sourceCount).toBe(metadata.sources.length);
     expect(String(result.checklistCount)).toBe(fixture.initial.checklistCount);
     expect(result.zoneCount).toBe(517);
+  });
+
+  it("計畫 21:a=2425 的標籤改成「註冊與操作證篇」(legacy 標成常見問題,那是 a=3005)", () => {
+    expect(fixture.initial.sourceList, "legacy 當時確實是這樣標的").toContain(LEGACY_SOURCE_NAME);
+
+    const registration = metadata.sources.find((source) => source.url.includes("a=2425"));
+    expect(registration?.name).toBe(FIXED_SOURCE_NAME);
+    // 「一般民眾常見問題」現在指得到真正的那一頁
+    expect(metadata.sources.some((source) => source.url.includes("a=3005"))).toBe(true);
+
+    // 法規卡片用字串指回來源,不能留下指不到的舊名
+    const names = new Set(metadata.sources.map((source) => source.name));
+    droneRules.forEach((rule) => {
+      expect(rule.sourceName, rule.title).not.toBe(LEGACY_SOURCE_NAME);
+      expect(names.has(rule.sourceName), `${rule.title} 的 sourceName 指不到任何來源`).toBe(true);
+    });
   });
 
   it("sourceList 的 HTML 結構與 legacy 相同(逐筆 li + a)", () => {
@@ -300,7 +332,10 @@ describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () 
     const tableState: TableState = { search: "", sortKey: "category", sortDir: "asc", page: 1 };
     const page = computeTablePage(configs.rules, tableState);
     expect(buildTableHead(configs.rules.columns, tableState)).toBe(fixture.initial.dataTableHead);
-    expect(buildTableBody(page.rows, configs.rules.columns)).toBe(fixture.initial.dataTableBody);
+    // 除了那一個刻意修正的來源標籤,其餘逐位元相同
+    expect(buildTableBody(page.rows, configs.rules.columns)).toBe(
+      withFixedSourceName(fixture.initial.dataTableBody),
+    );
     expect(buildPageInfoText(page)).toBe(fixture.initial.pageInfo);
   });
 

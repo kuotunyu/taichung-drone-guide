@@ -53,10 +53,13 @@ export function createMapEngine(container: HTMLElement | string): maplibregl.Map
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
   map.addControl(
     new maplibregl.AttributionControl({
-      customAttribution:
-        '底圖 © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> ' +
-        '/ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' +
-        ' ｜ 行政區界 © 內政部國土測繪中心(政府資料開放授權第1版)',
+      // 只放「style 不會自己提供」的那一份。MapLibre 的 AttributionControl 會自動附上
+      // style 裡各 source 的 attribution,OpenFreeMap 的 style 已經帶了
+      // 「OpenFreeMap © OpenMapTiles Data from OpenStreetMap」(含連結)——我們原本又自己
+      // 寫了一份「底圖 © OpenFreeMap / OpenStreetMap contributors」,於是 OpenFreeMap 出現
+      // 兩次、OpenStreetMap 出現三次,在手機上把授權列撐成好幾行(使用者 2026-09-08 截圖、
+      // 外部評估 U08 都指到這件事)。行政區界是我們自己接的資料,style 不會知道,留著。
+      customAttribution: "行政區界 © 內政部國土測繪中心(政府資料開放授權第1版)",
       compact: true,
     }),
     "bottom-right",

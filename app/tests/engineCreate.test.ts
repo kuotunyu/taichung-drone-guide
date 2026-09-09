@@ -75,7 +75,12 @@ describe("createMapEngine", { timeout: 20_000 }, () => {
     expect(state.addControl).toHaveBeenCalledTimes(2);
     expect(NavigationControl).toHaveBeenCalledWith({ showCompass: false });
     const attribution = AttributionControl.mock.calls.at(-1)![0] as { customAttribution: string };
-    expect(attribution.customAttribution).toContain("OpenFreeMap");
+    // 計畫 21:customAttribution 只放 style 不會自己提供的那一份。MapLibre 會自動附上
+    // style 裡各 source 的 attribution(OpenFreeMap 的 style 已帶 OpenFreeMap /
+    // OpenMapTiles / OpenStreetMap),我們再寫一次就變成手機上好幾行的重複署名。
+    // 這裡改成「不得重複底圖署名」——比原本的「要含 OpenFreeMap」更貼近真正的意圖。
     expect(attribution.customAttribution).toContain("內政部國土測繪中心");
+    expect(attribution.customAttribution).not.toContain("OpenFreeMap");
+    expect(attribution.customAttribution).not.toContain("OpenStreetMap");
   });
 });
