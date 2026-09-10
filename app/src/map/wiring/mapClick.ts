@@ -28,8 +28,11 @@ export interface MapClickDeps {
   meta: HitMetaLookup;
   /** 幾何查詢(注入,不在這裡讀資料);圖層開關對它沒有影響。 */
   queryPoint(lngLat: [number, number]): PointQueryResult;
-  /** hits 已排序且不含行政區;district 是命中的行政區名(永遠會命中,除非點在市界外) */
-  onHits(hits: ClickHit[], district: string | null): void;
+  /**
+   * hits 已排序且不含行政區;district 是命中的行政區名(永遠會命中,除非點在市界外)。
+   * lngLat 是點擊的座標——計畫 22(A01):帶入風險檢查器時要知道這一次是哪一個點的查詢。
+   */
+  onHits(hits: ClickHit[], district: string | null, lngLat: [number, number]): void;
 }
 
 export function wireMapClick(deps: MapClickDeps): void {
@@ -40,12 +43,13 @@ export function wireMapClick(deps: MapClickDeps): void {
       (id): id is string => id !== null && map.getLayer(id) !== undefined,
     );
     const rendered = resolveClickHits(map.queryRenderedFeatures(event.point, { layers }) as never, layerIds, deps.meta);
-    const geometry = deps.queryPoint([event.lngLat.lng, event.lngLat.lat]);
+    const lngLat: [number, number] = [event.lngLat.lng, event.lngLat.lat];
+    const geometry = deps.queryPoint(lngLat);
     const hits = legalHits(mergeHits(geometryHits(geometry, deps.meta), rendered));
     // 行政區也走幾何(「行政區界線」開關關掉時 rendered 拿不到);市界外才會兩邊都沒有
     const district = geometry.district?.properties.name ?? districtOf(rendered);
     if (hits.length === 0 && district === null) return;
-    deps.onHits(hits, district);
+    deps.onHits(hits, district, lngLat);
   });
 }
 

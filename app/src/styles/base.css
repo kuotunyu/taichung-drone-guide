@@ -321,9 +321,13 @@ a:focus-visible {
   background: color-mix(in srgb, var(--warning) 13%, transparent);
 }
 
+/* 計畫 22:原本寫死 #df6c12,對自身 13% 淡底色只有 2.61:1(--surface-2)到 4.26:1,而且沒有深色版本。
+   這個 class 用在三處——風險等級「高」、市府「限高」(中159)、民航局「黃區」——但三者在預設狀態都
+   不會出現,**從來沒有一條 a11y 測試打開過它們**;計畫 22 第一次掃「點座標帶入後的多項命中」才抓到
+   (ROADMAP 規則 19 的 (c))。改成與 .badge.danger 同一個模式:token + 13% 淡底色。 */
 .badge.high {
-  color: #df6c12;
-  background: rgba(223, 108, 18, 0.13);
+  color: var(--high);
+  background: color-mix(in srgb, var(--high) 13%, transparent);
 }
 
 .badge.danger {
@@ -2144,4 +2148,41 @@ td {
   flex-wrap: wrap;
   gap: 6px 10px;
   align-items: baseline;
+}
+
+/* 計畫 22(A01):點座標查詢的多項命中、查詢座標、演習期間 / 有條件的「待確認」註記、
+   已選場域的「下一步」。註記用 --muted 而不是危險色:它說的是「本站無法判定」,不是警告。 */
+.official-context__where {
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.official-context__list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.official-context__list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+
+.official-context__timing {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.official-context__zone .official-context__timing {
+  display: block;
+  margin-top: 4px;
+}
+
+.official-context__next {
+  font-weight: 700;
 }

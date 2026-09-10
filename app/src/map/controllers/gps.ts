@@ -1,7 +1,7 @@
 // GPS 定位查詢:工具列的定位鈕 + 雙來源判定 + 結果寫進側欄的 #gpsResult。
 // 「改用點擊地圖」那顆鈕在計畫 18 刪掉了——點地圖本來就是查詢(規格 §5.3)。
 // 用語規則見 panel.ts:絕不輸出「可以飛」「合法」等准駁用語。
-import { queryPoint } from "../../core/pointQuery.ts";
+import { queryPoint, type PointQueryResult } from "../../core/pointQuery.ts";
 import type { CaaAirspaceCollection, DistrictCollection, OfficialZoneCollection } from "../../data/schema.ts";
 import { geolocationErrorMessage, getCurrentPosition } from "../geolocate.ts";
 import { buildGpsErrorHtml, buildGpsPromptHtml, buildGpsResultHtml } from "../panel.ts";
@@ -33,6 +33,9 @@ export interface GpsControllerDeps {
    *  少了這個,GPS 結果超出可視範圍時不會出現「下面還有」的漸層——正是使用者
    *  2026-09-06 抱怨的「太下面的字根本看不到」。 */
   afterRender?(): void;
+  /** 判定完成後呼叫(錯誤時不呼叫)。計畫 22(A01):GPS 結果清單也有「帶入」鈕,
+   *  帶入時要知道這是哪一個座標的查詢、命中了哪些——點地圖之外的第二個點座標入口。 */
+  onResult?(point: [number, number], query: PointQueryResult): void;
 }
 
 export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run(point: [number, number]): void } {
@@ -62,6 +65,7 @@ export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run
       zoneCountPhrase: deps.zoneCountPhrase(),
     });
     deps.afterRender?.();
+    deps.onResult?.(point, query);
   }
 
   deps.locateButton.addEventListener("click", () => {

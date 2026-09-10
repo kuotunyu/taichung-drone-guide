@@ -25,7 +25,7 @@ import { demoZones } from "./data/demoZones.ts";
 import { createMapDataIndex } from "./map/dataIndex.ts";
 import { queryPoint } from "./core/pointQuery.ts";
 import { wireZoneBrowser } from "./map/wiring/zoneBrowser.ts";
-import { wireApplyToChecker } from "./map/wiring/applyToChecker.ts";
+import { wireApplyToChecker, type PanelSource } from "./map/wiring/applyToChecker.ts";
 import { createLayerGate, waitForStyle } from "./map/wiring/lifecycle.ts";
 import { createSelectionCoordinator } from "./map/selectionCoordinator.ts";
 import { buildMapLegendGroups } from "./map/controllers/legend.ts";
@@ -82,6 +82,7 @@ import {
   createOfficialZoneSelection,
 } from "./map/interactions.ts";
 import { wireHitAccordion, wireMapClick } from "./map/wiring/mapClick.ts";
+import { geometryHits, type ClickHit } from "./map/clickResolver.ts";
 import { createPanelRenderers } from "./map/wiring/panelRenderers.ts";
 import { addAllMapLayers } from "./map/wiring/mapLayers.ts";
 import { computeViewBounds } from "./map/views.ts";
@@ -128,6 +129,27 @@ let caaManifest: CaaManifest | null = null;
 let manifestError = false;
 /** 由 mountMap 設定,讓主題切換時能重繪地圖圖層顏色(深色模式)。 */
 let repaintMapLayers: ((theme: MapTheme) => void) | null = null;
+/**
+ * 計畫 22(A01):側欄目前顯示的是點座標查詢,還是選了某一個東西。「帶入風險檢查器」據此
+ * 決定官方限制的精確度(見 map/wiring/applyToChecker.ts 的 PanelSource)。
+ * 每一次側欄換內容都先重設成 selected(coordinator 的 setPanel),只有點地圖或 GPS 完成時
+ * 才設成 point——任何新入口預設就是保守的「已選場域資訊」。
+ */
+let panelSource: PanelSource = { kind: "selected" };
+
+/** 點座標查詢的命中 → PanelSource。只收幾何命中:低 zoom 點到的場域圖示(via: "icon")
+ *  座標不在範圍內,不能算進「此查詢點命中」。教學標記不是官方公告,也不收。 */
+function pointSource(point: [number, number], hits: ClickHit[]): PanelSource {
+  return {
+    kind: "point",
+    point,
+    hits: hits
+      .filter((hit) => (hit.kind === "zone" || hit.kind === "airspace") && hit.via === "geometry")
+      .map((hit) => ({ kind: hit.kind as "zone" | "airspace", id: hit.id })),
+    queriedAt: new Date().toISOString(),
+  };
+}
+
 /** 由 mountMap 設定。manifest 可能晚於地圖到達,資料橫幅的鮮度提示必須能事後補繪。 */
 let refreshMapDataStatus: (() => void) | null = null;
 
@@ -494,6 +516,8 @@ async function mountMap(data: MapData): Promise<void> {
       hasCaaLayer: caaCollection !== null,
     }),
     setPanel: (content) => {
+      // 側欄每換一次內容都先回到保守的 selected;點座標查詢會在 showHits 之後自己設回 point
+      panelSource = { kind: "selected" };
       if (content.kind === "empty") sheet.reset();
       else {
         sheet.setTitle(content.title, content.subtitle ?? null);
@@ -570,6 +594,8 @@ async function mountMap(data: MapData): Promise<void> {
     index,
     setDistrictSelectValue,
     zoneSourceUrl: zoneCollection.metadata.sourceUrl,
+    officialMapUrl: metadata.officialSnapshot.officialMapUrl,
+    getPanelSource: () => panelSource,
     setOfficialContext: (context) => {
       state.officialContext = context;
     },
@@ -595,8 +621,15 @@ async function mountMap(data: MapData): Promise<void> {
     officialMapUrl: metadata.officialSnapshot.officialMapUrl,
     zoneCountPhrase,
     setMarker: (point) => setGpsMarkerPoint(map, point),
-    beforeRender: () => sheet.showGps(),
+    beforeRender: () => {
+      panelSource = { kind: "selected" };
+      sheet.showGps();
+    },
     afterRender: () => sheet.updateScrollHints(),
+    // GPS 結果清單也有「帶入」鈕:那是點座標查詢的第二個入口(規則 20)
+    onResult: (point, query) => {
+      panelSource = pointSource(point, geometryHits(query, index));
+    },
   });
 
   createViewportPersistence(map, {
@@ -663,7 +696,7 @@ async function mountMap(data: MapData): Promise<void> {
         airspace: caaCollection?.features ?? null,
         districts: districtCollection.features,
       }),
-    onHits: (hits, district) => {
+    onHits: (hits, district, lngLat) => {
       if (hits.length === 0) {
         // 只點到行政區:沿用點行政區的行為(高亮 + fitBounds + 面板摘要)
         if (district) {
@@ -679,6 +712,8 @@ async function mountMap(data: MapData): Promise<void> {
         if (meta) map.flyTo({ center: meta.center, zoom: ZONE_DETAIL_MINZOOM + 1, duration: 600 });
       }
       coordinator.showHits(hits, district);
+      // showHits 經過 setPanel 時會重設成 selected,所以要在它之後才設回 point
+      panelSource = pointSource(lngLat, hits);
     },
   });
 

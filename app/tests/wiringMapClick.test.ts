@@ -75,7 +75,7 @@ describe("wireMapClick", () => {
   it("只命中行政區:hits 是空陣列、district 帶名字", () => {
     const { click, onHits } = setup([feat(IDS.districts, { name: "霧峰區" })]);
     click();
-    expect(onHits).toHaveBeenCalledWith([], "霧峰區");
+    expect(onHits).toHaveBeenCalledWith([], "霧峰區", [120.6, 24.2]);
   });
 
   it("命中場域 + 空域 + 行政區:hits 已排序且不含行政區,district 另外給", () => {
@@ -158,6 +158,6 @@ describe("wireMapClick(計畫 21:幾何命中不受圖層開關影響)", () => {
   it("幾何拿不到行政區(市界外)時退回 rendered 的行政區", () => {
     const { click, onHits } = setup([feat(IDS.districts, { name: "霧峰區" })], undefined, NO_GEOMETRY);
     click();
-    expect(onHits).toHaveBeenCalledWith([], "霧峰區");
+    expect(onHits).toHaveBeenCalledWith([], "霧峰區", [120.6, 24.2]);
   });
 });

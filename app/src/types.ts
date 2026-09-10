@@ -155,21 +155,48 @@ export interface QuizQuestion {
  * 保存在這裡,不經過 calculateRisk——那支是 legacy 逐位元保真的函式,不能動,
  * 而且把官方限制塞進分數也是錯的:分數再高也不等於公告,分數是 0 也不代表沒有公告。
  */
-export interface OfficialContext {
-  /** 目前只有市府場域有「帶入風險檢查器」按鈕;民航局空域與精確點位帶入是後續計畫的事。 */
-  source: "zone";
-  /** 「中157 高美重要濕地」——與側欄清單的 .hit__name 同一份組法(id + 空格 + name) */
+/**
+ * 計畫 22(A01):官方限制裡的一項。點座標查詢可能同時命中市府場域與民航局空域,
+ * 所以 OfficialContext 帶的是「一串」,不是單一場域。
+ */
+export interface OfficialContextEntry {
+  source: "zone" | "airspace";
+  /** 市府場域是「中303 大甲淨水廠」(id + 空格 + name,與側欄 .hit__name 同一份組法);民航局是空域名稱 */
   label: string;
-  /** 徽章文字,如「禁止飛航」「演習期間限制」 */
+  /** 徽章文字:市府是「禁止飛航」「演習期間限制」…;民航局是「紅區」「黃區」 */
   restriction: string;
   /** 徽章 class。由地圖端(map/badges.ts)決定並帶過來,避免 sections/ 反向依賴 map/ */
   badgeClass: string;
-  /**
-   * 這份資訊的精確度。selected-zone = 使用者選了一個場域,**不是**對實際起降座標做的
-   * 比對;文案必須說清楚,不能讓人以為已經確認過起降點。
-   */
-  precision: "selected-zone";
   sourceUrl: string;
-  /** 擷取時間(ISO)。查詢時間不是飛行許可有效期,後續的任務草稿(U10)要用它判斷新舊。 */
+  /** 連結文字(「臺中市政府公告」/「民航局即時狀態」),同樣由地圖端決定 */
+  sourceLabel: string;
+  /**
+   * 這一項的限制是否隨時生效。event = 演習或重大事件期間才適用;conditional = 有適用條件。
+   * 本站無法得知目前是否在期間內、條件是否成立,所以這兩種都要說「待確認」,
+   * 不能寫成已解除,也不能寫成永久禁止(02 文件 A01、T03)。
+   */
+  timing: "always" | "event" | "conditional";
+}
+
+/**
+ * 計畫 21(U02):使用者從地圖「帶入風險檢查器」時一起帶過來的官方限制。
+ *
+ * 為什麼要有這個:帶入之前側欄明明標著「禁止飛航」,帶入之後結果區只剩教學分數——
+ * 取消一個 checkbox 就變成 0 分「低風險」(2026-09-09 實測 中157 高美重要濕地)。
+ * 官方公告與教學分數是性質不同的兩種資訊,官方限制**並列**保存在這裡,不經過 calculateRisk。
+ *
+ * 計畫 22(A01)再分成兩種精確度:
+ * - "point":使用者在地圖上點了(或 GPS 定位了)一個座標,entries 是**該座標的全部幾何命中**。
+ *   2026-09-10 實測中303 範圍內的點命中 2 項(還有民航局 200 呎黃區)。
+ * - "selected-zone":使用者從選單或清單選了一個場域,entries 只有那一項,**不是**對實際起降點
+ *   的比對——文案必須說清楚,並給出「去點實際起降點」的下一步。
+ */
+export interface OfficialContext {
+  precision: "selected-zone" | "point";
+  /** precision === "point" 才有:[lon, lat] */
+  point?: [number, number];
+  /** 至少一項;selected-zone 就是那一項,point 依側欄清單的排序(嚴重度 → 面積小者優先) */
+  entries: OfficialContextEntry[];
+  /** 擷取時間(ISO)。查詢時間不是飛行許可有效期,任務草稿(計畫 22 Task 4)要用它判斷新舊。 */
   capturedAt: string;
 }

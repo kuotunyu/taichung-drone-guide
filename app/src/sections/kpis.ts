@@ -71,6 +71,10 @@ export function heroOfficialState(
   lastRisk: RiskResult | null,
   officialContext?: OfficialContext | null,
 ): string {
-  if (officialContext) return `已選場域:${officialContext.restriction}`;
+  if (officialContext && officialContext.entries.length > 0) {
+    return officialContext.precision === "point"
+      ? `查詢點命中 ${officialContext.entries.length} 項`
+      : `已選場域:${officialContext.entries[0]!.restriction}`;
+  }
   return lastRisk && lastRisk.flags.officialCheck ? "建議查詢" : "待查詢";
 }

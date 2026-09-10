@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
+import { jumpAndClick } from "./helpers/mapClick.ts";
 
 const KNOWN_VIOLATIONS: string[] = [];
 
@@ -131,5 +132,39 @@ test("帶入官方場域後的結果區無 critical/serious 違規(深淺兩色)
 
   await page.locator("#themeToggle").click();
   await expect(page.locator("#riskResult .official-context")).toBeVisible();
+  expect(await seriousViolations(page), "深色").toEqual([]);
+});
+
+// 計畫 22(A01):「此查詢點命中」的多項清單、查詢座標、演習期間的「待確認」註記——
+// 都只在點座標帶入之後才存在(規則 19 的 (c):條件式 UI 要先觸發再掃)。
+test("點座標帶入後的多項命中清單無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await jumpAndClick(page, { lon: 120.626902, lat: 24.339611 }, 15, [
+    { layer: "official-zones-fill", min: 1 },
+    { layer: "caa-airspace-fill", min: 1 },
+  ]);
+  await page.locator('#mapHitList details.hit[data-hit="zone:中303"] [data-apply-map-zone]').click();
+  await expect(page.locator("#riskResult .official-context__list li")).toHaveCount(2);
+
+  expect(await seriousViolations(page), "淺色").toEqual([]);
+  await page.locator("#themeToggle").click();
+  await expect(page.locator("#riskResult .official-context__list")).toBeVisible();
+  expect(await seriousViolations(page), "深色").toEqual([]);
+});
+
+test("演習期間「時段狀態待確認」註記無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await page.locator("#mapZoneSelect").selectOption("中509-1");
+  await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
+  await expect(page.locator("#riskResult .official-context__timing")).toBeVisible();
+
+  expect(await seriousViolations(page), "淺色").toEqual([]);
+  await page.locator("#themeToggle").click();
   expect(await seriousViolations(page), "深色").toEqual([]);
 });

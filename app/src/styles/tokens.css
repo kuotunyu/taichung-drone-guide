@@ -29,6 +29,10 @@
   --good: #147d3c;
   --warning: #bd770f;
   --danger: #ba3d35;
+  /* 計畫 22:「高」「限高」「黃區」徽章。原本在 base.css 寫死 #df6c12、深淺共用,對自身 13% 淡底色
+     只有 2.61–4.26:1。深淺各給一個值:淺色 #964408 最差 4.97:1、深色 #ff9a4d 最差 5.34:1,
+     小字的 4.5:1 與大字的 3:1 都過。 */
+  --high: #964408;
   --ink: #101918;
   --chart-track: rgba(20, 32, 30, 0.11);
   --radius: 8px;
@@ -75,6 +79,7 @@
   --good: #55d47d;
   --warning: #ffc15d;
   --danger: #ff746c;
+  --high: #ff9a4d;
   --ink: #f8fffc;
   --chart-track: rgba(238, 247, 244, 0.13);
   --runway: #0e1514;

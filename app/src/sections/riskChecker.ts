@@ -1,6 +1,6 @@
 // 原樣移植自 legacy app.js readRiskInput()/renderRiskResult()。
 import { badgeClass, escapeHtml } from "../core/utils.ts";
-import type { OfficialContext, RiskInput, RiskResult } from "../types.ts";
+import type { OfficialContext, OfficialContextEntry, RiskInput, RiskResult } from "../types.ts";
 
 export function readRiskInput(): RiskInput {
   return {
@@ -120,16 +120,70 @@ const EMPTY_RESULT_HTML =
  * 也刻意不寫成永久禁飛:restriction 由呼叫端帶原本的分類文字過來(禁止飛航 / 限高 /
  * 演習期間限制…),不在這裡改寫。
  */
+const TIMING_NOTES: Record<OfficialContextEntry["timing"], string> = {
+  always: "",
+  event: "時段狀態待確認:演習或重大事件期間才適用,本站無法得知目前是否在期間內。",
+  conditional: "有條件限制,請確認公告適用條件。",
+};
+
+function entryHtml(entry: OfficialContextEntry): string {
+  const note = TIMING_NOTES[entry.timing];
+  return (
+    `<strong>${escapeHtml(entry.label)}</strong> ` +
+    `<span class="${escapeHtml(entry.badgeClass)}">${escapeHtml(entry.restriction)}</span> ` +
+    `<a href="${escapeHtml(entry.sourceUrl)}" target="_blank" rel="noopener">${escapeHtml(entry.sourceLabel)}</a>` +
+    (note ? `<span class="official-context__timing">${escapeHtml(note)}</span>` : "")
+  );
+}
+
+/** 「24.33961, 120.62690」——與 GPS 結果的「查詢座標」同一種寫法(緯度在前) */
+function formatPoint(point: [number, number]): string {
+  return `${point[1].toFixed(5)}, ${point[0].toFixed(5)}`;
+}
+
+function formatClock(iso: string): string {
+  const date = new Date(iso);
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+/**
+ * 計畫 21(U02):官方限制區塊。放在分數環**之前**——使用者第一眼該看到的是官方公告
+ * 怎麼說,不是教學分數。
+ *
+ * 計畫 22(A01)分成兩種說法:
+ * - point:「此查詢點命中 N 項公告」,帶座標與查詢時間,列出**全部**命中(市府與民航局各自標示來源)。
+ * - selected-zone:「官方限制(已選場域資訊)」,明說不是實際起降座標的比對,並給出下一步。
+ *
+ * 文案不得出現「可以飛」「合法」,連否定句也不行(ROADMAP 規則 2,守門測試逐字比對)。
+ * 演習期間與有條件的限制說「待確認」,不改寫成已解除或永久禁止。
+ */
 export function buildOfficialContextHtml(context: OfficialContext | null | undefined): string {
-  if (!context) return "";
+  if (!context || context.entries.length === 0) return "";
+  const notice = '<p class="notice">下方的條件提示分數不代表官方限制已解除。</p>';
+
+  if (context.precision === "point" && context.point) {
+    return (
+      '<section class="official-context" aria-labelledby="officialContextTitle">' +
+      `<h3 id="officialContextTitle">此查詢點命中 ${context.entries.length} 項公告</h3>` +
+      `<p class="official-context__where">查詢座標 ${escapeHtml(formatPoint(context.point))}` +
+      `(查詢時間 ${escapeHtml(formatClock(context.capturedAt))})</p>` +
+      '<ul class="official-context__list">' +
+      context.entries.map((entry) => `<li>${entryHtml(entry)}</li>`).join("") +
+      "</ul>" +
+      "<p>請先確認最新公告與適用程序;臨時管制與現場管理規定不在本站比對範圍內。</p>" +
+      notice +
+      "</section>"
+    );
+  }
+
+  const [entry] = context.entries;
   return (
     '<section class="official-context" aria-labelledby="officialContextTitle">' +
-    "<h3 id=\"officialContextTitle\">官方限制(已選場域資訊)</h3>" +
-    `<p class="official-context__zone"><strong>${escapeHtml(context.label)}</strong> ` +
-    `<span class="${escapeHtml(context.badgeClass)}">${escapeHtml(context.restriction)}</span></p>` +
-    "<p>這是所選場域的公告資訊,不是實際起降座標的比對;請先確認最新公告與適用程序。" +
-    `<a href="${escapeHtml(context.sourceUrl)}" target="_blank" rel="noopener">臺中市政府公告</a></p>` +
-    '<p class="notice">下方的條件提示分數不代表官方限制已解除。</p>' +
+    '<h3 id="officialContextTitle">官方限制(已選場域資訊)</h3>' +
+    `<p class="official-context__zone">${entryHtml(entry!)}</p>` +
+    "<p>這是所選場域的公告資訊,不是實際起降座標的比對;請先確認最新公告與適用程序。</p>" +
+    '<p class="official-context__next">在地圖上點選實際起降點,可比對該點所有重疊的範圍(含民航局空域)。</p>' +
+    notice +
     "</section>"
   );
 }
