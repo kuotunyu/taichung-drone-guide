@@ -41,6 +41,8 @@ import { buildInsightCards, computeInsights } from "../src/sections/insights.ts"
 import { computeStaticContent } from "../src/sections/staticContent.ts";
 import type { TableState } from "../src/core/store.ts";
 import fixtureJson from "./fixtures/legacy-sections.fixture.json";
+import contentTextFixes from "../scripts/content-text-fixes.json";
+import { escapeHtml } from "../src/core/utils.ts";
 
 // fixture 內容是異質的互動情境快照(每個 key 結構不同),用 unknown 取代 any 較嚴謹,
 // 但逐一定型的效益低於維護成本——測試檔本身不對外輸出,允許在此邊界放寬。
@@ -64,6 +66,19 @@ const LEGACY_SOURCE_NAME = "交通部民用航空局：一般民眾遙控無人�
 const FIXED_SOURCE_NAME = "交通部民用航空局：遙控無人機註冊與操作證篇";
 const withFixedSourceName = (legacyHtml: string): string =>
   legacyHtml.split(LEGACY_SOURCE_NAME).join(FIXED_SOURCE_NAME);
+
+/**
+ * 規則 4 的例外之三(計畫 22 Task 5):legacy 的教學文案說高度超過 120 公尺「會被判定為高風險」,
+ * 計分實際是 30 分「中」——**預期值本身錯了**。修正做在抽取腳本的邊界
+ * (scripts/content-text-fixes.json,extract-legacy-content.mjs 讀它),這裡讀同一份把 fixture 的
+ * 這幾處正規化,其餘仍逐位元相同。兩處都在 fixture 裡出現過的地方:法規卡片、測驗表單、
+ * 答錯時的測驗結果(會重印題目)。tests/teachingCopy.test.ts 另外釘住改前與改後的文字。
+ */
+const withFixedTeachingCopy = (legacyHtml: string): string =>
+  contentTextFixes.fixes.reduce(
+    (html, fix) => html.split(escapeHtml(fix.before)).join(escapeHtml(fix.after)),
+    legacyHtml,
+  );
 
 /**
  * KPI 六張卡中,第 2 張(官方禁限區)的標籤與數值已改為 manifest 驅動,
@@ -235,7 +250,8 @@ describe("riskChecker(空狀態)", () => {
 
 describe("ruleCards", () => {
   it("14 條法規卡片與 legacy 一致", () => {
-    expect(buildRuleCards(droneRules)).toBe(fixture.initial.ruleCards);
+    // 除了計畫 22 刻意修正的 400 呎卡片說明,其餘逐位元相同
+    expect(buildRuleCards(droneRules)).toBe(withFixedTeachingCopy(fixture.initial.ruleCards));
   });
 });
 
@@ -309,7 +325,7 @@ describe("scenarios(25 筆情境,3 種排序)", () => {
 
 describe("quiz(表單 + 評分)", () => {
   it("表單初始輸出與 legacy 一致", () => {
-    expect(buildQuizForm(quizQuestions)).toBe(fixture.initial.quizForm);
+    expect(buildQuizForm(quizQuestions)).toBe(withFixedTeachingCopy(fixture.initial.quizForm));
   });
 
   it("全對", () => {
@@ -321,7 +337,7 @@ describe("quiz(表單 + 評分)", () => {
 
   it("部分錯(對照 fixture 紀錄的錯誤答案組合)", () => {
     const result = gradeQuiz(quizQuestions, fixture.afterQuizPartialWrong.wrongAnswers);
-    expect(buildQuizResult(result)).toBe(fixture.afterQuizPartialWrong.quizResult);
+    expect(buildQuizResult(result)).toBe(withFixedTeachingCopy(fixture.afterQuizPartialWrong.quizResult));
   });
 });
 

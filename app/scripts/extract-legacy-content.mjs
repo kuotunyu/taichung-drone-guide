@@ -17,6 +17,10 @@
 //   但那個網址實際上是「第99條之14…」旁邊的「第99條之10 註冊與操作證篇」;真正的
 //   「一般民眾常見問題」是 a=3005。標籤錯會讓使用者點進去找不到他被告知的東西。
 //   見下方 SOURCE_NAME_FIXES / EXTRA_SOURCES。
+//
+//   教學文案(2026-09-10,計畫 22 Task 5):legacy 說高度超過 120 公尺「會被判定為高風險」,
+//   計分實際只加 30 分(單獨一項是「中」)。修正表在 scripts/content-text-fixes.json,
+//   測試讀同一份——修正前後的文字只存在那一個地方。見下方 CONTENT_TEXT_FIXES。
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -76,6 +80,19 @@ D.droneRules = D.droneRules.map((rule) =>
 );
 // a=3005 在 legacy 完全沒有出現過;補一筆,「常見問題」才有真正指得到的地方
 D.metadata.sources = [...D.metadata.sources, ...EXTRA_SOURCES];
+
+// ---- 教學文案修正(計畫 22 Task 5,見檔頭)----
+// legacy 原文必須逐字等於 before 才套用;對不上就中止——寧可重生失敗,也不要悄悄漏套、
+// 把「超過 120 公尺會被判定為高風險」倒灌回來。
+const CONTENT_TEXT_FIXES = JSON.parse(readFileSync(resolve(here, "content-text-fixes.json"), "utf8")).fixes;
+for (const fix of CONTENT_TEXT_FIXES) {
+  const item = D[fix.collection]?.find((entry) => entry.id === fix.id);
+  if (!item) throw new Error(`CONTENT_TEXT_FIXES:${fix.collection} 找不到 ${fix.id}`);
+  if (item[fix.field] !== fix.before) {
+    throw new Error(`CONTENT_TEXT_FIXES:${fix.id}.${fix.field} 的 legacy 原文與 before 不同,請先核對`);
+  }
+  item[fix.field] = fix.after;
+}
 
 const scenariosWithoutStale = D.flightScenarios.map((scenario) => {
   const { riskScore, ...rest } = scenario;
