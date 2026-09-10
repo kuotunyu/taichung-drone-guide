@@ -95,17 +95,21 @@ import { loadMapState, saveMapState } from "./map/mapState.ts";
 
 import { buildExtraKpiCards, buildKpiCards, computeKpiCards, heroOfficialState } from "./sections/kpis.ts";
 import {
+  applyRestoredNote,
   applyStaleMarks,
   buildInvalidRiskResult,
   buildRiskResult,
   isLocationStale,
   isRiskInputStale,
+  readRiskFormDraft,
   readRiskInput,
   renderRiskSuggestions,
   SUGGESTIBLE_FIELDS,
   validateRiskFormValues,
+  writeRiskFormDraft,
   type RiskFieldError,
 } from "./sections/riskChecker.ts";
+import { clearTaskDraft, loadTaskDraft, saveTaskDraft } from "./core/taskDraft.ts";
 import {
   buildTopZonesList,
   buildZoneTableRows,
@@ -179,6 +183,8 @@ function init(): void {
   populateFormOptions();
   renderStaticContent();
   bindEvents();
+  // 計畫 22(A03):從 /rules 等頁面回來時還原當次任務。要在選項填好之後、第一次渲染之前。
+  restoreTaskDraft();
   renderAll();
   perfMark("sections:sync-done");
   // manifest 是版次的唯一真相來源,但它是非同步的。先以「載入中」渲染一次,
@@ -269,8 +275,8 @@ function renderKpisSection(): void {
 // ---- 風險檢查器 ----
 function renderRiskResultSection(): void {
   setHtml("riskResult", buildRiskResult(state.lastRisk, state.officialContext));
-  // 整個重畫會洗掉過期標記;照目前的狀態補回去,任何重畫的入口都不會讓標記悄悄消失
-  applyCurrentStaleMarks();
+  // 整個重畫會洗掉過期標記與「已恢復」;照目前的狀態補回去,任何重畫的入口都不會讓它們悄悄消失
+  applyResultNotices();
 }
 
 /**
@@ -286,8 +292,50 @@ function updateStaleFlags(): boolean {
   return changed;
 }
 
-function applyCurrentStaleMarks(): void {
-  applyStaleMarks(byId("riskResult"), { risk: state.riskStale, location: state.locationStale });
+/** 結果區上那幾行依狀態而定的提示:過期標記(Task 3)與「已恢復本次任務」(Task 4) */
+function applyResultNotices(): void {
+  const result = byId("riskResult");
+  applyStaleMarks(result, { risk: state.riskStale, location: state.locationStale });
+  applyRestoredNote(result, state.restoredDraftAt);
+}
+
+// ---- 計畫 22(A03):當次任務跨頁保存 ----
+
+/** 每次重算與每次表單變動之後存一次。存的是**表單上看到的值**與**算出目前結果的那份值**。 */
+function saveCurrentTaskDraft(): void {
+  saveTaskDraft({
+    schemaVersion: 1,
+    savedAt: new Date().toISOString(),
+    form: readRiskFormDraft(),
+    computedFrom: state.lastRisk ? state.lastRiskInput : null,
+    officialContext: state.officialContext,
+    suggestion: state.suggestion,
+  });
+}
+
+/**
+ * 首頁載入時有草稿就還原:表單、官方限制、建議,以及「算出上一次結果的那份值」。
+ *
+ * 結果是用 computedFrom **重算**的(不存分數本身——規則換版後拿到的是依現行規則的分數),
+ * 而不是用目前的表單重算:使用者離開前改了重量但沒送出,回來時要看到的是「條件已變更」
+ * 與上一次的分數,不是一個他沒按過的新分數。之後的過期比較(Task 3)照常運作。
+ */
+function restoreTaskDraft(): void {
+  const draft = loadTaskDraft();
+  if (!draft) return;
+  if (!writeRiskFormDraft(draft.form)) {
+    clearTaskDraft();
+    return;
+  }
+  state.officialContext = draft.officialContext;
+  state.suggestion = draft.suggestion;
+  renderRiskSuggestions(draft.suggestion);
+  if (draft.computedFrom) {
+    state.lastRisk = calculateRisk(draft.computedFrom, demoZones);
+    state.lastRiskInput = { ...draft.computedFrom };
+  }
+  state.restoredDraftAt = draft.savedAt;
+  updateStaleFlags();
 }
 
 // 計畫 21(U03):欄位錯誤的呈現。判定本身是純函式(validateRiskFormValues),
@@ -340,6 +388,8 @@ function recomputeRisk(options: { focusFirstError: boolean }): void {
     state.lastRisk = calculateRisk(input, demoZones);
     state.lastRiskInput = { ...input };
   }
+  // 重新計算過,就不再是「剛還原的那份」
+  state.restoredDraftAt = null;
   // 計畫 22(A08):先把過期旗標算好再畫——畫的時候就照新狀態標,不會先插一個舊標記又拿掉。
   // 分數剛從目前的表單算出來,所以結果不過期;地點過期**不因重算而消失**(重算分數不會讓
   // 舊地點變成新地點),重畫之後照樣補上。
@@ -348,10 +398,11 @@ function recomputeRisk(options: { focusFirstError: boolean }): void {
     renderRiskResultSection();
   } else {
     setHtml("riskResult", buildInvalidRiskResult(state.officialContext));
-    applyCurrentStaleMarks();
+    applyResultNotices();
   }
   renderKpisSection();
   renderInsightsSection();
+  saveCurrentTaskDraft();
 }
 
 // ---- 臺中風險場域分析 ----
@@ -833,8 +884,12 @@ function bindEvents(): void {
   // 帶入之後一定重算,重算會拿新的表單值當基準。
   const onRiskFormEdited = (): void => {
     const changed = updateStaleFlags();
+    // 使用者接著動了表單:「已恢復本次任務」已經說完它要說的
+    state.restoredDraftAt = null;
     // applyStaleMarks 只在標記真的要變時才動 DOM(#riskResult 是 aria-live,不能每打一個字就重插)
-    applyCurrentStaleMarks();
+    applyResultNotices();
+    // 還沒送出的修改也要存:離開再回來時,表單要是使用者離開前看到的樣子(計畫 22 Task 4)
+    saveCurrentTaskDraft();
     if (!changed) return;
     renderKpisSection();
     renderInsightsSection();

@@ -2248,3 +2248,10 @@ td {
 .official-context .official-context__stale {
   margin: 0 0 8px;
 }
+
+/* 計畫 22(A03):從其他頁面回來、當次任務還原之後的一行。是資訊,不是警告——用 --muted,不用警告色。 */
+.risk-result .task-restored {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 0.94rem;
+}

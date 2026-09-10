@@ -1,6 +1,7 @@
 // 原樣移植自 legacy app.js readRiskInput()/renderRiskResult()。
 import { badgeClass, escapeHtml } from "../core/utils.ts";
 import type { OfficialContext, OfficialContextEntry, RiskInput, RiskResult } from "../types.ts";
+import type { TaskDraftForm } from "../core/taskDraft.ts";
 
 export function readRiskInput(): RiskInput {
   return {
@@ -378,4 +379,75 @@ export function applyStaleMarks(container: HTMLElement, stale: { risk: boolean; 
     locationNotice.remove();
   }
   official?.classList.toggle("is-stale", stale.location);
+}
+
+// ---- 計畫 22(A03):當次任務跨頁保存(草稿本身在 core/taskDraft.ts)----
+
+const DRAFT_CHECKBOXES = {
+  isNight: "nightInput",
+  nearCrowd: "crowdInput",
+  nearBuilding: "buildingInput",
+  nearRoad: "roadInput",
+  nearAirport: "airportInput",
+  isOrganizationUse: "organizationInput",
+} as const satisfies Record<string, string>;
+
+function field<T extends HTMLElement>(id: string): T {
+  return document.getElementById(id) as T;
+}
+
+/** 表單上看到的值。與 readRiskInput 不同:重量與高度是原字串,不轉成數字(空白就是空白)。 */
+export function readRiskFormDraft(): TaskDraftForm {
+  return {
+    district: field<HTMLSelectElement>("districtInput").value,
+    purpose: field<HTMLSelectElement>("purposeInput").value,
+    weight: field<HTMLInputElement>("weightInput").value,
+    altitude: field<HTMLInputElement>("altitudeInput").value,
+    isNight: field<HTMLInputElement>(DRAFT_CHECKBOXES.isNight).checked,
+    nearCrowd: field<HTMLInputElement>(DRAFT_CHECKBOXES.nearCrowd).checked,
+    nearBuilding: field<HTMLInputElement>(DRAFT_CHECKBOXES.nearBuilding).checked,
+    nearRoad: field<HTMLInputElement>(DRAFT_CHECKBOXES.nearRoad).checked,
+    nearAirport: field<HTMLInputElement>(DRAFT_CHECKBOXES.nearAirport).checked,
+    isOrganizationUse: field<HTMLInputElement>(DRAFT_CHECKBOXES.isOrganizationUse).checked,
+  };
+}
+
+/**
+ * 把草稿的值寫回表單。**不觸發事件**(程式設值),呼叫端寫完之後自己重畫。
+ * 行政區或用途已不在選項裡(資料換版):回 false,呼叫端應丟掉整份草稿——
+ * select 設不存在的值會變成空白,帶著一個空白行政區還原比從預設值開始更糟。
+ */
+export function writeRiskFormDraft(form: TaskDraftForm): boolean {
+  const district = field<HTMLSelectElement>("districtInput");
+  const purpose = field<HTMLSelectElement>("purposeInput");
+  const options = (select: HTMLSelectElement) => Array.from(select.options, (option) => option.value);
+  if (!options(district).includes(form.district) || !options(purpose).includes(form.purpose)) return false;
+  district.value = form.district;
+  purpose.value = form.purpose;
+  field<HTMLInputElement>("weightInput").value = form.weight;
+  field<HTMLInputElement>("altitudeInput").value = form.altitude;
+  (Object.keys(DRAFT_CHECKBOXES) as (keyof typeof DRAFT_CHECKBOXES)[]).forEach((key) => {
+    field<HTMLInputElement>(DRAFT_CHECKBOXES[key]).checked = form[key];
+  });
+  return true;
+}
+
+export function restoredNoteText(savedAt: string): string {
+  return `已恢復本次任務(更新於 ${formatClock(savedAt)})。`;
+}
+
+/**
+ * 從其他頁面回來、草稿還原之後,結果區最上方一行「已恢復本次任務(更新於 HH:MM)」。
+ * 使用者接著改任何一格或重新計算,這一行就拿掉(傳 null)。同 applyStaleMarks:只在要變時才動 DOM。
+ */
+export function applyRestoredNote(container: HTMLElement, savedAt: string | null): void {
+  const existing = container.querySelector(".task-restored");
+  if (savedAt && !existing) {
+    const note = document.createElement("p");
+    note.className = "task-restored";
+    note.textContent = restoredNoteText(savedAt);
+    container.prepend(note);
+  } else if (!savedAt && existing) {
+    existing.remove();
+  }
 }

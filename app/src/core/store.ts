@@ -24,8 +24,8 @@ export interface AppState {
   lastRisk: RiskResult | null;
   /**
    * 計畫 21(U02):從地圖帶入的官方限制,與 lastRisk 並列而不是塞進它。
-   * 本輪刻意**不**持久化——它綁在「這一次的任務」上,跨天殘留反而危險;
-   * 真正的任務草稿是後續計畫(U10)的事。
+   * 不進 localStorage——它綁在「這一次的任務」上,跨天殘留反而危險。計畫 22 Task 4 起
+   * 隨當次任務草稿存進 sessionStorage(core/taskDraft.ts),分頁關掉就清。
    */
   officialContext: OfficialContext | null;
   /**
@@ -41,6 +41,11 @@ export interface AppState {
   lastRiskInput: RiskInput | null;
   riskStale: boolean;
   locationStale: boolean;
+  /**
+   * 計畫 22(A03):這次載入是從草稿還原的,草稿存於何時(ISO)。結果區最上方據此顯示
+   * 「已恢復本次任務(更新於 HH:MM)」;使用者接著改任何一格或重新計算就清成 null。
+   */
+  restoredDraftAt: string | null;
   checkedItems: Set<string>;
   /** 目前套用行政區/類型/風險篩選後的場域清單,供「匯出目前篩選 CSV」使用。 */
   filteredZones: DemoZone[];
@@ -56,6 +61,7 @@ export function createInitialState(): AppState {
     lastRiskInput: null,
     riskStale: false,
     locationStale: false,
+    restoredDraftAt: null,
     checkedItems: new Set(getStorage<string[]>(STORAGE_KEYS.checklist, [])),
     filteredZones: [],
     activeTable: "rules",

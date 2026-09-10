@@ -205,3 +205,26 @@ test("結果過期與地點過期的提示無 critical/serious 違規(深淺兩�
   await expect(page.locator("#riskResult .result-stale")).toBeVisible();
   expect(await seriousViolations(page), "深色").toEqual([]);
 });
+
+// 計畫 22(A03):「已恢復本次任務」只在從其他頁面回來、草稿還原之後才出現(規則 19 的 (c))。
+test("從其他頁面回來後的「已恢復本次任務」無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await page.locator("#mapZoneSelect").selectOption("中157");
+  await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
+  await page.locator(".quick-nav a", { hasText: "法規" }).click();
+  await expect(page).toHaveURL(/\/rules$/);
+  await page.locator(".quick-nav a", { hasText: "風險檢查" }).click();
+  await expect(page).toHaveURL(/\/#risk-checker$/);
+  // 不用 waitForAppReady:它等側欄出現「點地圖任一處查詢」,而地圖視角(localStorage)會把
+  // 剛才選的場域還原到側欄。等地圖區最後插入的圖層開關就好,掃描時版面才不會還在動。
+  await page.waitForSelector("#mapLayerToggles input", { state: "attached" });
+  await expect(page.locator("#riskResult .task-restored")).toBeVisible();
+
+  expect(await seriousViolations(page), "淺色").toEqual([]);
+  await page.locator("#themeToggle").click();
+  await expect(page.locator("#riskResult .task-restored")).toBeVisible();
+  expect(await seriousViolations(page), "深色").toEqual([]);
+});
