@@ -1,8 +1,12 @@
 // 「這一點適用 N 項範圍」清單的純函式(規格 §5.2)。
 // 重點契約:排序、預設只展開第一項、關鍵事實只用資料裡有的東西、行政區是純文字不是膠囊、
 // 免責聲明不在清單裡(它在側欄 foot 只出現一次)、任何情況不出現准駁用語。
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { CaaAirspaceFeature, OfficialZoneFeature, RiskPointFeature } from "../src/data/schema.ts";
+import { officialZoneCollectionSchema } from "../src/data/schema.ts";
 import {
   airspaceKeyFact,
   buildAirspaceHitItem,
@@ -19,6 +23,7 @@ import {
   ZONE_SOURCE_LINK_TEXT,
   countPhrase,
   HEAD_SUBTITLE_BY_KIND,
+  zoneDisplayName,
 } from "../src/map/hitList.ts";
 
 const NL = String.fromCharCode(10);
@@ -248,5 +253,48 @@ describe("計畫 19:清單的密度", () => {
     expect(html).not.toContain("hit-list__count");
     expect(countPhrase(4)).toBe("這一點適用 4 項範圍");
     expect(HEAD_SUBTITLE_BY_KIND.zone).toBe("市府公告場域");
+  });
+});
+
+// 計畫 22:8 個特殊場域的 name 本身就以 id 開頭,原本拼成「高鐵-臺中 高鐵-臺中」
+describe("zoneDisplayName", () => {
+  it("一般場域:id 與 name 以空格相接", () => {
+    expect(zoneDisplayName("中303", "大甲淨水廠")).toBe("中303 大甲淨水廠");
+  });
+  it("id 與 name 相同的特殊場域:只出現一次", () => {
+    expect(zoneDisplayName("高鐵-臺中", "高鐵-臺中")).toBe("高鐵-臺中");
+    expect(zoneDisplayName("高速公路兩側範圍(中區)5", "高速公路兩側範圍(中區)5")).toBe("高速公路兩側範圍(中區)5");
+  });
+  it("name 以 id 開頭再加註:只顯示 name", () => {
+    expect(
+      zoneDisplayName("高速公路兩側範圍(中區)1-4", "高速公路兩側範圍(中區)1-4(官方檔案未區分個別項次範圍)"),
+    ).toBe("高速公路兩側範圍(中區)1-4(官方檔案未區分個別項次範圍)");
+  });
+  it("id 後面緊接數字不算:中1 + 中10號公園 保留 id,免得被看成中10", () => {
+    expect(zoneDisplayName("中1", "中10號公園")).toBe("中1 中10號公園");
+  });
+});
+
+describe("zoneDisplayName 對全部 514 個真實場域", () => {
+  const zones = officialZoneCollectionSchema.parse(
+    JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../public/data/no-fly-zones.geojson"), "utf-8")),
+  ).features.map((feature) => feature.properties);
+
+  it("沒有任何顯示名稱把同一段字重複兩次", () => {
+    const repeated = zones
+      .map((zone) => zoneDisplayName(zone.id, zone.name))
+      .filter((text) => {
+        const [head = "", ...rest] = text.split(" ");
+        return rest.length > 0 && rest.join(" ").startsWith(head);
+      });
+    expect(repeated).toEqual([]);
+  });
+
+  it("「中」編號的場域一律保留編號(2026-09-10 實測 506 個)", () => {
+    const numbered = zones.filter((zone) => zone.id.startsWith("中"));
+    expect(numbered.length).toBeGreaterThan(500);
+    for (const zone of numbered) {
+      expect(zoneDisplayName(zone.id, zone.name).startsWith(`${zone.id} `), zone.id).toBe(true);
+    }
   });
 });

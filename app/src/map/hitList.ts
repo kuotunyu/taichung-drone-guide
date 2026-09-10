@@ -22,6 +22,23 @@ const KEY_FACT_MAX = 24;
 export const ZONE_SOURCE_LINK_TEXT = "臺中市政府公告";
 export const OFFICIAL_MAP_LINK_TEXT = "民航局即時狀態";
 
+/**
+ * 場域的顯示名稱:「中303 大甲淨水廠」。計畫 22 抽出來,側欄清單、場域下拉、帶入後的
+ * 官方限制與建議說明共用這一份。
+ *
+ * 8 個不是「中」編號的特殊場域,name 本身就以 id 開頭:7 個完全相同(高鐵-臺中、臺鐵-臺中、
+ * 公路局臺61/63/74-臺中、高速公路兩側範圍(中區)5/6),1 個在後面加註
+ * (高速公路兩側範圍(中區)1-4(官方檔案未區分個別項次範圍))。原本一律拼成
+ * 「高鐵-臺中 高鐵-臺中」,側欄從計畫 18 起、下拉從更早就一直這樣顯示。
+ *
+ * 「id 後面緊接數字」不算以 id 開頭:假設哪天有 id「中1」、name「中10號公園」,
+ * 省掉 id 會讓人以為它是中10。
+ */
+export function zoneDisplayName(id: string, name: string): string {
+  const rest = name.startsWith(id) ? name.slice(id.length) : null;
+  return rest !== null && !/^\d/.test(rest) ? name : `${id} ${name}`;
+}
+
 /** 506 處 prohibited 裡 504 處的 restrictionText 第一句就是這句;徽章已寫「禁止飛航」,再印是冗餘。 */
 const GENERIC_PROHIBITED_SENTENCE = "本區禁止遙控無人機飛航活動";
 
@@ -136,7 +153,7 @@ export function buildZoneHitItem(
     specificity: meta.specificity,
     badgeClass: RESTRICTION_BADGE_CLASS[properties.restriction],
     badgeLabel: RESTRICTION_LABELS[properties.restriction],
-    name: `${properties.id} ${properties.name}`,
+    name: zoneDisplayName(properties.id, properties.name),
     keyFact: zoneKeyFact(properties),
     bodyHtml,
   };

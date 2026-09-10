@@ -442,6 +442,15 @@ describe("buildZoneSelectOptionsHtml", () => {
     expect(html).not.toContain("交通部民航局空域");
   });
 
+  it("計畫 22:id 與 name 相同的特殊場域,選項文字只出現一次(與側欄清單同一份 zoneDisplayName)", () => {
+    const html = buildZoneSelectOptionsHtml(
+      [{ properties: { id: "高鐵-臺中", name: "高鐵-臺中", district: "大雅區" } }] as never,
+      [],
+    );
+    expect(html).toContain('<option value="高鐵-臺中">高鐵-臺中</option>');
+    expect(html).not.toContain("高鐵-臺中 高鐵-臺中");
+  });
+
   it("HTML escape", () => {
     const html = buildZoneSelectOptionsHtml(
       [{ properties: { id: "中9", name: "<b>x</b>", district: "西屯區" } }] as never,

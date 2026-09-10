@@ -107,6 +107,67 @@ export const RISK_INVALID_RESULT_HTML =
   '<p class="notice">請先修正上面標示的欄位,再產生風險檢查結果。</p>' +
   '<p class="muted">沒有填寫的條件不會被當成 0 分。</p>';
 
+/**
+ * 計畫 22(A03):地圖「帶入」時不再替使用者勾環境條件,改成列出「建議確認」。
+ *
+ * 改前 wiring/applyToChecker.ts 把推測結果直接寫進勾選框。場域的推測文字又包含公告原文,
+ * 而公告原文幾乎都是「本區禁止遙控無人機飛航活動」——legacy 正規表示式把「活動」當成人群
+ * 活動,**514 個場域 100% 會被勾「靠近人群」**(2026-09-10 實測,505 個只因為這四個字)。
+ * 就算只用名稱推測也還有「陸軍新社機場禁止活動區」這種誤判,所以推測只能當建議,
+ * 由使用者確認現場之後自己勾(02 文件 A03:推薦值不等於已確認事實)。
+ */
+export type SuggestibleField = "nightInput" | "crowdInput" | "buildingInput" | "roadInput" | "airportInput";
+
+export interface RiskSuggestion {
+  fields: SuggestibleField[];
+  /** 推測依據,一句話:「依場域「中303 大甲淨水廠」的名稱推測」 */
+  basis: string;
+}
+
+const FIELD_BY_FLAG: Record<keyof InferredRiskFlags, SuggestibleField> = {
+  isNight: "nightInput",
+  nearCrowd: "crowdInput",
+  nearBuilding: "buildingInput",
+  nearRoad: "roadInput",
+  nearAirport: "airportInput",
+};
+
+/** 推測結果 → 要標「建議確認」的欄位,順序與表單上的勾選框一致。 */
+export function suggestionFields(flags: InferredRiskFlags): SuggestibleField[] {
+  const order: (keyof InferredRiskFlags)[] = ["isNight", "nearCrowd", "nearBuilding", "nearRoad", "nearAirport"];
+  return order.filter((flag) => flags[flag]).map((flag) => FIELD_BY_FLAG[flag]);
+}
+
+export const SUGGESTIBLE_FIELDS: readonly SuggestibleField[] = Object.values(FIELD_BY_FLAG);
+
+/**
+ * 把建議畫到表單上:勾選框旁的「建議確認」標記,加上表單下方一行說明推測依據。
+ * **不改變任何勾選狀態。** 傳 null 就全部清掉。
+ */
+export function renderRiskSuggestions(suggestion: RiskSuggestion | null): void {
+  SUGGESTIBLE_FIELDS.forEach((field) => {
+    const label = document.getElementById(field)?.closest("label");
+    label?.querySelector(".field-suggestion")?.remove();
+    if (label && suggestion?.fields.includes(field)) {
+      const mark = document.createElement("span");
+      mark.className = "field-suggestion";
+      mark.textContent = "建議確認";
+      // 放進文字 span 裡面、跟著文字一起換行。放在 label 底下會變成 flex 的第三個子項,
+      // 與文字搶同一列寬度——「靠近道路、鐵路、捷運或高架道路」被擠成 5 行(2026-09-10 截圖)。
+      (label.querySelector("span:not(.field-suggestion)") ?? label).append(mark);
+    }
+  });
+  const note = document.getElementById("riskSuggestionNote");
+  if (!note) return;
+  if (suggestion && suggestion.fields.length > 0) {
+    note.textContent = `${suggestion.basis},請依現場實際情況自行勾選。標為「建議確認」的項目尚未勾選,不計入分數。`;
+    note.hidden = false;
+  } else {
+    note.textContent = "";
+    note.hidden = true;
+  }
+}
+
 const EMPTY_RESULT_HTML =
   '<p class="muted">尚未產生結果。請輸入任務條件後產生風險檢查。</p>' +
   '<p class="notice">本工具不會輸出「可以飛」或「合法飛」結論，只提供風險提示。</p>';
@@ -205,16 +266,21 @@ export function buildRiskResult(risk: RiskResult | null, officialContext?: Offic
     { label: "活動申請", value: risk.flags.application ? "可能需要申請" : "依場域確認" },
   ];
 
-  const matched = risk.matchedZones.length
-    ? "<h3>相關 demo 場域提示</h3><ul class=\"reason-list\">" +
-      risk.matchedZones
-        .map(
-          (zone) =>
-            `<li><strong>${escapeHtml(zone.name)}</strong><br><span class="${badgeClass(zone.riskLevel)}">${escapeHtml(zone.riskLevel)}</span> ${escapeHtml(zone.suggestedAction)}</li>`,
-        )
-        .join("") +
-      "</ul>"
-    : "";
+  const matchedItems = risk.matchedZones
+    .map(
+      (zone) =>
+        `<li><strong>${escapeHtml(zone.name)}</strong><br><span class="${badgeClass(zone.riskLevel)}">${escapeHtml(zone.riskLevel)}</span> ${escapeHtml(zone.suggestedAction)}</li>`,
+    )
+    .join("");
+  // 計畫 22(A03):有選定地點時,同區的 demo 場域收進一個說清楚「不描述目前選定場域」的
+  // 收合區塊——改前它與官方限制並排,「大甲鎮瀾宮周邊活動區 極高」看起來像在描述大甲淨水廠。
+  // 沒有 officialContext 時輸出與 legacy 逐位元相同(tests/sections.test.ts 的保真比對)。
+  const matched = !risk.matchedZones.length
+    ? ""
+    : officialContext
+      ? '<details class="demo-zones"><summary>同區教學案例(不描述目前選定的場域)</summary>' +
+        `<ul class="reason-list">${matchedItems}</ul></details>`
+      : "<h3>相關 demo 場域提示</h3><ul class=\"reason-list\">" + matchedItems + "</ul>";
 
   return (
     official +

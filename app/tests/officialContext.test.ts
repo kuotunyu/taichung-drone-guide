@@ -14,6 +14,7 @@ import {
   buildRiskResult,
 } from "../src/sections/riskChecker.ts";
 import { heroOfficialState } from "../src/sections/kpis.ts";
+import { demoZones } from "../src/data/demoZones.ts";
 import type { OfficialContext, OfficialContextEntry } from "../src/types.ts";
 
 const GAOMEI_ENTRY: OfficialContextEntry = {
@@ -211,5 +212,33 @@ describe("heroOfficialState", () => {
   it("沒有 context 時與改前相同", () => {
     expect(heroOfficialState(null)).toBe("待查詢");
     expect(heroOfficialState(null, null)).toBe("待查詢");
+  });
+});
+
+// ---- 計畫 22(A03):同區 demo 場域收合 ----
+describe("同區 demo 場域:有選定地點時收合,並說明不描述選定的場域", () => {
+  // 大甲區有兩筆 demo 場域,其中一筆是「大甲鎮瀾宮周邊活動區 極高」——改前它與「中303 大甲淨水廠
+  // 禁止飛航」並排,看起來像在描述淨水廠(2026-09-10 評估 E09 / T22)。
+  const dajiaRisk = calculateRisk({ district: "大甲區", droneWeight: 249, altitude: 40 }, demoZones);
+
+  it("前提:大甲區真的會列出鎮瀾宮", () => {
+    expect(dajiaRisk.matchedZones.map((zone) => zone.name)).toContain("大甲鎮瀾宮周邊活動區");
+  });
+
+  it("有 context:鎮瀾宮只出現在收合的「同區教學案例(不描述目前選定的場域)」裡", () => {
+    const html = buildRiskResult(dajiaRisk, GAOMEI);
+    expect(html).toContain('<details class="demo-zones"><summary>同區教學案例(不描述目前選定的場域)</summary>');
+    expect(html).not.toContain("<h3>相關 demo 場域提示</h3>");
+    const details = html.slice(html.indexOf('<details class="demo-zones">'));
+    expect(details).toContain("大甲鎮瀾宮周邊活動區");
+    // 收合區塊以外的地方不出現鎮瀾宮
+    expect(html.slice(0, html.indexOf('<details class="demo-zones">'))).not.toContain("鎮瀾宮");
+  });
+
+  it("沒有 context:與 legacy 相同的「相關 demo 場域提示」,逐位元不變", () => {
+    const html = buildRiskResult(dajiaRisk);
+    expect(html).toContain("<h3>相關 demo 場域提示</h3>");
+    expect(html).not.toContain("demo-zones");
+    expect(buildRiskResult(dajiaRisk, null)).toBe(html);
   });
 });

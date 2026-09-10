@@ -1,11 +1,20 @@
 // 「帶入風險檢查器」:行政區 / 風險標記 / 官方場域三種來源共用面板上同一顆按鈕,
-// 依 data-attribute 分流,把選到的東西轉成風險表單的勾選狀態。
+// 依 data-attribute 分流,把選到的地點帶進風險表單。
 // 從 main.ts 抽出(計畫 14)。
+//
+// 計畫 22(A03):**不再替使用者勾環境條件。** 改前把推測結果直接寫進勾選框,而場域的推測
+// 文字包含公告原文「本區禁止遙控無人機飛航活動」——514 個場域 100% 被勾「靠近人群」。
+// 現在推測只產生「建議確認」,由使用者確認現場之後自己勾。
 import { bindApplyToChecker } from "../controllers/applyToChecker.ts";
 import type { CaaAirspaceProperties, MapDataIndex, OfficialZoneProperties } from "../dataIndex.ts";
-import { getPrimaryDistrict, inferRiskFlagsFromText } from "../../sections/riskChecker.ts";
+import {
+  getPrimaryDistrict,
+  inferRiskFlagsFromText,
+  suggestionFields,
+  type RiskSuggestion,
+} from "../../sections/riskChecker.ts";
 import { CAA_BADGE_CLASS, RESTRICTION_BADGE_CLASS, RESTRICTION_LABELS } from "../badges.ts";
-import { OFFICIAL_MAP_LINK_TEXT, ZONE_SOURCE_LINK_TEXT } from "../hitList.ts";
+import { OFFICIAL_MAP_LINK_TEXT, ZONE_SOURCE_LINK_TEXT, zoneDisplayName } from "../hitList.ts";
 import type { OfficialContext, OfficialContextEntry } from "../../types.ts";
 
 /**
@@ -46,6 +55,8 @@ export interface ApplyToCheckerDeps {
   zoneSourceUrl: string;
   /** 民航局即時狀態的網址(民航局空域沒有逐筆公告頁,連到官方查詢系統) */
   officialMapUrl: string;
+  /** 計畫 22(A03):推測出的環境條件只當建議,交給呼叫端畫在表單上;null = 清掉 */
+  setSuggestions(suggestion: RiskSuggestion | null): void;
 }
 
 const TIMING_BY_RESTRICTION: Record<OfficialZoneProperties["restriction"], OfficialContextEntry["timing"]> = {
@@ -59,8 +70,8 @@ const TIMING_BY_RESTRICTION: Record<OfficialZoneProperties["restriction"], Offic
 function zoneEntry(zone: OfficialZoneProperties, sourceUrl: string): OfficialContextEntry {
   return {
     source: "zone",
-    // 與側欄清單的 .hit__name 同一份組法(hitList.ts 的 buildZoneHitItem)
-    label: `${zone.id} ${zone.name}`,
+    // 與側欄清單的 .hit__name 同一份組法
+    label: zoneDisplayName(zone.id, zone.name),
     restriction: RESTRICTION_LABELS[zone.restriction],
     badgeClass: RESTRICTION_BADGE_CLASS[zone.restriction],
     sourceUrl,
@@ -111,28 +122,41 @@ export function buildZoneContext(
   return { precision: "selected-zone", entries: [zoneEntry(zone, urls.zoneSourceUrl)], capturedAt };
 }
 
+/**
+ * 描述「地點」的四個勾選框。換了地點,上一個地點的「靠近人群」等描述就不再適用——
+ * 舊版帶入時同樣會覆寫這四個(寫成推測值),現在改成清空、再列建議。
+ * 夜間與法人用途跟地點無關,不動(舊版也從不清它們)。
+ */
+const LOCATION_FIELDS = ["crowdInput", "buildingInput", "roadInput", "airportInput"] as const;
+
 function checkbox(id: string): HTMLInputElement {
   return document.getElementById(id) as HTMLInputElement;
 }
 
+/**
+ * 推測 → 建議。legacy 的 inferRiskFlagsFromText 一個字都不改(riskCheckerInference.test.ts 鎖著),
+ * 改的是「餵它什麼」與「結果怎麼用」。previousNight 傳 false:要的是文字本身推測出什麼,
+ * 不是「保留原本的夜間勾選」。
+ */
+export function suggestFrom(text: string, basis: string): RiskSuggestion {
+  return { fields: suggestionFields(inferRiskFlagsFromText(text, false)), basis };
+}
+
 export function wireApplyToChecker(deps: ApplyToCheckerDeps): void {
-  function applyInferredFlags(inferenceText: string): void {
-    const nightInput = checkbox("nightInput");
-    const flags = inferRiskFlagsFromText(inferenceText, nightInput.checked);
-    checkbox("airportInput").checked = flags.nearAirport;
-    checkbox("crowdInput").checked = flags.nearCrowd;
-    checkbox("roadInput").checked = flags.nearRoad;
-    checkbox("buildingInput").checked = flags.nearBuilding;
-    nightInput.checked = flags.isNight;
-    deps.onChanged();
+  function resetLocationFields(): void {
+    LOCATION_FIELDS.forEach((id) => {
+      checkbox(id).checked = false;
+    });
   }
 
   bindApplyToChecker({
     panel: deps.panel,
     index: deps.index,
     onDistrict: (name) => {
-      // 行政區不是官方公告的限制範圍,不能留著上一個場域的 context
+      // 行政區不是官方公告的限制範圍,不能留著上一個場域的 context。
+      // 舊版帶入行政區時不碰勾選框,這裡照舊,只清掉上一次的建議。
       deps.setOfficialContext(null);
+      deps.setSuggestions(null);
       deps.setDistrictSelectValue(name);
       deps.onChanged();
     },
@@ -141,7 +165,14 @@ export function wireApplyToChecker(deps: ApplyToCheckerDeps): void {
       deps.setOfficialContext(null);
       const primaryDistrict = getPrimaryDistrict(point.district);
       if (primaryDistrict) deps.setDistrictSelectValue(primaryDistrict);
-      applyInferredFlags([point.title, point.district, point.category, point.reason].join(" "));
+      resetLocationFields();
+      deps.setSuggestions(
+        suggestFrom(
+          [point.title, point.district, point.category, point.reason].join(" "),
+          `依教學標記「${point.title}」的描述推測`,
+        ),
+      );
+      deps.onChanged();
     },
     onZone: (zone) => {
       deps.setOfficialContext(
@@ -151,7 +182,13 @@ export function wireApplyToChecker(deps: ApplyToCheckerDeps): void {
         }),
       );
       if (zone.district) deps.setDistrictSelectValue(zone.district);
-      applyInferredFlags([zone.name, zone.district, zone.restrictionText].join(" "));
+      resetLocationFields();
+      // **只餵名稱與行政區,不餵公告原文**:公告原文幾乎都是「本區禁止遙控無人機飛航活動」,
+      // 「活動」會讓 legacy 正規表示式推測成靠近人群(批次 0 實測 514 個場域 100% 命中)。
+      deps.setSuggestions(
+        suggestFrom([zone.name, zone.district].join(" "), `依場域「${zoneDisplayName(zone.id, zone.name)}」的名稱推測`),
+      );
+      deps.onChanged();
     },
   });
 }

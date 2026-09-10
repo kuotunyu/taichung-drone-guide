@@ -1530,10 +1530,15 @@ h2 {
   padding: 20px;
 }
 
-/* 3 份合併為一(計畫 13);位置留在原本最後一份的地方。 */
+/* 3 份合併為一(計畫 13);位置留在原本最後一份的地方。
+   align-content: start(計畫 22):#risk-checker 用 align-items: stretch 讓表單卡片與右側結果
+   等高,但 grid 預設會把多出來的高度**平分給每一列**。計畫 21 起結果最上方多了官方限制,
+   帶入場域後結果高約 1450px,表單的列跟著被撐開——2026-09-10 正式站實測帶入中303 後
+   「產生風險檢查結果」按鈕高 284px、行政區格子三百多 px。卡片照樣等高,內容留在自然高度。 */
 .risk-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
   gap: 12px;
   border-top: 6px solid var(--accent);
   background:
@@ -2184,5 +2189,41 @@ td {
 }
 
 .official-context__next {
+  font-weight: 700;
+}
+
+/* 計畫 22(A03):帶入時推測出的環境條件——只是建議,不是已勾選。
+   用虛線框與 --muted 文字,和真正的勾選狀態(實心勾勾)在視覺上分開;不用警告色,
+   它說的是「請你確認」,不是「有危險」。 */
+/* 選擇器要寫成 .toggle-grid .field-suggestion(0,2,0):base.css 的 .toggle-grid label span(0,1,2)
+   會套到 label 裡**所有** span,把這個標記蓋成 1.02rem 的正文字——規則 18 記過的「內文尺度漏進
+   介面元件」,第六次。 */
+.toggle-grid .field-suggestion,
+.field-suggestion {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px dashed currentColor;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.suggestion-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+/* 同區 demo 場域收合(有選定地點時才收) */
+.demo-zones {
+  margin-top: 12px;
+}
+
+.demo-zones > summary {
+  cursor: pointer;
   font-weight: 700;
 }

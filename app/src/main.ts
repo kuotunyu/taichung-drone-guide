@@ -98,6 +98,8 @@ import {
   buildInvalidRiskResult,
   buildRiskResult,
   readRiskInput,
+  renderRiskSuggestions,
+  SUGGESTIBLE_FIELDS,
   validateRiskFormValues,
   type RiskFieldError,
 } from "./sections/riskChecker.ts";
@@ -599,6 +601,10 @@ async function mountMap(data: MapData): Promise<void> {
     setOfficialContext: (context) => {
       state.officialContext = context;
     },
+    setSuggestions: (suggestion) => {
+      state.suggestion = suggestion;
+      renderRiskSuggestions(suggestion);
+    },
     onChanged: () => {
       // 不搶欄位焦點:這條路的焦點要落在結果區
       recomputeRisk({ focusFirstError: false });
@@ -773,6 +779,16 @@ function bindEvents(): void {
   byId("riskForm").addEventListener("submit", (event) => {
     event.preventDefault();
     recomputeRisk({ focusFirstError: true });
+  });
+
+  // 計畫 22(A03):使用者自己勾或取消一個「建議確認」的格子,就是確認過了——那一格的標記拿掉。
+  SUGGESTIBLE_FIELDS.forEach((field) => {
+    byId(field).addEventListener("change", () => {
+      if (!state.suggestion?.fields.includes(field)) return;
+      const fields = state.suggestion.fields.filter((f) => f !== field);
+      state.suggestion = fields.length ? { ...state.suggestion, fields } : null;
+      renderRiskSuggestions(state.suggestion);
+    });
   });
 
   // 手動改行政區就清掉帶入的官方限制:使用者已經換了地點,上一個場域的公告不再適用。

@@ -168,3 +168,21 @@ test("演習期間「時段狀態待確認」註記無 critical/serious 違規(�
   await page.locator("#themeToggle").click();
   expect(await seriousViolations(page), "深色").toEqual([]);
 });
+
+// 計畫 22(A03):「建議確認」標記與推測依據的說明行——只在帶入名稱有線索的場域後才出現;
+// 同區教學案例的收合區塊也只在有選定地點時才出現(規則 19 的 (c))。
+test("帶入後的「建議確認」與同區教學案例收合區塊無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await page.locator("#mapZoneSelect").selectOption("高鐵-臺中");
+  await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
+  await expect(page.locator(".field-suggestion")).toBeVisible();
+  await expect(page.locator("#riskSuggestionNote")).toBeVisible();
+
+  expect(await seriousViolations(page), "淺色").toEqual([]);
+  await page.locator("#themeToggle").click();
+  await expect(page.locator(".field-suggestion")).toBeVisible();
+  expect(await seriousViolations(page), "深色").toEqual([]);
+});

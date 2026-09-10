@@ -3,6 +3,7 @@
 // 並把 localStorage 持久化封裝成明確的 save/load 函式,方便各 section 呼叫而不直接碰 storage。
 import { getStorage, setStorage } from "./utils.ts";
 import type { DemoZone, OfficialContext, RiskResult } from "../types.ts";
+import type { RiskSuggestion } from "../sections/riskChecker.ts";
 
 export const STORAGE_KEYS = {
   theme: "taichung-drone-theme",
@@ -27,6 +28,11 @@ export interface AppState {
    * 真正的任務草稿是後續計畫(U10)的事。
    */
   officialContext: OfficialContext | null;
+  /**
+   * 計畫 22(A03):帶入時推測出、但使用者還沒確認的環境條件。**不計入分數**,
+   * 只在表單上標「建議確認」;使用者自己勾或取消某一格,那一格就從這裡移除。
+   */
+  suggestion: RiskSuggestion | null;
   checkedItems: Set<string>;
   /** 目前套用行政區/類型/風險篩選後的場域清單,供「匯出目前篩選 CSV」使用。 */
   filteredZones: DemoZone[];
@@ -38,6 +44,7 @@ export function createInitialState(): AppState {
   return {
     lastRisk: null,
     officialContext: null,
+    suggestion: null,
     checkedItems: new Set(getStorage<string[]>(STORAGE_KEYS.checklist, [])),
     filteredZones: [],
     activeTable: "rules",

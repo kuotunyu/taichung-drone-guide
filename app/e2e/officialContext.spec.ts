@@ -45,17 +45,22 @@ test("帶入禁止飛航的場域:官方限制排在分數之前,焦點移到結
   await expect(page.locator("#riskResult")).not.toContainText(/可以飛|合法/);
 });
 
-test("取消「靠近人群」讓分數掉到 0:禁止飛航仍然在(U02 的重現路徑)", async ({ page }) => {
+// 計畫 22 改寫。原本這條先斷言「帶入後人群被自動勾起」——那正是 02 文件 A03 要求移除的行為
+// (批次 0 實測 514 個場域 100% 會被勾)。斷言的意圖不變:**分數怎麼變,官方限制都不能消失**。
+// 改成使用者自己勾人群、看到分數、再取消。
+test("手動勾人群讓分數上升、再取消讓分數掉到 0:禁止飛航始終都在(U02 的重現路徑)", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
 
   await applyGaomei(page);
 
-  // 公告文字含「飛航活動」,legacy 的正規表示式因此勾起「靠近人群」——這是既有行為
-  await expect(page.locator("#crowdInput")).toBeChecked();
+  await expect(page.locator("#crowdInput")).not.toBeChecked();
+  await page.locator("#crowdInput").check();
+  await page.locator("#riskForm button.primary-action").click();
   const before = Number(await page.locator("#riskResult .score-ring strong").innerText());
   expect(before).toBeGreaterThan(0);
+  await expect(page.locator("#riskResult .official-context")).toContainText("中157 高美重要濕地");
 
   await page.locator("#crowdInput").uncheck();
   await page.locator("#riskForm button.primary-action").click();
@@ -188,4 +193,81 @@ test("演習期間的場域:說「時段狀態待確認」,不寫成已解除也
   const official = page.locator("#riskResult .official-context");
   await expect(official).toContainText("演習期間限制");
   await expect(official.locator(".official-context__timing")).toContainText("時段狀態待確認");
+});
+
+// ---- 計畫 22(A03):帶入不再替使用者勾環境條件 ----
+test("帶入 中303:不勾人群、分數 0;鎮瀾宮只在收合的「同區教學案例」裡(02 文件 T22)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await page.locator("#mapZoneSelect").selectOption("中303");
+  await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
+
+  // 2026-09-10 改前:人群被自動勾起、25 分中風險
+  for (const id of ["crowdInput", "buildingInput", "roadInput", "airportInput"]) {
+    await expect(page.locator("#" + id), id).not.toBeChecked();
+  }
+  await expect(page.locator("#riskResult .score-ring strong")).toHaveText("0");
+  // 大甲淨水廠的名稱沒有任何環境線索,所以不該有建議
+  await expect(page.locator(".field-suggestion")).toHaveCount(0);
+  await expect(page.locator("#riskSuggestionNote")).toBeHidden();
+
+  // 鎮瀾宮:收在說明「不描述目前選定的場域」的收合區塊裡,預設收合
+  const demo = page.locator("#riskResult details.demo-zones");
+  await expect(demo.locator("summary")).toHaveText("同區教學案例(不描述目前選定的場域)");
+  await expect(demo).not.toHaveAttribute("open", "");
+  await expect(page.locator("#riskResult h3", { hasText: "demo 場域" })).toHaveCount(0);
+});
+
+test("帶入名稱有線索的場域:「建議確認」但不勾;使用者自己勾了之後建議標記消失", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await page.locator("#mapZoneSelect").selectOption("高鐵-臺中");
+  await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
+
+  const roadLabel = page.locator("label", { has: page.locator("#roadInput") });
+  await expect(page.locator("#roadInput")).not.toBeChecked();
+  await expect(roadLabel.locator(".field-suggestion")).toHaveText("建議確認");
+  // 完整比對:名稱只出現一次(改前 7 個 id 與 name 相同的場域會拼成「高鐵-臺中 高鐵-臺中」)
+  await expect(page.locator("#riskSuggestionNote")).toContainText("依場域「高鐵-臺中」的名稱推測");
+  await expect(page.locator("#riskSuggestionNote")).toContainText("不計入分數");
+  // 建議不計分:分數仍是 0
+  await expect(page.locator("#riskResult .score-ring strong")).toHaveText("0");
+
+  await page.locator("#roadInput").check();
+  await expect(roadLabel.locator(".field-suggestion")).toHaveCount(0);
+  await expect(page.locator("#riskSuggestionNote")).toBeHidden();
+});
+
+// 計畫 22 施工中截圖發現、計畫 21 起就在正式站上的版面問題:#risk-checker 讓表單卡片與結果
+// 等高,grid 把多出來的高度平分給表單每一列。2026-09-10 正式站帶入中303 後按鈕高 284px、
+// 勾選格 197/223px。修法是 .risk-form { align-content: start }。
+test("帶入後表單的列不被右側結果撐開(桌機並排版面)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await page.locator("#mapZoneSelect").selectOption("中303");
+  await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
+  await expect(page.locator("#riskResult .official-context")).toBeVisible();
+
+  const form = (await page.locator("#riskForm").boundingBox())!;
+  const result = (await page.locator("#riskResult").boundingBox())!;
+  // 前提:兩欄並排,而且結果比表單內容高很多——不然這條測不到東西
+  expect(result.x, "表單與結果並排").toBeGreaterThan(form.x + form.width - 1);
+  expect(result.height, "結果高到足以撐開表單").toBeGreaterThan(1000);
+  // 卡片照樣與結果等高(設計本意)
+  expect(Math.abs(form.height - result.height)).toBeLessThan(2);
+
+  // 內容維持自然高度:按鈕 48px、勾選格 80/105px 左右
+  const button = (await page.locator("#riskForm .primary-action").boundingBox())!;
+  expect(button.height).toBeLessThan(80);
+  const labelHeights = await page
+    .locator(".toggle-grid label")
+    .evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().height));
+  expect(Math.max(...labelHeights)).toBeLessThan(140);
 });

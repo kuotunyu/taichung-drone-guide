@@ -1,8 +1,11 @@
-// 「帶入風險檢查器」:面板上的按鈕依 data-attribute 分流,把選到的東西轉成
-// 風險表單的勾選狀態。這一層的價值在於「選了機場旁的場域,表單就自動勾起近機場」——
-// 錯了使用者會拿到一個與他實際情境無關的分數。
+// 「帶入風險檢查器」:面板上的按鈕依 data-attribute 分流,把選到的地點帶進風險表單。
+//
+// 計畫 22(A03)之前這一層的價值寫成「選了機場旁的場域,表單就自動勾起近機場」。
+// 2026-09-10 批次 0 實測,這個「自動」讓 514 個場域 100% 被勾「靠近人群」——公告原文
+// 「本區禁止遙控無人機飛航活動」的「活動」命中 legacy 正規表示式。現在推測只當「建議確認」,
+// 不改變任何勾選框;這支測試守的就是「不勾」這件事。
 import { describe, expect, it, vi } from "vitest";
-import { buildZoneContext, wireApplyToChecker, type PanelSource } from "../src/map/wiring/applyToChecker.ts";
+import { buildZoneContext, suggestFrom, wireApplyToChecker, type PanelSource } from "../src/map/wiring/applyToChecker.ts";
 
 function setupDom(): HTMLElement {
   document.body.innerHTML = `
@@ -12,6 +15,7 @@ function setupDom(): HTMLElement {
     <input type="checkbox" id="crowdInput">
     <input type="checkbox" id="roadInput">
     <input type="checkbox" id="buildingInput">
+    <input type="checkbox" id="organizationInput">
   `;
   return document.getElementById("panel") as HTMLElement;
 }
@@ -65,6 +69,7 @@ function mount(overrides: Record<string, unknown> = {}) {
   const onChanged = vi.fn();
   const setDistrictSelectValue = vi.fn();
   const setOfficialContext = vi.fn();
+  const setSuggestions = vi.fn();
   wireApplyToChecker({
     panel,
     index: index as never,
@@ -74,20 +79,33 @@ function mount(overrides: Record<string, unknown> = {}) {
     zoneSourceUrl: ZONE_SOURCE_URL,
     officialMapUrl: OFFICIAL_MAP_URL,
     getPanelSource: () => SELECTED,
+    setSuggestions,
     ...overrides,
   });
-  return { panel, onChanged, setDistrictSelectValue, setOfficialContext };
+  return { panel, onChanged, setDistrictSelectValue, setOfficialContext, setSuggestions };
 }
 
+const checked = (id: string) => (document.getElementById(id) as HTMLInputElement).checked;
+const check = (id: string) => {
+  (document.getElementById(id) as HTMLInputElement).checked = true;
+};
+
 describe("wireApplyToChecker", () => {
-  it("選到「機場」相關的標記時,自動勾起近機場,並通知呼叫端重算", () => {
-    const { panel, onChanged, setDistrictSelectValue } = mount();
+  // 計畫 22 改寫。原本斷言「自動勾起近機場」(airportInput.checked === true)——那是 02 文件 A03
+  // 明確要求移除的行為,不是預期值錯了。意圖(選了機場旁的標記,系統要提醒機場)保留,
+  // 改成「建議確認機場,但不勾」。
+  it("選到「機場」相關的標記:建議確認近機場,**但不勾**;並通知呼叫端重算", () => {
+    const { panel, onChanged, setDistrictSelectValue, setSuggestions } = mount();
 
     panel.innerHTML = '<button data-apply-map-point="p1">帶入</button>';
     panel.querySelector<HTMLElement>("[data-apply-map-point]")!.click();
 
     expect(setDistrictSelectValue).toHaveBeenCalledWith("西屯區");
-    expect((document.getElementById("airportInput") as HTMLInputElement).checked).toBe(true);
+    expect(checked("airportInput")).toBe(false);
+    expect(setSuggestions.mock.calls[0]?.[0]).toEqual({
+      fields: ["airportInput"],
+      basis: "依教學標記「清泉崗機場旁」的描述推測",
+    });
     expect(onChanged).toHaveBeenCalled();
   });
 
@@ -221,5 +239,70 @@ describe("wireApplyToChecker:依側欄來源決定精確度", () => {
     const context = setOfficialContext.mock.calls[0]?.[0];
     expect(context.precision).toBe("point");
     expect(context.entries).toHaveLength(2);
+  });
+});
+
+// ---- 計畫 22(A03):帶入不再替使用者勾環境條件 ----
+describe("wireApplyToChecker:不勾選,只建議", () => {
+  it("帶入 中303:一個框都不勾;不建議人群(公告原文的「飛航活動」不再餵給推測)", () => {
+    const { panel, setSuggestions } = mount();
+    panel.innerHTML = '<button data-apply-map-zone="中303">帶入</button>';
+    panel.querySelector<HTMLElement>("[data-apply-map-zone]")!.click();
+
+    for (const id of ["nightInput", "crowdInput", "buildingInput", "roadInput", "airportInput"]) {
+      expect(checked(id), id).toBe(false);
+    }
+    const suggestion = setSuggestions.mock.calls[0]?.[0];
+    expect(suggestion.fields).not.toContain("crowdInput");
+    expect(suggestion.basis).toBe("依場域「中303 大甲淨水廠」的名稱推測");
+  });
+
+  it("換到新地點:清掉上一個地點的四個環境條件;夜間與法人用途跟地點無關,保留", () => {
+    const { panel } = mount();
+    ["crowdInput", "buildingInput", "roadInput", "airportInput", "nightInput", "organizationInput"].forEach(check);
+
+    panel.innerHTML = '<button data-apply-map-zone="中303">帶入</button>';
+    panel.querySelector<HTMLElement>("[data-apply-map-zone]")!.click();
+
+    expect(["crowdInput", "buildingInput", "roadInput", "airportInput"].map(checked)).toEqual([false, false, false, false]);
+    expect(checked("nightInput")).toBe(true);
+    expect(checked("organizationInput")).toBe(true);
+  });
+
+  it("帶入行政區:不碰任何勾選框(舊版也不碰),只清掉上一次的建議", () => {
+    const { panel, setSuggestions } = mount();
+    ["crowdInput", "roadInput"].forEach(check);
+    panel.innerHTML = '<button data-apply-map-district="西屯區">帶入</button>';
+    panel.querySelector<HTMLElement>("[data-apply-map-district]")!.click();
+
+    expect(checked("crowdInput")).toBe(true);
+    expect(checked("roadInput")).toBe(true);
+    expect(setSuggestions).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("suggestFrom", () => {
+  it("公告原文本身會被 legacy 正規表示式推測成人群——這就是不餵它的理由", () => {
+    // 批次 0:514 個場域的公告原文幾乎都是這一句,「活動」命中 /人群|活動|…/
+    expect(suggestFrom("本區禁止遙控無人機飛航活動。", "x").fields).toEqual(["crowdInput"]);
+  });
+
+  // 例子全部取自交付檔的真實場域名稱(2026-09-10 對 no-fly-zones.geojson 查過)
+  it("只用名稱:大甲淨水廠沒有任何建議;高鐵建議道路;飛行場建議機場", () => {
+    expect(suggestFrom("大甲淨水廠 大甲區", "x").fields).toEqual([]);
+    expect(suggestFrom("高鐵-臺中 烏日區", "x").fields).toEqual(["roadInput"]);
+    expect(suggestFrom("亞拓飛行場 后里區", "x").fields).toEqual(["airportInput"]);
+  });
+
+  it("名稱推測仍有誤判——所以只能當建議,不能自動勾", () => {
+    // 「機場禁止**活動**區」:活動命中人群;「臺中**港**風力發電站」:港命中道路(legacy 的「港」本意是港區)。
+    // 這兩種都只會出現「建議確認」,使用者看了現場自己決定——這正是 02 文件 A03 要的。
+    expect(suggestFrom("陸軍新社機場禁止活動區 新社區", "x").fields).toEqual(["crowdInput", "airportInput"]);
+    expect(suggestFrom("臺中港風力發電站5號機 梧棲區", "x").fields).toEqual(["roadInput"]);
+  });
+
+  it("夜間:只看文字本身,不沿用原本的夜間勾選(legacy 的 previousNight 傳 false)", () => {
+    expect(suggestFrom("燈會", "x").fields).toEqual(["nightInput"]);
+    expect(suggestFrom("一般場域", "x").fields).toEqual([]);
   });
 });

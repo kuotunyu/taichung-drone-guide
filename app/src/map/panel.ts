@@ -19,6 +19,7 @@ import {
   buildZoneHitItem,
   OFFICIAL_MAP_LINK_TEXT,
   ZONE_SOURCE_LINK_TEXT,
+  zoneDisplayName,
 } from "./hitList.ts";
 import { VIEW_LABELS } from "./views.ts";
 
@@ -153,7 +154,7 @@ export function buildZoneSelectOptionsHtml(
     .map(([district, items]) => {
       const options = items
         .sort((a, b) => zoneIdNumber(a.id) - zoneIdNumber(b.id) || a.id.localeCompare(b.id, "zh-Hant"))
-        .map((zone) => `<option value="${escapeHtml(zone.id)}">${escapeHtml(`${zone.id} ${zone.name}`)}</option>`)
+        .map((zone) => `<option value="${escapeHtml(zone.id)}">${escapeHtml(zoneDisplayName(zone.id, zone.name))}</option>`)
         .join("");
       return `<optgroup label="${escapeHtml(district)}">${options}</optgroup>`;
     })
