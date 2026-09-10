@@ -11,7 +11,7 @@ import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
 import { jumpAndClick } from "./helpers/mapClick.ts";
 
 // 這個檔的每一條都要把首頁(含地圖)完整載入至少兩次,再加上帶入與送出——比其他 spec 固有地重。
-// 2026-09-10 兩次全套都是同一種紅法:同機另有專案的 Playwright 與一個持續吃兩顆核心的 vite 在跑,
+// 2026-09-10 前兩次跑(4 個 spec 一次、全套一次)都是同一種紅法:同機另有專案的 Playwright 與一個持續吃兩顆核心的 vite 在跑,
 // 建頁就花 8.7 秒、填一格花 3.8 秒,測試在第 30 秒被砍;trace 顯示逾時之後剩下的步驟與斷言
 // **全部照常完成**,沒有任何一條斷言失敗。比照 a11y.spec.ts:調高本檔 timeout,不縮減斷言。
 test.describe.configure({ timeout: 60_000 });

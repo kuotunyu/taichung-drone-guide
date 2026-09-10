@@ -76,6 +76,8 @@ app/
 │   │   │                    #   計畫 21:命中不再取決於圖層有沒有畫出來)
 │   │   ├── dom.ts           # 極薄的 DOM 讀寫 helper
 │   │   ├── store.ts         # 應用程式狀態初始化與 localStorage 持久化
+│   │   ├── taskDraft.ts     # 當次任務草稿(sessionStorage,計畫 22):去 /rules 看完回來,
+│   │   │                    #   表單、帶入的官方限制與上一次的結果都還在;分頁關掉就清
 │   │   └── sortHelpers.ts
 │   ├── data/                # 內容資料 + zod schema(runtime 驗證)
 │   │   ├── manifest.ts       # 資料版次的唯一真相來源(載入 zones/caa manifest,推導鮮度與文案)
@@ -110,14 +112,16 @@ app/
 ├── public/
 │   ├── data/                 # 靜態資料檔(districts/no-fly-zones/risk-points.geojson + zones-manifest.json 交付紀錄:版次/sha256,由 officialZones.test.ts 驗證)
 │   └── icons/                 # PWA manifest 圖示(192/512,scripts/generate-pwa-icons.mjs 產出)
-├── scripts/                  # 一次性資料轉換腳本(從 legacy 抽取內容、合併風險標記座標、產生 PWA 圖示等)
+├── scripts/                  # 一次性資料轉換腳本(從 legacy 抽取內容、合併風險標記座標、產生 PWA 圖示等);
+│                              #   content-text-fixes.json 是 legacy 文字的刻意修正表(抽取腳本與測試共讀)
 ├── vite.config.ts            # vite-plugin-pwa 設定(A12)+ vitest 設定(jsdom/測試圍欄/覆蓋率)
 ├── playwright.config.ts      # E2E 主設定(dev server :5190,外部網路全 mock)
 ├── playwright.pwa.config.ts  # PWA 離線驗證獨立設定(build + preview :4190,真網路,手動選跑)
 ├── e2e/                      # Playwright E2E(數量以 `npx playwright test --list` 為準):
 │                              #   smoke / 風險表單 / 測驗 / 清單 / 資料表 / 主題 / 搜尋 / GPS /
 │                              #   地圖舞台 / 命中清單 / 工具列 / 圖層減噪 / 側欄與手機抽屜 /
-│                              #   a11y / 響應式 / 底圖掛掉 / 場域下拉 / 資料狀態 / 離線(另設定)
+│                              #   a11y / 響應式 / 底圖掛掉 / 場域下拉 / 資料狀態 /
+│                              #   官方限制帶入 / 舊結果失效 / 跨頁任務草稿 / 離線(另設定)
 └── tests/                    # Vitest 單元測試
 ```
 
@@ -332,7 +336,7 @@ hash 命名的 assets 永久快取,`/`(入口 HTML)與 `sw.js` 不快取以確�
 
 ## 測試
 
-**Vitest 單元測試**(數量與覆蓋率一律以 `npm run coverage` 的輸出為準;2026-09-09 盤點時 src 語句覆蓋 96.33%)涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、10 個 UI
+**Vitest 單元測試**(數量與覆蓋率一律以 `npm run coverage` 的輸出為準;2026-09-10 計畫 22 完成時 642 條 / 72 檔、src 語句覆蓋 96.58%)涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、10 個 UI
 區塊的渲染邏輯、官方 GeoJSON 的 zod schema 與硬斷言(seq 覆蓋、bbox、環閉合)、地圖互動邏輯
 (假 Map 物件)、GPS point-in-polygon 比對(用真實 512 筆官方資料驗證,含凹多邊形與
 MultiPolygon 邊界案例)、Geolocation 錯誤處理、地點搜尋(本地比對 + mock Nominatim)、
