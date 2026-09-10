@@ -126,6 +126,8 @@ describe("wireApplyToChecker:officialContext", () => {
 
     expect(setDistrictSelectValue).toHaveBeenCalledWith("清水區");
     const context = setOfficialContext.mock.calls[0]?.[0];
+    // context 記的行政區必須與填進表單的是同一個值,否則帶入當下就被判成「地點已變更」
+    expect(context.district).toBe(setDistrictSelectValue.mock.calls[0]?.[0]);
     // 選的是場域,不是實際起降座標——文案要靠這個欄位說清楚
     expect(context.precision).toBe("selected-zone");
     expect(context.point).toBeUndefined();
@@ -200,6 +202,8 @@ describe("buildZoneContext", () => {
     });
     // 查詢時間是那次點擊的時間,不是帶入的時間
     expect(context.capturedAt).toBe(DAJIA_CLICK.kind === "point" ? DAJIA_CLICK.queriedAt : "");
+    // 計畫 22(A08):記下帶入時填進表單的行政區,之後改到別區才知道這份限制對應的是舊地點
+    expect(context.district).toBe("大甲區");
   });
 
   it("側欄是選單來的:selected-zone,只有那一項,沒有座標", () => {
@@ -208,6 +212,7 @@ describe("buildZoneContext", () => {
     expect(context.point).toBeUndefined();
     expect(context.entries).toHaveLength(1);
     expect(context.capturedAt).toBe(NOW.toISOString());
+    expect(context.district).toBe("大甲區");
   });
 
   it("點座標查詢、但帶入的場域不在那次的幾何命中裡(例如低 zoom 點到圖示):退回 selected-zone", () => {

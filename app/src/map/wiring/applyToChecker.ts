@@ -117,9 +117,15 @@ export function buildZoneContext(
         return properties ? airspaceEntry(properties, urls.officialMapUrl) : null;
       })
       .filter((entry): entry is OfficialContextEntry => entry !== null);
-    return { precision: "point", point: source.point, entries, capturedAt: source.queriedAt };
+    return { precision: "point", point: source.point, entries, capturedAt: source.queriedAt, district: zone.district };
   }
-  return { precision: "selected-zone", entries: [zoneEntry(zone, urls.zoneSourceUrl)], capturedAt };
+  // district 與 onZone 填進表單的是同一個值(zone.district;schema 保證非空)
+  return {
+    precision: "selected-zone",
+    entries: [zoneEntry(zone, urls.zoneSourceUrl)],
+    capturedAt,
+    district: zone.district,
+  };
 }
 
 /**

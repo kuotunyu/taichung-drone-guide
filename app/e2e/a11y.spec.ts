@@ -186,3 +186,22 @@ test("帶入後的「建議確認」與同區教學案例收合區塊無 critica
   await expect(page.locator(".field-suggestion")).toBeVisible();
   expect(await seriousViolations(page), "深色").toEqual([]);
 });
+
+// 計畫 22(A08):「條件已變更」與「地點已變更」兩行提示、去色的分數環與等級、虛線邊框的官方區塊——
+// 只在帶入之後又改了表單才出現(規則 19 的 (c))。
+test("結果過期與地點過期的提示無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await page.locator("#mapZoneSelect").selectOption("中157");
+  await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
+  await page.locator("#districtInput").selectOption("西屯區");
+  await expect(page.locator("#riskResult .result-stale")).toBeVisible();
+  await expect(page.locator("#riskResult .official-context__stale")).toBeVisible();
+
+  expect(await seriousViolations(page), "淺色").toEqual([]);
+  await page.locator("#themeToggle").click();
+  await expect(page.locator("#riskResult .result-stale")).toBeVisible();
+  expect(await seriousViolations(page), "深色").toEqual([]);
+});

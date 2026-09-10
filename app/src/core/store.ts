@@ -2,7 +2,7 @@
 // 本檔仍是單一可變物件(未過度設計成 Redux 等級),但集中在一處、型別化,
 // 並把 localStorage 持久化封裝成明確的 save/load 函式,方便各 section 呼叫而不直接碰 storage。
 import { getStorage, setStorage } from "./utils.ts";
-import type { DemoZone, OfficialContext, RiskResult } from "../types.ts";
+import type { DemoZone, OfficialContext, RiskInput, RiskResult } from "../types.ts";
 import type { RiskSuggestion } from "../sections/riskChecker.ts";
 
 export const STORAGE_KEYS = {
@@ -33,6 +33,14 @@ export interface AppState {
    * 只在表單上標「建議確認」;使用者自己勾或取消某一格,那一格就從這裡移除。
    */
   suggestion: RiskSuggestion | null;
+  /**
+   * 計畫 22(A08):算出 lastRisk 的那一份表單值。目前的表單與它不同,結果就是待重新計算。
+   * riskStale / locationStale 是**比較出來的**(見 sections/riskChecker.ts 的 isRiskInputStale、
+   * isLocationStale),這兩格只記「目前畫面上標成什麼」,用來判斷要不要重畫 KPI 與洞察。
+   */
+  lastRiskInput: RiskInput | null;
+  riskStale: boolean;
+  locationStale: boolean;
   checkedItems: Set<string>;
   /** 目前套用行政區/類型/風險篩選後的場域清單,供「匯出目前篩選 CSV」使用。 */
   filteredZones: DemoZone[];
@@ -45,6 +53,9 @@ export function createInitialState(): AppState {
     lastRisk: null,
     officialContext: null,
     suggestion: null,
+    lastRiskInput: null,
+    riskStale: false,
+    locationStale: false,
     checkedItems: new Set(getStorage<string[]>(STORAGE_KEYS.checklist, [])),
     filteredZones: [],
     activeTable: "rules",

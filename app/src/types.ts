@@ -199,4 +199,9 @@ export interface OfficialContext {
   entries: OfficialContextEntry[];
   /** 擷取時間(ISO)。查詢時間不是飛行許可有效期,任務草稿(計畫 22 Task 4)要用它判斷新舊。 */
   capturedAt: string;
+  /**
+   * 計畫 22(A08):帶入當下填進表單的行政區(= 場域的 district)。使用者之後把表單改到別區,
+   * 這份官方限制對應的就是舊地點——區塊保留,但標「地點已變更,請重新選點查詢」;改回這一區就不再標。
+   */
+  district: string;
 }

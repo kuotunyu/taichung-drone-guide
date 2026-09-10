@@ -10,6 +10,15 @@ import type { ScenarioRow } from "./scenarios.ts";
  */
 export const NOT_EVALUATED = "尚未評估";
 
+/**
+ * 計畫 22(A08):有結果,但表單已經改過、還沒重新計算。那個分數不是「目前」的分數——
+ * 卡片標題寫的是「使用者目前風險分數」,繼續印舊分數就是把舊結果當成目前的結果。
+ */
+export const RISK_STALE = "待重新計算";
+
+/** 計畫 22(A08):帶入過官方限制,但表單已改到別的行政區。 */
+export const OFFICIAL_LOCATION_STALE = "待重新查詢";
+
 export interface KpiCard {
   label: string;
   /** 大多數是數字;只有「使用者目前風險分數」在未評估時是 NOT_EVALUATED。 */
@@ -24,12 +33,18 @@ export interface KpiInputs {
   checklistCount: number;
   scenarios: ScenarioRow[];
   lastRisk: RiskResult | null;
+  /** 計畫 22(A08):不傳時與 legacy 相同 */
+  riskStale?: boolean;
 }
 
 export function computeKpiCards(inputs: KpiInputs): KpiCard[] {
   const highScenarios = inputs.scenarios.filter((s) => s.computedScore >= 50);
   const officialScenarios = inputs.scenarios.filter((s) => s.officialCheck);
-  const riskScore: number | string = inputs.lastRisk ? inputs.lastRisk.score : NOT_EVALUATED;
+  const riskScore: number | string = !inputs.lastRisk
+    ? NOT_EVALUATED
+    : inputs.riskStale
+      ? RISK_STALE
+      : inputs.lastRisk.score;
   return [
     { label: "法規提醒數", value: inputs.rulesCount },
     { label: inputs.officialZoneLabel, value: inputs.officialZoneCount },
@@ -66,12 +81,15 @@ export function heroRiskScore(lastRisk: RiskResult | null): number | string {
 /**
  * 「官方查詢」KPI。第二個參數是計畫 21(U02)後加的:帶入過官方場域之後,這一格
  * 不該還停在「待查詢」——那會讓人以為官方資料還沒看過。不傳時輸出與 legacy 相同。
+ * 第三個參數是計畫 22(A08):表單已改到別區,帶入的限制對應的是舊地點。
  */
 export function heroOfficialState(
   lastRisk: RiskResult | null,
   officialContext?: OfficialContext | null,
+  locationStale = false,
 ): string {
   if (officialContext && officialContext.entries.length > 0) {
+    if (locationStale) return OFFICIAL_LOCATION_STALE;
     return officialContext.precision === "point"
       ? `查詢點命中 ${officialContext.entries.length} 項`
       : `已選場域:${officialContext.entries[0]!.restriction}`;

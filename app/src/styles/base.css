@@ -2227,3 +2227,24 @@ td {
   cursor: pointer;
   font-weight: 700;
 }
+
+/* 計畫 22(A08):舊結果失效。
+   提示用 .notice 的外觀(與官方區塊的提醒同一種),分數環與等級去色——分數還看得到,
+   但明顯不是「目前」的。**官方限制區塊不去色**:把「禁止飛航」的紅色徽章變灰,
+   會被讀成「不再禁止」;它只是可能不是你現在的地點,所以只把左邊框改成虛線。 */
+.risk-result .result-stale {
+  margin: 0 0 14px;
+}
+
+.score-ring.is-stale,
+.score-ring + p.is-stale {
+  filter: grayscale(1);
+}
+
+.official-context.is-stale {
+  border-left-style: dashed;
+}
+
+.official-context .official-context__stale {
+  margin: 0 0 8px;
+}

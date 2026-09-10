@@ -32,6 +32,7 @@ const GAOMEI: OfficialContext = {
   precision: "selected-zone",
   entries: [GAOMEI_ENTRY],
   capturedAt: "2026-09-09T04:00:00.000Z",
+  district: "清水區",
 };
 
 /** 在中303 範圍內點地圖:2026-09-10 實測命中 2 項(市府 + 民航局 200 呎黃區) */
@@ -59,6 +60,7 @@ const DAJIA_POINT: OfficialContext = {
     },
   ],
   capturedAt: "2026-09-10T06:23:00.000Z",
+  district: "大甲區",
 };
 
 /** 分數 0 的有效輸入:U02 的重點就是「0 分也不能遮蔽禁止資訊」。 */

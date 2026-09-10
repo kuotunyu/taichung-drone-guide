@@ -95,8 +95,11 @@ import { loadMapState, saveMapState } from "./map/mapState.ts";
 
 import { buildExtraKpiCards, buildKpiCards, computeKpiCards, heroOfficialState } from "./sections/kpis.ts";
 import {
+  applyStaleMarks,
   buildInvalidRiskResult,
   buildRiskResult,
+  isLocationStale,
+  isRiskInputStale,
   readRiskInput,
   renderRiskSuggestions,
   SUGGESTIBLE_FIELDS,
@@ -251,13 +254,14 @@ function renderKpisSection(): void {
     checklistCount: checklistItems.length,
     scenarios: scenarioRows,
     lastRisk: state.lastRisk,
+    riskStale: state.riskStale,
   });
   setHtml(
     "kpiGrid",
     buildKpiCards(cards, KPI_CARD_IDS) +
       buildExtraKpiCards({
         sourceCount: allSources().length,
-        officialState: heroOfficialState(state.lastRisk, state.officialContext),
+        officialState: heroOfficialState(state.lastRisk, state.officialContext, state.locationStale),
       }),
   );
 }
@@ -265,6 +269,25 @@ function renderKpisSection(): void {
 // ---- 風險檢查器 ----
 function renderRiskResultSection(): void {
   setHtml("riskResult", buildRiskResult(state.lastRisk, state.officialContext));
+  // 整個重畫會洗掉過期標記;照目前的狀態補回去,任何重畫的入口都不會讓標記悄悄消失
+  applyCurrentStaleMarks();
+}
+
+/**
+ * 計畫 22(A08):比較表單與「算出目前結果的那份表單值」、表單的行政區與「帶入時那一區」,
+ * 更新 state 上的兩個旗標。回傳旗標有沒有變(變了才需要重畫 KPI 與洞察)。
+ */
+function updateStaleFlags(): boolean {
+  const risk = isRiskInputStale(state.lastRisk ? state.lastRiskInput : null, readRiskInput());
+  const location = isLocationStale(state.officialContext, byId<HTMLSelectElement>("districtInput").value);
+  const changed = risk !== state.riskStale || location !== state.locationStale;
+  state.riskStale = risk;
+  state.locationStale = location;
+  return changed;
+}
+
+function applyCurrentStaleMarks(): void {
+  applyStaleMarks(byId("riskResult"), { risk: state.riskStale, location: state.locationStale });
 }
 
 // 計畫 21(U03):欄位錯誤的呈現。判定本身是純函式(validateRiskFormValues),
@@ -310,11 +333,22 @@ function recomputeRisk(options: { focusFirstError: boolean }): void {
     // 官方限制不受影響——它是公告事實,與使用者填了什麼無關(U02)。
     showRiskFieldErrors(validation.errors, options.focusFirstError);
     state.lastRisk = null;
-    setHtml("riskResult", buildInvalidRiskResult(state.officialContext));
+    state.lastRiskInput = null;
   } else {
     clearRiskFieldErrors();
-    state.lastRisk = calculateRisk(readRiskInput(), demoZones);
+    const input = readRiskInput();
+    state.lastRisk = calculateRisk(input, demoZones);
+    state.lastRiskInput = { ...input };
+  }
+  // 計畫 22(A08):先把過期旗標算好再畫——畫的時候就照新狀態標,不會先插一個舊標記又拿掉。
+  // 分數剛從目前的表單算出來,所以結果不過期;地點過期**不因重算而消失**(重算分數不會讓
+  // 舊地點變成新地點),重畫之後照樣補上。
+  updateStaleFlags();
+  if (validation.ok) {
     renderRiskResultSection();
+  } else {
+    setHtml("riskResult", buildInvalidRiskResult(state.officialContext));
+    applyCurrentStaleMarks();
   }
   renderKpisSection();
   renderInsightsSection();
@@ -361,6 +395,7 @@ function renderInsightsSection(): void {
       zoneCount: officialZoneCountValue(),
     },
     lastRisk: state.lastRisk,
+    riskStale: state.riskStale,
   });
   setHtml("insightList", buildInsightCards(insights));
 }
@@ -791,14 +826,21 @@ function bindEvents(): void {
     });
   });
 
-  // 手動改行政區就清掉帶入的官方限制:使用者已經換了地點,上一個場域的公告不再適用。
-  // setDistrictSelectValue 是程式設值,不會觸發 change,所以「帶入」不會把自己清掉。
-  byId("districtInput").addEventListener("change", () => {
-    if (state.officialContext === null) return;
-    state.officialContext = null;
-    renderRiskResultSection();
+  // 計畫 22(A08):表單任何一格改了,就比對結果與官方限制是否還對應目前的表單。
+  // 改前(計畫 21)手動改行政區會**直接清掉**帶入的官方限制——02 文件要求保留並標
+  // 「地點已變更,請重新選點查詢」,舊公告帶失效提示,而不是讓它消失。
+  // 帶入走的是程式設值(setDistrictSelectValue、清勾選框),不會觸發這兩個事件;
+  // 帶入之後一定重算,重算會拿新的表單值當基準。
+  const onRiskFormEdited = (): void => {
+    const changed = updateStaleFlags();
+    // applyStaleMarks 只在標記真的要變時才動 DOM(#riskResult 是 aria-live,不能每打一個字就重插)
+    applyCurrentStaleMarks();
+    if (!changed) return;
     renderKpisSection();
-  });
+    renderInsightsSection();
+  };
+  byId("riskForm").addEventListener("input", onRiskFormEdited);
+  byId("riskForm").addEventListener("change", onRiskFormEdited);
 
   ["zoneDistrictFilter", "zoneTypeFilter", "zoneRiskFilter"].forEach((id) => {
     byId(id).addEventListener("change", renderZoneAnalysisSection);

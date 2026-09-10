@@ -221,10 +221,12 @@ function formatClock(iso: string): string {
 export function buildOfficialContextHtml(context: OfficialContext | null | undefined): string {
   if (!context || context.entries.length === 0) return "";
   const notice = '<p class="notice">下方的條件提示分數不代表官方限制已解除。</p>';
+  // 計畫 22(A08):地點變更時 applyStaleMarks 讀它,說出這份公告對應的是哪一區
+  const districtAttr = context.district ? ` data-district="${escapeHtml(context.district)}"` : "";
 
   if (context.precision === "point" && context.point) {
     return (
-      '<section class="official-context" aria-labelledby="officialContextTitle">' +
+      `<section class="official-context" aria-labelledby="officialContextTitle"${districtAttr}>` +
       `<h3 id="officialContextTitle">此查詢點命中 ${context.entries.length} 項公告</h3>` +
       `<p class="official-context__where">查詢座標 ${escapeHtml(formatPoint(context.point))}` +
       `(查詢時間 ${escapeHtml(formatClock(context.capturedAt))})</p>` +
@@ -239,7 +241,7 @@ export function buildOfficialContextHtml(context: OfficialContext | null | undef
 
   const [entry] = context.entries;
   return (
-    '<section class="official-context" aria-labelledby="officialContextTitle">' +
+    `<section class="official-context" aria-labelledby="officialContextTitle"${districtAttr}>` +
     '<h3 id="officialContextTitle">官方限制(已選場域資訊)</h3>' +
     `<p class="official-context__zone">${entryHtml(entry!)}</p>` +
     "<p>這是所選場域的公告資訊,不是實際起降座標的比對;請先確認最新公告與適用程序。</p>" +
@@ -299,4 +301,81 @@ export function buildRiskResult(risk: RiskResult | null, officialContext?: Offic
     "</ul>" +
     matched
   );
+}
+
+// ---- 計畫 22(A08):舊結果失效 ----
+//
+// 改前:帶入後把重量改成 2500 不送出,畫面照樣是「25 中風險」,沒有任何提示;手動改行政區,
+// 帶入的官方限制直接消失(2026-09-10 基線實測)。舊結果被當成目前的結果,地點變了公告卻不見了。
+//
+// 「過期」是**比較出來的**,不是事件開關:與上一次算分時的表單值不同才算。使用者把重量改掉
+// 又改回原值、改到別區又改回帶入時那一區,就不再標——事件開關會留下一個無法消掉的警告。
+
+/** readRiskInput 回傳的欄位;「表單與上一次算分時是否相同」逐一比這些 */
+const RISK_INPUT_KEYS = [
+  "district",
+  "purpose",
+  "droneWeight",
+  "altitude",
+  "isNight",
+  "nearCrowd",
+  "nearBuilding",
+  "nearRoad",
+  "nearAirport",
+  "isOrganizationUse",
+] as const satisfies readonly (keyof RiskInput)[];
+
+/** 有一份結果(snapshot 是算出它的表單值),而目前的表單已經不同 → 那份結果待重新計算 */
+export function isRiskInputStale(snapshot: RiskInput | null, current: RiskInput): boolean {
+  if (!snapshot) return false;
+  return RISK_INPUT_KEYS.some((key) => snapshot[key] !== current[key]);
+}
+
+/** 有帶入的官方限制,而表單的行政區已不是帶入時那一區 → 限制對應的是舊地點 */
+export function isLocationStale(context: OfficialContext | null, district: string): boolean {
+  return context !== null && context.district !== district;
+}
+
+export const RISK_STALE_TEXT = "條件已變更,請重新計算。下方仍是上一次的結果。";
+
+export function locationStaleText(district: string): string {
+  const where = district ? `先前帶入的地點(${district})` : "先前帶入的地點";
+  return `地點已變更,請重新選點查詢。下列公告是${where}的資訊。`;
+}
+
+/**
+ * 把「過期」標到已經畫好的結果區上:分數環上方一行提示、分數環與等級變灰;
+ * 官方限制區塊標題下方一行「地點已變更」,區塊本身保留。
+ *
+ * **只在狀態真的改變時才動 DOM。** #riskResult 是 aria-live="polite":每打一個字就移除再插入,
+ * 報讀軟體會一直重唸;整個結果區重畫,則會把整份結果從頭唸一遍。插入一行,就只唸那一行。
+ * 所以提示本身不再加 role="status"——外層已經是 live region,巢狀的 live region 可能被唸兩次。
+ */
+export function applyStaleMarks(container: HTMLElement, stale: { risk: boolean; location: boolean }): void {
+  const ring = container.querySelector(".score-ring");
+  const riskNotice = container.querySelector(".result-stale");
+  if (stale.risk && ring && !riskNotice) {
+    const notice = document.createElement("p");
+    notice.className = "notice result-stale";
+    notice.textContent = RISK_STALE_TEXT;
+    ring.before(notice);
+  } else if ((!stale.risk || !ring) && riskNotice) {
+    riskNotice.remove();
+  }
+  // 分數環後面緊接的就是等級徽章那一段(buildRiskResult 的結構)
+  const level = ring?.nextElementSibling?.querySelector(".badge") ? ring.nextElementSibling : null;
+  [ring, level].forEach((element) => element?.classList.toggle("is-stale", stale.risk));
+
+  const official = container.querySelector<HTMLElement>(".official-context");
+  const locationNotice = official?.querySelector(".official-context__stale") ?? null;
+  const district = official?.dataset.district ?? "";
+  if (stale.location && official && !locationNotice) {
+    const notice = document.createElement("p");
+    notice.className = "notice official-context__stale";
+    notice.textContent = locationStaleText(district);
+    official.querySelector("h3")?.after(notice);
+  } else if (!stale.location && locationNotice) {
+    locationNotice.remove();
+  }
+  official?.classList.toggle("is-stale", stale.location);
 }

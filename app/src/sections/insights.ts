@@ -17,6 +17,8 @@ export interface InsightInputs {
   /** 來自 zones-manifest.json 的官方版次事實,不再從寫死的 content.ts 讀 */
   officialData: { monthLabel: string; zoneCount: number };
   lastRisk: RiskResult | null;
+  /** 計畫 22(A08):表單改過還沒重算——那個分數不是「目前輸入條件」的分數。不傳時與 legacy 相同。 */
+  riskStale?: boolean;
 }
 
 export function computeInsights(inputs: InsightInputs): string[] {
@@ -36,9 +38,11 @@ export function computeInsights(inputs: InsightInputs): string[] {
         (inputs.zones.filter((zone) => zone.needOfficialCheck).length / inputs.zones.length) * 100,
       )
     : 0;
-  const currentRisk = inputs.lastRisk
-    ? `目前輸入條件分數為 ${inputs.lastRisk.score}，等級為「${inputs.lastRisk.level.label}」。`
-    : "尚未輸入自訂任務，KPI 使用 demo 情境作為基準。";
+  const currentRisk = !inputs.lastRisk
+    ? "尚未輸入自訂任務，KPI 使用 demo 情境作為基準。"
+    : inputs.riskStale
+      ? "任務條件已變更，分數待重新計算。"
+      : `目前輸入條件分數為 ${inputs.lastRisk.score}，等級為「${inputs.lastRisk.level.label}」。`;
 
   return [
     `${inputs.officialData.monthLabel}生效的臺中市公告版本列示禁限區共 ${inputs.officialData.zoneCount} 處，本工具已將其全數上圖。`,

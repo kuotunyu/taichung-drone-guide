@@ -89,18 +89,85 @@ test("把重量清空再送出:沒有分數,官方限制照樣在", async ({ pag
   await expect(page.locator("#heroRiskScore")).toHaveText("尚未評估");
 });
 
-test("手動改行政區:官方限制清掉——已經換地點了,上一個場域的公告不再適用", async ({ page }) => {
+// 計畫 22 改寫(規格變更,不是預期值錯了)。計畫 21 的這條斷言「手動改行政區 → 官方限制清掉」;
+// 02 文件 A08 要求的是**保留**並顯示「地點已變更,請重新選點查詢」,讓舊公告帶失效提示,
+// 而不是讓它消失。原斷言的意圖——改了地點之後,不能再把上一個場域的公告當成這個地點的——不變:
+// 「官方查詢」KPI 同樣不再說「已選場域」。
+test("手動改行政區:官方限制保留並標「地點已變更」,分數也標待重新計算;改回帶入時那一區,兩個提示都消失", async ({
+  page,
+}) => {
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
 
   await applyGaomei(page);
   await expect(page.locator("#districtInput")).toHaveValue("清水區");
-  await expect(page.locator("#riskResult .official-context")).toBeVisible();
+  const official = page.locator("#riskResult .official-context");
+  await expect(official).toBeVisible();
 
   await page.locator("#districtInput").selectOption("西屯區");
-  await expect(page.locator("#riskResult .official-context")).toHaveCount(0);
+  // 區塊還在,內容也還在
+  await expect(official).toContainText("中157 高美重要濕地");
+  await expect(official.locator(".badge")).toHaveText("禁止飛航");
+  // 標題正下方一行失效提示,說出這份公告對應的是哪一區
+  const stale = official.locator("h3 + .official-context__stale");
+  await expect(stale).toHaveText("地點已變更,請重新選點查詢。下列公告是先前帶入的地點(清水區)的資訊。");
+  await expect(official).toHaveClass(/is-stale/);
+  // 行政區也是計分條件:分數同樣待重新計算
+  await expect(page.locator("#riskResult .result-stale")).toBeVisible();
+  await expect(page.locator("#heroOfficialState")).toHaveText("待重新查詢");
   await expect(page.locator("#heroOfficialState")).not.toHaveText(/已選場域/);
+  await expect(page.locator("#riskResult")).not.toContainText(/可以飛|合法|安全通過/);
+
+  // 改回帶入時那一區:公告又對應目前的地點了
+  await page.locator("#districtInput").selectOption("清水區");
+  await expect(official.locator(".official-context__stale")).toHaveCount(0);
+  await expect(official).not.toHaveClass(/is-stale/);
+  await expect(page.locator("#riskResult .result-stale")).toHaveCount(0);
+  await expect(page.locator("#heroOfficialState")).toHaveText("已選場域:禁止飛航");
+});
+
+test("帶入後改重量:只標「條件已變更」,官方限制**沒有**「地點已變更」(地點沒變)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await applyGaomei(page);
+  await page.locator("#weightInput").fill("2500");
+
+  await expect(page.locator("#riskResult .result-stale")).toHaveText("條件已變更,請重新計算。下方仍是上一次的結果。");
+  await expect(page.locator("#riskResult .official-context__stale")).toHaveCount(0);
+  await expect(page.locator("#riskResult .official-context")).not.toHaveClass(/is-stale/);
+  await expect(page.locator("#heroOfficialState")).toHaveText("已選場域:禁止飛航");
+  await expect(page.locator("#heroRiskScore")).toHaveText("待重新計算");
+
+  await page.locator("#riskForm button.primary-action").click();
+  await expect(page.locator("#riskResult .result-stale")).toHaveCount(0);
+  await expect(page.locator("#riskResult .official-context")).toContainText("中157 高美重要濕地");
+});
+
+test("地點變更後按產生結果:分數更新了,地點提示仍在(重算分數不會讓舊地點變成新地點);重新帶入才消失", async ({
+  page,
+}) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await applyGaomei(page);
+  await page.locator("#districtInput").selectOption("西屯區");
+  await page.locator("#riskForm button.primary-action").click();
+
+  await expect(page.locator("#riskResult .result-stale")).toHaveCount(0);
+  await expect(page.locator("#riskResult .official-context__stale")).toBeVisible();
+  await expect(page.locator("#heroOfficialState")).toHaveText("待重新查詢");
+  // 分數是依目前表單(西屯區)算的,所以 KPI 是數字,不是「待重新計算」
+  await expect(page.locator("#heroRiskScore")).toHaveText(/^\d+$/);
+
+  // 重新帶入同一個場域:行政區回到清水區,官方限制又對應目前的地點
+  await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
+  await expect(page.locator("#districtInput")).toHaveValue("清水區");
+  await expect(page.locator("#riskResult .official-context__stale")).toHaveCount(0);
+  await expect(page.locator("#heroOfficialState")).toHaveText("已選場域:禁止飛航");
 });
 
 test("帶入教學標記不會產生官方限制(demo 資料不能冒充公告)", async ({ page }) => {
