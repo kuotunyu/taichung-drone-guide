@@ -82,6 +82,37 @@ test("812×375 橫向:縮放鈕收起,ⓘ 在工具列與抽屜之間、點得�
   await expect(attrib).toHaveClass(/maplibregl-compact-show/);
 });
 
+// 計畫 23 Task 7:署名要等 style 載完才有字,出現時 MapLibre 右下角容器長大、左上角移動,Lighthouse 算成版面位移
+// (CLS 0.006 → 0.051,layout-shifts 稽核指名這個容器)。平常用看不出來——容器透明、縮放鈕沒動——所以要有一條守著(規則 19)。
+test("署名出現時舞台內沒有版面位移(CLS)", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __stageShift: number };
+    w.__stageShift = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as unknown as {
+        value: number;
+        hadRecentInput: boolean;
+        sources?: { node?: Node | null }[];
+      }[]) {
+        if (entry.hadRecentInput) continue;
+        const inStage = (entry.sources ?? []).some((source) => {
+          // 文字節點沒有 closest,取它的父元素
+          const el = source.node instanceof Element ? source.node : source.node?.parentElement;
+          return Boolean(el?.closest(".map-stage"));
+        });
+        if (inStage) w.__stageShift += entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await installMapMocks(page);
+  await page.goto("/");
+  await expect(page.locator(ATTRIB)).toHaveClass(/maplibregl-compact-show/);
+  await waitForAppReady(page);
+  await page.waitForTimeout(500);
+  const shift = await page.evaluate(() => (window as unknown as { __stageShift: number }).__stageShift);
+  expect(shift, "舞台內的 layout shift 總和").toBeLessThan(0.001);
+});
+
 test("頁尾來源清單:內政部那一筆的名稱含「政府資料開放授權第1版」(窄版只剩這裡有授權字樣)", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");

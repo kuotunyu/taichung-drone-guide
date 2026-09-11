@@ -893,8 +893,19 @@ html {
   .map-stage .maplibregl-ctrl-bottom-right {
     bottom: calc(var(--sheet-h, var(--sheet-peek)) + 12px);
   }
+  /* 右下角容器固定左緣與高度,控制項用 flex 靠右下排(計畫 23 Task 7)。窄版不傳行政區界的 customAttribution 之後,
+     署名要等底圖 style 載完才有字;字出現的那一刻容器從 44 寬長到 344、高多 34,而容器靠 bottom / right 定位,
+     左上角跟著移動——Lighthouse 把它算成版面位移,CLS 0.006 → 0.051(2026-09-12 同機交錯三次,layout-shifts 稽核指名這個容器)。
+     容器本身透明且 pointer-events: none(MapLibre CSS),撐大不擋地圖操作;160 = 縮放群組 88 + 署名展開 24(320 寬折兩行時 37)+ 兩者的 margin。
+     left 是 0 不是 16:左右各留 16 時容器 343 寬,扣掉 margin 比署名一行需要的寬度少 3px,375 寬又折回兩行。 */
   .map-stage .maplibregl-ctrl-bottom-right {
     right: 16px;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-end;
+    height: 160px;
   }
   .map-stage:has(.map-sheet[data-sheet-state="full"]) .map-layers,
   .map-stage:has(.map-sheet[data-sheet-state="full"]) .maplibregl-ctrl-bottom-right {
