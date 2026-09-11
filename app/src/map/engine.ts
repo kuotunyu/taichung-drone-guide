@@ -2,6 +2,7 @@
 // 交給 MapLibre 原生處理)。底圖用 OpenFreeMap(免金鑰、無用量限制的向量瓦片),
 // style URL 可用環境變數覆蓋以便未來切換 PMTiles 離線底圖(A12)。
 import maplibregl from "maplibre-gl";
+import type { MapLibreZoomEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 const DEFAULT_STYLE = "https://tiles.openfreemap.org/styles/liberty";
@@ -29,7 +30,59 @@ export function forceChineseOnlyLabels(map: maplibregl.Map): void {
   }
 }
 
-export function createMapEngine(container: HTMLElement | string): maplibregl.Map {
+export interface MapEngineOptions {
+  /**
+   * ≤820 的窄版(main.ts 以 sheet.ts 的 MOBILE_QUERY 決定,建圖時定案,不隨視窗改變):
+   * 地圖署名只留 style 自帶的底圖一行,行政區界的授權字樣改由頁尾來源清單承擔(content.ts
+   * 那一筆的名稱含「政府資料開放授權第1版」,scripts/extract-legacy-content.mjs 的
+   * SOURCE_NAME_FIXES);署名 5 秒或互動後收合成 ⓘ。桌機兩者都照舊。計畫 23 Task 4。
+   */
+  narrow?: boolean;
+}
+
+/** MapLibre 內建控制項的名稱。預設是英文 Zoom in / Toggle attribution,VoiceOver 會照唸。 */
+export const MAP_LOCALE = {
+  "NavigationControl.ZoomIn": "放大地圖",
+  "NavigationControl.ZoomOut": "縮小地圖",
+  "AttributionControl.ToggleAttribution": "顯示地圖資料來源",
+};
+
+/** 行政區界是我們自己接的資料,style 不會知道;桌機放在地圖署名。 */
+export const DISTRICT_ATTRIBUTION = "行政區界 © 內政部國土測繪中心(政府資料開放授權第1版)";
+
+/** OSMF 署名指引允許的「看得到之後約 5 秒」 */
+export const ATTRIBUTION_COLLAPSE_DELAY_MS = 5000;
+
+/**
+ * OSMF 署名指引:不用互動就看得到署名;允許「互動後」或「約 5 秒後」收合。MapLibre 5.24 的
+ * AttributionControl 只在 drag 時收合(attribution_control.ts 的 _updateCompactMinimize),這裡補
+ * 點地圖、使用者縮放與 5 秒,做的事與它相同——只拿掉 CSS 檔公開的 maplibregl-compact-show
+ * (tests/maplibreCss.test.ts 釘住這個 class 還在)。
+ *
+ * 計時從 load 起算,不從建圖起算:慢網路下 style 還沒到、署名還是空的(MapLibre 標成
+ * attrib-empty、不進 compact 狀態),從建圖起算會在署名出現前就到期,之後 MapLibre 才把
+ * compact-show 加上去,結果永遠不收。程式化的 fitBounds / flyTo 也會發 zoomstart,只認帶
+ * originalEvent 的(使用者的手);拖曳 MapLibre 自己處理。
+ */
+export function scheduleAttributionCollapse(map: maplibregl.Map, delayMs = ATTRIBUTION_COLLAPSE_DELAY_MS): void {
+  let timer: number | undefined;
+  const collapse = (): void => {
+    window.clearTimeout(timer);
+    map.off("click", collapse);
+    map.off("zoomstart", onUserZoom);
+    map.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+  };
+  const onUserZoom = (event: MapLibreZoomEvent): void => {
+    if (event.originalEvent) collapse();
+  };
+  map.once("load", () => {
+    timer = window.setTimeout(collapse, delayMs);
+  });
+  map.on("click", collapse);
+  map.on("zoomstart", onUserZoom);
+}
+
+export function createMapEngine(container: HTMLElement | string, options: MapEngineOptions = {}): maplibregl.Map {
   const styleUrl = (import.meta.env.VITE_BASEMAP_STYLE as string | undefined) || DEFAULT_STYLE;
   const map = new maplibregl.Map({
     container,
@@ -37,6 +90,7 @@ export function createMapEngine(container: HTMLElement | string): maplibregl.Map
     center: [120.9, 24.15], // 台中市概略中心,實際視角於 init 後由 views.ts fitBounds/jumpTo 決定
     zoom: 9,
     attributionControl: false,
+    locale: MAP_LOCALE,
   });
   // MapLibre 預設在 canvas 上給 tabindex=0 + role="region" + aria-label="Map"(英文、泛用),
   // 本身已可鍵盤操作(方向鍵平移、+/- 縮放);容器 div 不可疊加 role="img"(A9 a11y 稽核發現的
@@ -58,11 +112,13 @@ export function createMapEngine(container: HTMLElement | string): maplibregl.Map
       // 「OpenFreeMap © OpenMapTiles Data from OpenStreetMap」(含連結)——我們原本又自己
       // 寫了一份「底圖 © OpenFreeMap / OpenStreetMap contributors」,於是 OpenFreeMap 出現
       // 兩次、OpenStreetMap 出現三次,在手機上把授權列撐成好幾行(使用者 2026-09-08 截圖、
-      // 外部評估 U08 都指到這件事)。行政區界是我們自己接的資料,style 不會知道,留著。
-      customAttribution: "行政區界 © 內政部國土測繪中心(政府資料開放授權第1版)",
+      // 外部評估 U08 都指到這件事)。行政區界是我們自己接的資料,style 不會知道,桌機留著;
+      // 窄版連這一份也拿掉(三行縮成一行),授權字樣搬到頁尾來源清單,見 MapEngineOptions。
+      ...(options.narrow ? {} : { customAttribution: DISTRICT_ATTRIBUTION }),
       compact: true,
     }),
     "bottom-right",
   );
+  if (options.narrow) scheduleAttributionCollapse(map);
   return map;
 }

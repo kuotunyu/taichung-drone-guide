@@ -1,16 +1,23 @@
 // createMapEngine 的初始化契約。整包 mock maplibre-gl:這一層要驗的是「建構參數、
-// 無障礙標籤、兩個控制項、樣式就緒後改寫雙語標籤」,不是 WebGL 真的畫得出來。
+// 無障礙標籤、兩個控制項、樣式就緒後改寫雙語標籤、窄版的署名收合」,不是 WebGL 真的畫得出來。
 //
 // 分成獨立檔案是因為 vi.mock 會影響整個模組圖,與 engine.test.ts 裡用真 maplibre 型別的
 // forceChineseOnlyLabels 測試混在一起會互相干擾。
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { MapCtor, NavigationControl, AttributionControl, state } = vi.hoisted(() => {
-  const state: { canvas: HTMLCanvasElement | null; once: ReturnType<typeof vi.fn> | null; addControl: ReturnType<typeof vi.fn> | null; styleLoaded: boolean } = {
-    canvas: null,
-    once: null,
-    addControl: null,
-    styleLoaded: false,
+  const state: {
+    canvas: HTMLCanvasElement | null;
+    container: HTMLElement | null;
+    /** 函式型別而非 Mock 型別:mock 的 once 會轉呼叫它,Mock<Procedure> 在 TS 裡不可直接呼叫 */
+    once: ((type: string, handler: (event?: unknown) => void) => void) | null;
+    addControl: ReturnType<typeof vi.fn> | null;
+    styleLoaded: boolean;
+    /** on / once 掛上的監聽,測試用 fire() 觸發(計畫 23:load / click / zoomstart) */
+    handlers: Record<string, ((event?: unknown) => void)[]>;
+  } = { canvas: null, container: null, once: null, addControl: null, styleLoaded: false, handlers: {} };
+  const listen = (type: string, handler: (event?: unknown) => void): void => {
+    (state.handlers[type] ??= []).push(handler);
   };
   // 一般函式而非箭頭函式:engine.ts 用 new maplibregl.Map(...),箭頭函式不能當建構子。
   // rest 參數:既讓 mock.calls[0][0] 有型別,又不會留下 ESLint 會抱怨的未使用具名參數。
@@ -18,8 +25,16 @@ const { MapCtor, NavigationControl, AttributionControl, state } = vi.hoisted(() 
     void args;
     return {
       getCanvas: () => state.canvas,
+      getContainer: () => state.container,
       isStyleLoaded: () => state.styleLoaded,
-      once: state.once,
+      once: (type: string, handler: (event?: unknown) => void) => {
+        state.once?.(type, handler);
+        listen(type, handler);
+      },
+      on: listen,
+      off: (type: string, handler: (event?: unknown) => void) => {
+        state.handlers[type] = (state.handlers[type] ?? []).filter((h) => h !== handler);
+      },
       addControl: state.addControl,
       getStyle: () => ({ layers: [] }),
       setLayoutProperty: vi.fn(),
@@ -33,12 +48,29 @@ vi.mock("maplibre-gl", () => ({
 }));
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
 
+function fire(type: string, event?: unknown): void {
+  for (const handler of [...(state.handlers[type] ?? [])]) handler(event);
+}
+
+/** MapLibre 在 onAdd 時的 DOM:窄版署名載入時是 compact + compact-show(展開) */
+function mountAttribution(): HTMLElement {
+  const container = document.createElement("div");
+  const attribution = document.createElement("details");
+  attribution.className = "maplibregl-ctrl maplibregl-ctrl-attrib maplibregl-compact maplibregl-compact-show";
+  container.appendChild(attribution);
+  state.container = container;
+  return attribution;
+}
+
 beforeEach(() => {
   state.canvas = document.createElement("canvas");
+  state.container = document.createElement("div");
   state.once = vi.fn();
   state.addControl = vi.fn();
   state.styleLoaded = false;
+  state.handlers = {};
   MapCtor.mockClear();
+  AttributionControl.mockClear();
 });
 
 // 動態 import 的 transform 成本算進這條測試的 timeout,機器忙時會破 vitest 預設的 5000ms(第 4 節 R2-P1-7)。
@@ -48,6 +80,17 @@ describe("createMapEngine", { timeout: 20_000 }, () => {
     createMapEngine("map");
     expect(MapCtor).toHaveBeenCalledTimes(1);
     expect(MapCtor.mock.calls[0]![0]).toMatchObject({ container: "map", zoom: 9, attributionControl: false });
+  });
+
+  it("MapLibre 內建鈕的名稱換成中文(locale;預設是英文 Zoom in / Toggle attribution)", async () => {
+    const { createMapEngine, MAP_LOCALE } = await import("../src/map/engine.ts");
+    createMapEngine("map");
+    expect(MapCtor.mock.calls[0]![0]!.locale).toBe(MAP_LOCALE);
+    expect(MAP_LOCALE).toEqual({
+      "NavigationControl.ZoomIn": "放大地圖",
+      "NavigationControl.ZoomOut": "縮小地圖",
+      "AttributionControl.ToggleAttribution": "顯示地圖資料來源",
+    });
   });
 
   it("把 canvas 的 aria-label 換成繁中描述(MapLibre 預設是英文的 Map)", async () => {
@@ -82,5 +125,79 @@ describe("createMapEngine", { timeout: 20_000 }, () => {
     expect(attribution.customAttribution).toContain("內政部國土測繪中心");
     expect(attribution.customAttribution).not.toContain("OpenFreeMap");
     expect(attribution.customAttribution).not.toContain("OpenStreetMap");
+  });
+
+  it("桌機(不傳 narrow):不掛 load / click / zoomstart,署名不會自己收", async () => {
+    const { createMapEngine } = await import("../src/map/engine.ts");
+    createMapEngine("map");
+    expect(state.handlers.load ?? []).toHaveLength(0);
+    expect(state.handlers.click ?? []).toHaveLength(0);
+    expect(state.handlers.zoomstart ?? []).toHaveLength(0);
+  });
+});
+
+// 計畫 23 Task 4(規格 S3):窄版的署名。OSMF 指引:不用互動就看得到;允許互動後或約 5 秒後收合。
+describe("createMapEngine({ narrow: true })", { timeout: 20_000 }, () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("不傳 customAttribution(署名只留 style 自帶的底圖一行;行政區界的授權字樣在頁尾來源清單)", async () => {
+    const { createMapEngine } = await import("../src/map/engine.ts");
+    createMapEngine("map", { narrow: true });
+    const options = AttributionControl.mock.calls.at(-1)![0] as Record<string, unknown>;
+    expect(options).not.toHaveProperty("customAttribution");
+    expect(options.compact).toBe(true);
+  });
+
+  it("load 後 5 秒拿掉 maplibregl-compact-show(收成 ⓘ);4.999 秒還在", async () => {
+    const { createMapEngine, ATTRIBUTION_COLLAPSE_DELAY_MS } = await import("../src/map/engine.ts");
+    const attribution = mountAttribution();
+    createMapEngine("map", { narrow: true });
+    fire("load");
+    vi.advanceTimersByTime(ATTRIBUTION_COLLAPSE_DELAY_MS - 1);
+    expect(attribution.classList.contains("maplibregl-compact-show")).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(attribution.classList.contains("maplibregl-compact-show")).toBe(false);
+    expect(attribution.classList.contains("maplibregl-compact"), "只拿 compact-show,compact 留著").toBe(true);
+  });
+
+  it("load 之前計時不動:慢網路下署名還沒出現就到期,MapLibre 之後補上 compact-show 就永遠不收", async () => {
+    const { createMapEngine } = await import("../src/map/engine.ts");
+    const attribution = mountAttribution();
+    createMapEngine("map", { narrow: true });
+    vi.advanceTimersByTime(60_000);
+    expect(attribution.classList.contains("maplibregl-compact-show")).toBe(true);
+  });
+
+  it("點地圖立刻收合,並拆掉自己的監聽(之後的 5 秒計時不再做事)", async () => {
+    const { createMapEngine } = await import("../src/map/engine.ts");
+    const attribution = mountAttribution();
+    createMapEngine("map", { narrow: true });
+    fire("load");
+    fire("click");
+    expect(attribution.classList.contains("maplibregl-compact-show")).toBe(false);
+    expect(state.handlers.click).toHaveLength(0);
+    expect(state.handlers.zoomstart).toHaveLength(0);
+  });
+
+  it("使用者縮放(zoomstart 帶 originalEvent)收合;程式化的 fitBounds / flyTo 不算互動", async () => {
+    const { createMapEngine } = await import("../src/map/engine.ts");
+    const attribution = mountAttribution();
+    createMapEngine("map", { narrow: true });
+    fire("zoomstart", { type: "zoomstart" });
+    expect(attribution.classList.contains("maplibregl-compact-show"), "選場域的 fitBounds 不該把署名收掉").toBe(true);
+    fire("zoomstart", { type: "zoomstart", originalEvent: new Event("wheel") });
+    expect(attribution.classList.contains("maplibregl-compact-show")).toBe(false);
+  });
+
+  it("MapLibre 還沒把控制項放進容器時(找不到 .maplibregl-ctrl-attrib)不炸", async () => {
+    const { createMapEngine } = await import("../src/map/engine.ts");
+    state.container = document.createElement("div");
+    createMapEngine("map", { narrow: true });
+    expect(() => fire("click")).not.toThrow();
   });
 });

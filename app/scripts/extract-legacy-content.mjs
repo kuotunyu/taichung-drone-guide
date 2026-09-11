@@ -58,6 +58,10 @@ const json = (value) => JSON.stringify(value, null, 2);
 // 網址是對的,錯的是標籤。名稱沿用 legacy 的全形冒號(ROADMAP 規則 6)。
 const SOURCE_NAME_FIXES = new Map([
   ["https://www.caa.gov.tw/Article.aspx?a=2425&lang=1", "交通部民用航空局：遙控無人機註冊與操作證篇"],
+  // 計畫 23 Task 4(2026-09-11):≤820 的地圖署名只留底圖一行,「行政區界 © 內政部國土測繪中心
+  // (政府資料開放授權第1版)」從地圖控制項拿掉;頁尾來源清單只印名稱不印 note,授權字樣補進
+  // 這一筆的名稱——搬位置,不是刪字(tests/sections.test.ts 釘住 legacy 原本沒有這幾個字)。
+  ["https://data.gov.tw/dataset/7441", "內政部國土測繪中心：鄉鎮市區界線(TWD97經緯度,政府資料開放授權第1版)"],
 ]);
 const EXTRA_SOURCES = [
   {

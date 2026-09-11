@@ -64,8 +64,19 @@ const scenarioRows = getScenarioRows(flightScenarios, demoZones);
  */
 const LEGACY_SOURCE_NAME = "交通部民用航空局：一般民眾遙控無人機常見問題";
 const FIXED_SOURCE_NAME = "交通部民用航空局：遙控無人機註冊與操作證篇";
+/**
+ * 規則 4 的例外之四(計畫 23 Task 4):≤820 的地圖署名只留底圖一行,「行政區界 © 內政部國土測繪中心
+ * (政府資料開放授權第1版)」從地圖控制項拿掉;頁尾來源清單只印名稱不印 note,授權字樣補進
+ * 內政部那一筆的**名稱**——搬位置,不是刪字。同樣做在抽取腳本的 SOURCE_NAME_FIXES。
+ */
+const LEGACY_DISTRICT_SOURCE_NAME = "內政部國土測繪中心：鄉鎮市區界線(TWD97經緯度)";
+const FIXED_DISTRICT_SOURCE_NAME = "內政部國土測繪中心：鄉鎮市區界線(TWD97經緯度,政府資料開放授權第1版)";
+const SOURCE_NAME_FIXES: ReadonlyArray<readonly [legacy: string, fixed: string]> = [
+  [LEGACY_SOURCE_NAME, FIXED_SOURCE_NAME],
+  [LEGACY_DISTRICT_SOURCE_NAME, FIXED_DISTRICT_SOURCE_NAME],
+];
 const withFixedSourceName = (legacyHtml: string): string =>
-  legacyHtml.split(LEGACY_SOURCE_NAME).join(FIXED_SOURCE_NAME);
+  SOURCE_NAME_FIXES.reduce((html, [legacy, fixed]) => html.split(legacy).join(fixed), legacyHtml);
 
 /**
  * 規則 4 的例外之三(計畫 22 Task 5):legacy 的教學文案說高度超過 120 公尺「會被判定為高風險」,
@@ -146,6 +157,16 @@ describe("static content(sourceCount/checklistCount/zoneCount/sourceList)", () =
       expect(rule.sourceName, rule.title).not.toBe(LEGACY_SOURCE_NAME);
       expect(names.has(rule.sourceName), `${rule.title} 的 sourceName 指不到任何來源`).toBe(true);
     });
+  });
+
+  it("計畫 23:內政部那一筆的名稱含授權字樣(窄版地圖署名只留底圖一行,授權搬到頁尾;頁尾只印名稱)", () => {
+    expect(fixture.initial.sourceList, "legacy 當時的名稱沒有授權字樣").toContain(LEGACY_DISTRICT_SOURCE_NAME);
+    expect(fixture.initial.sourceList).not.toContain("政府資料開放授權第1版");
+
+    const district = metadata.sources.find((source) => source.url === "https://data.gov.tw/dataset/7441");
+    expect(district?.name).toBe(FIXED_DISTRICT_SOURCE_NAME);
+    // 頁尾清單只印 name(staticContent.ts buildSourceListHtml),授權字樣一定要在 name 裡才看得到
+    expect(computeStaticContent(metadata.sources, checklistItems, 517).sourceListHtml).toContain("政府資料開放授權第1版");
   });
 
   it("sourceList 的 HTML 結構與 legacy 相同(逐筆 li + a)", () => {

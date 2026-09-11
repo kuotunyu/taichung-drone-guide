@@ -1047,6 +1047,22 @@ html {
     width: 44px;
     height: 44px;
   }
+  /* 署名展開時一行(計畫 23 Task 4):拿掉行政區界後只剩 style 的「OpenFreeMap © OpenMapTiles Data from
+     OpenStreetMap」,MapLibre 的 12px/20px 在 375 寬(可用 319px)還是折成兩行 44px;11px 剛好一行。
+     320 寬會再折,那是 iPhone SE 一代,可接受。字不裁、不省——OSMF 指引要的是署名完整可見。 */
+  .map-stage .maplibregl-ctrl-attrib.maplibregl-compact-show {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  /* 橫向手機(812×375 這類矮視窗):工具列下緣 120 到抽屜上緣 243 只有 123px,縮放鈕群組 88 + 署名 24 疊不下,
+     MapLibre 把署名往上推到工具列後面(控制項容器 z-index 2 < 工具列 5),ⓘ 看不到也點不到——正式站就是這樣
+     (2026-09-11 量測 attributionExpand 在 812×375 點不到)。手機有雙指縮放、canvas 也吃 +/− 鍵,矮視窗收掉
+     縮放鈕,署名留在抽屜上方。Task 5 抽屜三態後再看 half 狀態的位置。 */
+  @media (max-height: 500px) {
+    .map-stage .maplibregl-ctrl-group {
+      display: none;
+    }
+  }
   /* 「帶入風險檢查器」是整條手機流程的終點,改前是 18px 高的文字連結(2026-09-11 實測 91×20) */
   .map-sheet .ghost-action {
     display: flex;
@@ -1088,4 +1104,44 @@ html {
   .map-toolbar__search {
     min-width: 0;
   }
+}
+
+/* ---- 地圖署名的連結加底線(計畫 23 Task 4;全部寬度,本計畫刻意動到桌機的第三處)----
+   Task 1 的 Lighthouse mobile 基線 accessibility 96,掉的 4 分是 link-in-text-block:MapLibre 的
+   .maplibregl-ctrl-attrib a { text-decoration: none },OpenStreetMap 等連結只靠顏色(對周圍 2.02:1)
+   與周圍文字區分。既有問題,順手修。 */
+.map-stage .maplibregl-ctrl-attrib a {
+  text-decoration: underline;
+}
+
+/* ---- 深色主題下的 MapLibre 控制項(計畫 23 規格 S9)----
+   MapLibre 的 CSS 只有白底:縮放鈕、ⓘ 與展開的署名框在深色主題仍是白色方塊。改成 --surface
+   深色表面,圖示(background-image 的 SVG,fill #333 / 黑)用 filter 反相。只動 [data-theme="dark"],
+   淺色與桌機淺色的 computed style 零差異;對比用 e2e/mobile/darkControls.mobile.spec.ts 量
+   (axe 對 canvas 上的元素算不出背景)。 */
+:root[data-theme="dark"] .map-stage .maplibregl-ctrl-group {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+:root[data-theme="dark"] .map-stage .maplibregl-ctrl-group button + button {
+  border-top-color: var(--line);
+}
+:root[data-theme="dark"] .map-stage .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1) brightness(0.9);
+}
+:root[data-theme="dark"] .map-stage .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--line);
+}
+:root[data-theme="dark"] .map-stage .maplibregl-ctrl-attrib a {
+  color: var(--text);
+}
+:root[data-theme="dark"] .map-stage .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+/* 瀏覽器預設的 placeholder 是 #757575,對深色工具列只有約 4.2:1 */
+:root[data-theme="dark"] .map-toolbar__search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }

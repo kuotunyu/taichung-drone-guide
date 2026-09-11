@@ -9,12 +9,25 @@ import type { Page } from "@playwright/test";
 // 最小合法 style:version 8 + glyphs。glyphs 不可省——districts-label 是帶 text-field
 // 的 symbol 層(見 map/layers/districts.ts),style 缺 glyphs 屬性時 MapLibre 會噴
 // validation error,打破 smoke 的「零 console error」斷言。
+// 計畫 23 Task 4:真的 style 帶底圖署名(OpenFreeMap © OpenMapTiles Data from OpenStreetMap)。窄版把
+// customAttribution 拿掉後署名全靠 style,mock 也要有一筆——而且要有圖層用到它,MapLibre 只列
+// 「used」source 的 attribution;沒有的話控制項是 attrib-empty、永遠不進 compact 狀態,
+// attribution.mobile.spec.ts 就量不到東西。空的 FeatureCollection,畫不出任何東西。
 export const MINIMAL_STYLE = {
   version: 8,
   name: "e2e-blank",
   glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
-  sources: {},
-  layers: [{ id: "background", type: "background", paint: { "background-color": "#e8efed" } }],
+  sources: {
+    "e2e-attrib": {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+      attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+    },
+  },
+  layers: [
+    { id: "background", type: "background", paint: { "background-color": "#e8efed" } },
+    { id: "e2e-attrib-fill", type: "fill", source: "e2e-attrib", paint: { "fill-color": "#e8efed" } },
+  ],
 };
 
 export async function installMapMocks(page: Page): Promise<void> {

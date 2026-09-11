@@ -51,7 +51,7 @@ export const metadata: AppMetadata = {
       "note": "臺中市禁飛或限制場域請以市府查詢頁與公告為準。"
     },
     {
-      "name": "內政部國土測繪中心：鄉鎮市區界線(TWD97經緯度)",
+      "name": "內政部國土測繪中心：鄉鎮市區界線(TWD97經緯度,政府資料開放授權第1版)",
       "url": "https://data.gov.tw/dataset/7441",
       "note": "臺中市 29 個行政區邊界底圖依 1140318 SHP 資料離線轉製。"
     },

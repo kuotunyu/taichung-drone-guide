@@ -83,6 +83,17 @@ async function measureSize(browser, size) {
 
   await page.goto(url + "/");
   await page.waitForSelector("#mapLayerToggles input", { state: "attached", timeout: 60000 });
+
+  // 計畫 23 Task 4:署名「載入時」的樣子要在 load 後 5 秒內量到,先量再等
+  await step("attributionOnLoad", async () => {
+    m.attributionOnLoad = await box(page, ".maplibregl-ctrl-attrib");
+    m.attributionClassOnLoad = await page.locator(".maplibregl-ctrl-attrib").getAttribute("class").catch(() => null);
+    m.attributionTextOnLoad = await page.locator(".maplibregl-ctrl-attrib-inner").textContent().catch(() => null);
+    m.zoomInName = await page.locator(".maplibregl-ctrl-zoom-in").getAttribute("aria-label").catch(() => null);
+    m.attribButtonName = await page.locator(".maplibregl-ctrl-attrib-button").getAttribute("aria-label").catch(() => null);
+    await shot(page, `${size.label}-00-load.png`);
+  });
+
   await page.waitForTimeout(4000); // 與計畫 20 的量法相同:等 manifest、圖層與側欄都到齊
 
   await step("first", async () => {
@@ -118,6 +129,41 @@ async function measureSize(browser, size) {
     await page.waitForTimeout(5200);
     m.attributionAfter5s = await box(page, ".maplibregl-ctrl-attrib");
     m.attributionClassAfter5s = await page.locator(".maplibregl-ctrl-attrib").getAttribute("class").catch(() => null);
+  });
+
+  // 點 ⓘ 展開署名(改前的頁面 5 秒後還是展開的,那就不點,量了就走)
+  await step("attributionExpand", async () => {
+    const wasOpen = (m.attributionClassAfter5s ?? "").includes("maplibregl-compact-show");
+    if (!wasOpen) await page.locator(".maplibregl-ctrl-attrib-button").click();
+    await page.waitForTimeout(300);
+    m.attributionExpanded = await box(page, ".maplibregl-ctrl-attrib");
+    m.attributionExpandedText = await page.locator(".maplibregl-ctrl-attrib-inner").textContent().catch(() => null);
+    await shot(page, `${size.label}-02a-attrib-open.png`);
+    if (!wasOpen) {
+      await page.locator(".maplibregl-ctrl-attrib-button").click();
+      await page.waitForTimeout(200);
+    }
+  });
+
+  // 深色主題下的地圖控制項(規格 S9):量 computed style、截一張,再切回淺色讓後面的步驟不受影響
+  await step("dark", async () => {
+    await page.locator("#themeToggle").click();
+    await page.waitForTimeout(300);
+    m.dark = await page.evaluate(() => {
+      const style = (selector, prop, pseudo) => {
+        const el = document.querySelector(selector);
+        return el ? getComputedStyle(el, pseudo).getPropertyValue(prop) : null;
+      };
+      return {
+        groupBg: style(".maplibregl-ctrl-group", "background-color"),
+        attribBg: style(".maplibregl-ctrl-attrib", "background-color"),
+        attribColor: style(".maplibregl-ctrl-attrib", "color"),
+        placeholder: style("#mapSearchInput", "color", "::placeholder"),
+      };
+    });
+    await shot(page, `${size.label}-02b-dark.png`);
+    await page.locator("#themeToggle").click();
+    await page.waitForTimeout(300);
   });
 
   await step("navMenu", async () => {

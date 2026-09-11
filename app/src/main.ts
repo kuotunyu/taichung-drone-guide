@@ -504,7 +504,8 @@ async function mountMap(data: MapData): Promise<void> {
   });
   refreshMapDataStatus = () => dataStatus.refresh();
 
-  const map = createMapEngine("map");
+  // 計畫 23 Task 4:窄版(≤820)的署名處理在建圖時定案(engine.ts MapEngineOptions),與工具列同一個 query
+  const map = createMapEngine("map", { narrow: window.matchMedia(MOBILE_QUERY).matches });
 
   // ---- 側欄(規格 §4.2)----
   // 所有寫面板的路徑都走它,不再有 setHtml("mapDetailPanel") 整個換 innerHTML——
