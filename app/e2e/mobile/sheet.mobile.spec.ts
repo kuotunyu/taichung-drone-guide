@@ -98,11 +98,14 @@ test.describe("定位", () => {
   test.use({ geolocation: { longitude: 120.64059, latitude: 24.16261 }, permissions: ["geolocation"] });
 
   test("按定位鈕:立刻「定位中」並半開;結果到了仍是 half、標題「定位查詢」", async ({ page }) => {
-    // 假定位是同步回來的,看不到「定位中」;拖 700ms 讓中間狀態存在
+    // 假定位幾乎是同步回來的,看不到「定位中」。第一版用 setTimeout 700ms 拖住,2026-09-12 另一個專案的
+    // Playwright 同時在跑、機器很忙時紅了一次:點下去到第一次檢查之間超過 700ms,結果已經把「定位中」蓋掉。
+    // 改成把定位扣住,斷言完中間狀態再由測試放行——不靠猜秒數。
     await page.addInitScript(() => {
       const original = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
       navigator.geolocation.getCurrentPosition = (success, error, options) => {
-        setTimeout(() => original(success, error, options), 700);
+        (window as unknown as { __releaseGeolocation?: () => void }).__releaseGeolocation = () =>
+          original(success, error, options);
       };
     });
     await installMapMocks(page);
@@ -112,6 +115,8 @@ test.describe("定位", () => {
     await page.locator("#gpsLocateButton").tap();
     await expect(page.locator("#gpsResult")).toContainText("定位中");
     await expect(sheet).toHaveAttribute("data-sheet-state", "half");
+    await page.waitForFunction(() => typeof (window as unknown as { __releaseGeolocation?: unknown }).__releaseGeolocation === "function");
+    await page.evaluate(() => (window as unknown as { __releaseGeolocation: () => void }).__releaseGeolocation());
     await expect(page.locator("#gpsResult")).toContainText("臺中國家歌劇院");
     await expect(sheet).toHaveAttribute("data-sheet-state", "half");
     await expect(page.locator("#mapSheetTitle")).toHaveText("定位查詢");

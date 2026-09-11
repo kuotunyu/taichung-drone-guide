@@ -372,7 +372,7 @@ function showRiskFieldErrors(errors: RiskFieldError[], focusFirstError: boolean)
  * 它直接呼叫 calculateRisk——使用者把重量清空之後再從地圖帶入場域,照樣會算出
  * 0 分。兩條路都必須先過同一個驗證。
  */
-function recomputeRisk(options: { focusFirstError: boolean }): void {
+function recomputeRisk(options: { focusFirstError: boolean }): boolean {
   const validation = validateRiskFormValues({
     weight: byId<HTMLInputElement>("weightInput").value,
     altitude: byId<HTMLInputElement>("altitudeInput").value,
@@ -404,7 +404,22 @@ function recomputeRisk(options: { focusFirstError: boolean }): void {
   renderKpisSection();
   renderInsightsSection();
   saveCurrentTaskDraft();
+  return validation.ok;
 }
+
+/**
+ * 把人帶到結果區並把焦點交給它(tabindex="-1")。兩個入口共用(規則 20):
+ * 地圖「帶入風險檢查器」(計畫 21,所有寬度)與表單送出(計畫 23,只在表單與結果上下疊時)。
+ * 頁首是 sticky 的,停點靠 stage.css 的 html scroll-padding-top(頁首下 8px)。
+ */
+function revealRiskResult(): void {
+  const result = byId("riskResult");
+  result.scrollIntoView({ block: "start" });
+  result.focus({ preventScroll: true });
+}
+
+/** .panel-grid 在 ≤1180 由三欄 / 兩欄變一欄(base.css):表單在上、結果在下,送出後結果在視窗外 */
+const RISK_STACKED_QUERY = "(max-width: 1180px)";
 
 // ---- 臺中風險場域分析 ----
 function currentZoneFilter() {
@@ -706,9 +721,7 @@ async function mountMap(data: MapData): Promise<void> {
       recomputeRisk({ focusFirstError: false });
       // 使用者 2026-09-08 回報「按鈕變成已帶入,但畫面留在地圖」——帶入之後要把人
       // 帶到結果,否則他不知道剛才那一下做了什麼。
-      const result = byId("riskResult");
-      result.scrollIntoView({ block: "start" });
-      result.focus();
+      revealRiskResult();
     },
   });
 
@@ -890,7 +903,11 @@ async function mountMap(data: MapData): Promise<void> {
 function bindEvents(): void {
   byId("riskForm").addEventListener("submit", (event) => {
     event.preventDefault();
-    recomputeRisk({ focusFirstError: true });
+    const ok = recomputeRisk({ focusFirstError: true });
+    // 計畫 23(規則 20):帶入那條路一直會捲到結果,送出這條路不會——表單與結果上下疊(≤1180)時,
+    // 使用者按了「產生風險檢查結果」看不到任何變化(2026-09-11 正式站 375 實測)。桌機並排不捲:
+    // scrollIntoView 會把同一列的表單一起捲走。驗證失敗時焦點留在第一個錯誤欄位(計畫 21 契約),不捲。
+    if (ok && window.matchMedia?.(RISK_STACKED_QUERY).matches) revealRiskResult();
   });
 
   // 計畫 22(A03):使用者自己勾或取消一個「建議確認」的格子,就是確認過了——那一格的標記拿掉。

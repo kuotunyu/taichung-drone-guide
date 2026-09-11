@@ -79,6 +79,33 @@ test("修正後恢復正常:錯誤標記清除、分數重新產生", async ({ p
   await expect(page.locator("#heroRiskScore")).toHaveText(score);
 });
 
+// ---- 計畫 23(規則 20):送出後捲到結果,只在表單與結果上下疊時 ----
+// .panel-grid 在 ≤1180 變一欄(base.css):結果在表單下面、視窗外,送出要把人帶過去。>1180 並排,
+// scrollIntoView 會把同一列的表單一起捲走,所以不捲、焦點不搬。手機那一側在 e2e/mobile/riskForm.mobile.spec.ts。
+test("1280(表單與結果並排):送出不捲動、焦點不搬到結果區", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await installMapMocks(page);
+  await page.goto("/");
+  const submit = page.locator("#riskForm button.primary-action");
+  await submit.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  await submit.click();
+  await expect(page.locator("#riskResult .score-ring")).toHaveCount(1);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await expect(page.locator("#riskResult")).not.toBeFocused();
+});
+
+test("1024(上下疊):送出後捲到結果、焦點在結果區", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await installMapMocks(page);
+  await page.goto("/");
+  await page.locator("#riskForm button.primary-action").click();
+  await expect(page.locator("#riskResult .score-ring")).toHaveCount(1);
+  await expect(page.locator("#riskResult")).toBeFocused();
+  await expect(page.locator("#riskResult")).toBeInViewport();
+});
+
 test("超過合理性上限:25,001 g 被擋下,訊息指向單位而不是法規門檻", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");

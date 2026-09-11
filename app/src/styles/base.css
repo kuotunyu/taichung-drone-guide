@@ -2255,3 +2255,85 @@ td {
   color: var(--muted);
   font-size: 0.94rem;
 }
+
+/* ---- 計畫 23 Task 6:首頁手機版的 KPI 與風險表單。只在 ≤820 生效;桌機零變化由 css-snapshot 1440/1024 證明。
+   放在檔尾:上面的 ≤820 區塊(1647 起)之後還有頂層的 .kpi-card(1683)與 .risk-form > label(1554),
+   同特異度只能靠順序(規則 11)。改前 375×812:KPI 八張卡一欄 1,022px、表單 980px,擋在風險檢查器前面。
+   沒有加計畫草稿裡的兩條:.risk-result 的 scroll-margin-top(stage.css 的 html scroll-padding-top 已經讓
+   scrollIntoView 停在頁首下 8px,再加會退兩倍)與 #risk-checker .section-heading 的 position(1492 已在
+   所有寬度改回 relative,sticky 早就不生效)。 ---- */
+@media (max-width: 820px) {
+  /* KPI:兩欄小卡,標籤小一階、數字不變粗;右下角的「01」編號與斜線是裝飾,小卡上擠掉內容 */
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  /* 區塊上下內距 18 / 24 → 12 / 16:兩欄之後只剩四列,原本的留白佔比過大。375 寬時「需要官方查詢的情境數」
+     (10 字 × 14.8px = 148px)比卡片內寬 146px 多 2px 會折行,整塊 372 → 358(目標 360;2026-09-12 實測) */
+  .kpi-grid.section-shell {
+    padding-top: 12px;
+    padding-bottom: 16px;
+  }
+  .kpi-card {
+    align-content: start;
+    min-height: 0;
+    padding: 10px 12px;
+  }
+  /* balance:375 寬時「需要官方查詢的情境數」折行,預設會在第二行只留一個「數」字(2026-09-12 截圖) */
+  .kpi-card span {
+    font-size: 0.82rem;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  .kpi-card strong {
+    margin-top: 4px;
+    font-size: 1.25rem;
+    overflow-wrap: anywhere;
+  }
+  .kpi-card::before,
+  .kpi-card::after {
+    content: none;
+  }
+
+  /* 風險表單:四個欄位不再是卡中卡;行政區與目的各佔一列(下拉的選項長),重量 | 高度並排 */
+  .risk-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  /* .field-error 的 display: block(2113)蓋掉了 hidden 屬性:沒有錯誤時仍留著上下 margin,重量 / 高度兩格
+     因此比下拉高 7px。桌機也一樣(既有問題,原則 7 桌機零變化,記在 ROADMAP §4),這裡先在窄版收掉 */
+  .risk-form .field-error[hidden] {
+    display: none;
+  }
+  .risk-form > label {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .risk-form > label:nth-of-type(1),
+  .risk-form > label:nth-of-type(2),
+  .risk-form .toggle-grid,
+  .risk-form .suggestion-note,
+  .risk-form .primary-action {
+    grid-column: 1 / -1;
+  }
+  /* 勾選格保留自己的外框:它們是觸控目標(48 高),不是內容卡 */
+  .toggle-grid {
+    gap: 8px;
+  }
+  .toggle-grid label {
+    align-items: center;
+    min-height: 48px;
+    padding: 8px 10px;
+  }
+  .toggle-grid input {
+    margin-top: 0;
+  }
+}
+
+/* 320 寬(iPhone SE 一代)兩欄每張只剩 142px,「需要官方查詢的情境數」要折三行——回到一欄 */
+@media (max-width: 360px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
