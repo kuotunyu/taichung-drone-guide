@@ -1,12 +1,8 @@
-// axe 自動檢測。只擋 critical / serious;地圖 canvas(#map)排除——MapLibre 內部 DOM 不是我們的。
-// KNOWN_VIOLATIONS 是「決定暫不修」的清單,每一筆都要在 docs/ROADMAP.md 第 4 節有對應列。
-import AxeBuilder from "@axe-core/playwright";
+// axe 自動檢測(桌機)。規則與過濾在 helpers/axe.ts,與手機的 e2e/mobile/a11y.mobile.spec.ts 共用。
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
 import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
 import { jumpAndClick } from "./helpers/mapClick.ts";
-
-const KNOWN_VIOLATIONS: string[] = [];
+import { seriousViolations } from "./helpers/axe.ts";
 
 // axe 對整頁跑完 wcag2a/2aa/21a/21aa 全部規則,單獨跑約 6 秒(計畫 20 之前首頁有 12 個
 // 區塊含資料表數百列,現在是 7 個區塊,資料表在 /tables);
@@ -31,21 +27,6 @@ test.describe.configure({ timeout: 120_000 });
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
-
-async function seriousViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    .exclude("#map")
-    .analyze();
-  return results.violations
-    .filter((v) => (v.impact === "critical" || v.impact === "serious") && !KNOWN_VIOLATIONS.includes(v.id))
-    .map((v) => ({
-      id: v.id,
-      impact: v.impact,
-      help: v.help,
-      nodes: v.nodes.slice(0, 3).map((n) => n.target.join(" ")),
-    }));
-}
 
 test("首屏(淺色)無 critical/serious 違規", async ({ page }) => {
   await installMapMocks(page);

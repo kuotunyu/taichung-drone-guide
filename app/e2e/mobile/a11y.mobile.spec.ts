@@ -1,0 +1,36 @@
+// 計畫 23:手機版的 axe 掃描。桌機 a11y.spec.ts 全在 1280 寬,窄版才存在的 DOM——選單面板、
+// 「⋯」裡的控制項、抽屜的三個狀態——從未進過 axe(規則 19 的 (c):條件式 UI 先觸發再掃)。
+// 標籤多加 wcag22aa:axe 的 target-size(2.5.8)在這一組。每個狀態掃深淺兩色。
+import { expect, test } from "@playwright/test";
+import { installMapMocks, waitForAppReady } from "../helpers/mocks.ts";
+import { seriousViolations, WCAG_TAGS } from "../helpers/axe.ts";
+
+const TAGS = [...WCAG_TAGS, "wcag22aa"];
+
+// 與桌機同一個理由(a11y.spec.ts 檔頭):先關掉過場動畫,axe 才不會量到主題切換的中間色
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+});
+
+test.describe.configure({ timeout: 120_000 });
+
+test("首屏(390 寬)無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  expect(await seriousViolations(page, { tags: TAGS }), "淺色").toEqual([]);
+  await page.locator("#themeToggle").tap();
+  expect(await seriousViolations(page, { tags: TAGS }), "深色").toEqual([]);
+});
+
+test("選單開著:無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  await page.locator("#navToggle").tap();
+  await expect(page.locator("#siteNav")).toBeVisible();
+  expect(await seriousViolations(page, { tags: TAGS }), "淺色").toEqual([]);
+  await page.locator("#themeToggle").tap();
+  await expect(page.locator("#siteNav")).toBeVisible();
+  expect(await seriousViolations(page, { tags: TAGS }), "深色").toEqual([]);
+});

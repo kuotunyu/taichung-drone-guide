@@ -25,18 +25,40 @@ test("375px:地圖高度至少 380px(16/9 在窄螢幕只剩約 197px,連縮放�
   expect(box?.height ?? 0, `實得 ${box?.width}x${box?.height}`).toBeGreaterThanOrEqual(380);
 });
 
-// R2-P2-7:.quick-nav 在 @media (max-width: 1180px) 內原本是 display: none,
-// 等於平板與手機完全沒有跳段入口。計畫 20 之後它更關鍵:首頁只剩 7 個區塊
-// (375 寬 7.4 個畫面),而這一列是切換到另外四頁的頁首入口。
-test("375px:跳段導覽看得見且可用(原本是 display: none)", async ({ page }) => {
+// R2-P2-7:.quick-nav 在 @media (max-width: 1180px) 內原本是 display: none,等於平板與手機完全沒有
+// 跳段入口;計畫 16 改成可橫捲的一列 chip。計畫 23 改寫這條(規格變更,使用者決定頁首單列 + 選單鈕):
+// 橫捲那列在 375 寬只放得下 5 條、第 6 條「資料表」在畫面外又沒有提示(2026-09-11 實測 scrollWidth 427 >
+// clientWidth 351)。原斷言的意圖——窄版要有可用的跳段入口——由「選單鈕打開後六條全在視窗內」延續。
+test("375px:導覽收在「選單」鈕後面,打開後六條連結全在視窗內、Escape 關閉(原本是橫捲 chip,第 6 條被切掉)", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
-  const nav = page.locator(".quick-nav");
-  await expect(nav).toBeVisible();
-  await expect(nav.locator("a").first()).toBeVisible();
-  // 導覽自己可以橫向捲,但不得把整頁撐出水平捲軸
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-  expect(overflow).toBe(false);
+  const button = page.locator("#navToggle");
+  const nav = page.locator("#siteNav");
+  await expect(button).toBeVisible();
+  const box = (await button.boundingBox())!;
+  expect(box.width, "選單鈕寬").toBeGreaterThanOrEqual(44);
+  expect(box.height, "選單鈕高").toBeGreaterThanOrEqual(44);
+  await expect(nav).toBeHidden();
+
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  const links = nav.locator("a");
+  await expect(links).toHaveCount(6);
+  for (let i = 0; i < 6; i += 1) {
+    const link = links.nth(i);
+    await expect(link).toBeVisible();
+    const b = (await link.boundingBox())!;
+    expect(b.x + b.width, `第 ${i + 1} 條連結的右緣`).toBeLessThanOrEqual(375);
+  }
+  // 面板打開時整頁仍不得有水平捲軸
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+
+  await page.keyboard.press("Escape");
+  await expect(nav).toBeHidden();
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(button).toBeFocused();
 });

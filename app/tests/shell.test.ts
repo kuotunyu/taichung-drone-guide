@@ -2,7 +2,8 @@
 // 程式」,壞掉的話是五頁一起壞,而 E2E 只會告訴你「某一頁的某個元素不見了」。
 // 純函式(buildAllSources)與 DOM 行為(主題、頁尾、導覽目前位置)在這裡鎖住。
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { applyTheme, buildAllSources, mountShell, renderFooterSources } from "../src/shell.ts";
+import { applyTheme, buildAllSources, mountShell, NAV_MENU_QUERY, renderFooterSources } from "../src/shell.ts";
+import { MOBILE_QUERY } from "../src/map/sheet.ts";
 import { metadata } from "../src/data/content.ts";
 import type { CaaManifest, ZonesManifest } from "../src/data/schema.ts";
 
@@ -28,7 +29,7 @@ function mountDom(): void {
   document.documentElement.removeAttribute("data-theme");
   document.body.innerHTML = [
     '<header class="site-header">',
-    '  <nav class="quick-nav">',
+    '  <nav class="quick-nav" id="siteNav">',
     '    <a href="./#taichung-map">地圖</a>',
     '    <a href="./#risk-checker">風險檢查</a>',
     '    <a href="./rules">法規</a>',
@@ -37,7 +38,9 @@ function mountDom(): void {
     '    <a href="./tables">資料表</a>',
     "  </nav>",
     '  <button id="themeToggle" aria-label="切換為深色模式"><span id="themeLabel">深色模式</span></button>',
+    '  <button id="navToggle" type="button" aria-expanded="false" aria-controls="siteNav">選單</button>',
     "</header>",
+    '<main id="main"><p>外面</p></main>',
     '<footer class="site-footer"><p id="footerDisclaimer"></p><ul id="sourceList"></ul></footer>',
   ].join("");
 }
@@ -130,5 +133,64 @@ describe("mountShell", () => {
     expect(marked).toHaveLength(0);
 
     window.history.pushState({}, "", "/");
+  });
+});
+
+// ---- 計畫 23(規格 S1):≤820 的選單鈕。jsdom 沒有 matchMedia、沒有版面,這裡鎖的是狀態與焦點,
+// 面板看不看得到由 stage.css 與 e2e 守。 ----
+describe("mountNavMenu(選單鈕)", () => {
+  const header = () => document.querySelector(".site-header")!;
+  const button = () => document.getElementById("navToggle")!;
+  const isOpen = () => header().classList.contains("is-nav-open") && button().getAttribute("aria-expanded") === "true";
+
+  it("與抽屜用同一個斷點字串(頁首與抽屜要在同一個寬度換版面)", () => {
+    expect(NAV_MENU_QUERY).toBe(MOBILE_QUERY);
+  });
+
+  it("點鈕:class 與 aria-expanded 同步打開,焦點移到第一條連結;再點關閉", () => {
+    mountShell();
+    expect(isOpen()).toBe(false);
+    button().click();
+    expect(isOpen()).toBe(true);
+    expect(document.activeElement?.textContent).toBe("地圖");
+    button().click();
+    expect(isOpen()).toBe(false);
+  });
+
+  it("Escape:關閉,焦點回到鈕;沒開著時 Escape 不做事", () => {
+    mountShell();
+    button().click();
+    document.querySelector<HTMLElement>("#siteNav a")!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(button());
+    // 沒開著:不動
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(isOpen()).toBe(false);
+  });
+
+  it("點面板外面:關閉;點鈕自己或面板裡面:不算外面", () => {
+    mountShell();
+    button().click();
+    document.querySelector<HTMLElement>("#siteNav")!.click();
+    expect(isOpen()).toBe(true);
+    document.querySelector<HTMLElement>("main p")!.click();
+    expect(isOpen()).toBe(false);
+  });
+
+  it("點連結:關閉(同頁錨點不會重載,面板得自己關)", () => {
+    mountShell();
+    button().click();
+    // jsdom 沒有實作導覽;擋掉預設動作,只看面板有沒有關
+    document.addEventListener("click", (event) => event.preventDefault(), { capture: true, once: true });
+    document.querySelector<HTMLElement>('#siteNav a[href="./#risk-checker"]')!.click();
+    expect(isOpen()).toBe(false);
+  });
+
+  it("頁面沒有選單鈕(舊標記)時不拋錯,主題與頁尾照常掛上", () => {
+    document.getElementById("navToggle")!.remove();
+    expect(() => mountShell()).not.toThrow();
+    expect(document.getElementById("footerDisclaimer")?.textContent).toBe(metadata.disclaimer);
   });
 });

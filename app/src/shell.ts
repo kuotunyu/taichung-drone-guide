@@ -89,6 +89,55 @@ function markCurrentNavLink(): void {
   });
 }
 
+/**
+ * 計畫 23(規格 S1):≤820px 時導覽收進「選單」鈕後面的面板。與 map/sheet.ts 的 MOBILE_QUERY 同值
+ * (tests/shell.test.ts 釘住相等)——頁首與抽屜在同一個寬度換版面,不能各自漂移。
+ */
+export const NAV_MENU_QUERY = "(max-width: 820px)";
+
+/**
+ * 選單鈕:APG 的 disclosure navigation 模式——button[aria-expanded][aria-controls] + 同一份 <nav>。
+ * 不用 <dialog>(語意是對話框、VoiceOver 會唸「對話框」)、不用 popover(iOS 17+ 才有)、
+ * 不加 role="menu"(連結導覽用 <nav> + <a>,VoiceOver 的連結轉子仍可用)。
+ * 面板本身是 CSS 的事(stage.css .site-header.is-nav-open .quick-nav);>820 時鈕藏起來,
+ * 這裡的監聽掛著也沒事——面板 display:none,按不到。
+ */
+function mountNavMenu(): void {
+  const header = document.querySelector<HTMLElement>(".site-header");
+  const button = document.getElementById("navToggle");
+  const nav = document.getElementById("siteNav");
+  if (!header || !button || !nav) return;
+  const isOpen = (): boolean => header.classList.contains("is-nav-open");
+  const setOpen = (open: boolean): void => {
+    header.classList.toggle("is-nav-open", open);
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  button.addEventListener("click", () => {
+    setOpen(!isOpen());
+    // nav 在 DOM 裡排在按鈕前面:不把焦點移進去,Tab 會直接跳過剛打開的選單
+    if (isOpen()) nav.querySelector<HTMLElement>("a")?.focus();
+  });
+  header.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !isOpen()) return;
+    setOpen(false);
+    button.focus();
+  });
+  document.addEventListener("click", (event) => {
+    if (isOpen() && !header.contains(event.target as Node)) setOpen(false);
+  });
+  // 同頁錨點(地圖、風險檢查)不會重載,面板要自己關;跨頁的連結關不關都會被卸載
+  nav.addEventListener("click", (event) => {
+    if ((event.target as HTMLElement).closest("a")) setOpen(false);
+  });
+  // 轉成桌機寬度時面板本來就藏掉了,但 aria-expanded 不能留著 true
+  if (typeof window.matchMedia === "function") {
+    const mql = window.matchMedia(NAV_MENU_QUERY);
+    mql.addEventListener?.("change", () => {
+      if (!mql.matches) setOpen(false);
+    });
+  }
+}
+
 export interface ShellOptions {
   /** 主題切換後要跟著重畫的東西(首頁傳地圖圖層重繪)。 */
   onThemeChange?: (theme: Theme) => void;
@@ -102,6 +151,7 @@ export function mountShell(options: ShellOptions = {}): void {
     applyTheme(next);
     saveTheme(next);
   });
+  mountNavMenu();
   markCurrentNavLink();
   // 免責聲明原本在 index.html 與 content.ts 各寫一份,改一邊另一邊會靜默走樣
   setText("footerDisclaimer", metadata.disclaimer);

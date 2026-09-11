@@ -37,6 +37,18 @@ describe("五個頁面的共用外殼", () => {
     }
   });
 
+  // 計畫 23:選單鈕與它控制的 nav 是 shell.ts mountNavMenu 用 id 找的,五頁少一個就是那一頁沒有選單
+  it("頁首有選單鈕,aria-controls 指向導覽的 id(≤820 由 shell.ts 切換)", () => {
+    const reference = block(html.index, "header");
+    expect(reference).toContain('<nav class="quick-nav" id="siteNav"');
+    expect(reference).toContain('id="navToggle"');
+    expect(reference).toContain('aria-controls="siteNav"');
+    expect(reference).toContain('aria-expanded="false"');
+    // DOM 順序 h1 → nav → 主題鈕 → 選單鈕:桌機視覺順序 = DOM 順序,焦點順序才不會跳
+    expect(reference.indexOf('id="siteNav"')).toBeLessThan(reference.indexOf('id="themeToggle"'));
+    expect(reference.indexOf('id="themeToggle"')).toBeLessThan(reference.indexOf('id="navToggle"'));
+  });
+
   it("頁尾在五份 HTML 裡逐字相同", () => {
     const reference = block(html.index, "footer");
     expect(reference).toContain("footerDisclaimer");

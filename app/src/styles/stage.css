@@ -117,35 +117,8 @@ html {
   display: block;
 }
 
-@media (max-width: 820px) {
-  :root {
-    /* 56(brand 列)+ 40(導覽列)+ 1(header 的底線)。--header-h 的意思是「header 佔掉
-       多少垂直空間」,舞台用它算 100dvh 的剩餘——底線不算進來的話舞台會高出 1px,
-       375x812 實測抽屜底緣落在 813(2026-09-06)。桌機是 height: var(--header-h) 且
-       box-sizing: border-box,底線本來就含在內,所以只有這裡要另外加。 */
-    --header-h: 97px;
-  }
-  .site-header {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: var(--header-h);
-    gap: 0 12px;
-    padding: 0 12px;
-  }
-  .site-header .brand {
-    flex: 1 1 auto;
-    line-height: 56px;
-  }
-  .site-header .theme-toggle {
-    order: 2;
-  }
-  .site-header .quick-nav {
-    order: 3;
-    flex: 0 0 100%;
-    align-items: center;
-    height: 40px;
-  }
-}
+/* 計畫 23 起 ≤820 的頁首也是一列 56px(選單鈕 + 面板,見檔尾「手機頁首」),--header-h 五種寬度共用
+   tokens.css 的 56;桌機是 height: var(--header-h) 且 box-sizing: border-box,底線本來就含在內。 */
 
 /* ---- 舞台:header 底下直接是視窗高度的地圖(規格 §4.1) ---- */
 .map-stage {
@@ -158,9 +131,12 @@ html {
   overflow: hidden;
   background: var(--bg-2);
 }
-@supports (height: 100dvh) {
+/* svh 不是 dvh:舞台在頁面最上方,iOS Safari 往下捲時工具列收合會讓 dvh 變大 60px,舞台跟著長高、
+   正在捲動的內容整體下移、MapLibre 還會因容器 resize 重繪(計畫 23 規格 S1)。svh 固定用「工具列展開時」
+   的高度,回到頁頂時剛好填滿,捲動中不變;支援度與 dvh 同代(iOS 15.4+)。 */
+@supports (height: 100svh) {
   .map-stage {
-    height: calc(100dvh - var(--header-h));
+    height: calc(100svh - var(--header-h));
   }
 }
 .map-stage__canvas {
@@ -931,4 +907,75 @@ html {
 /* 計畫 21:低 zoom 點到場域圖示(幾何沒命中)時,展開後 body 最上面的一行說明。 */
 .hit__note {
   margin: 0 0 6px;
+}
+
+/* ---- 手機頁首(計畫 23,規格 S1):一列 56px,導覽收進「選單」鈕後面的面板 ----
+   面板就是同一份 .quick-nav(不複製 DOM),shell.ts 的 mountNavMenu 用 .is-nav-open 切;
+   >820 時鈕藏掉、導覽照舊 inline。base.css 的 @media ≤1180 對 .quick-nav 是 (0,1,0),
+   這裡的 .site-header .quick-nav 是 (0,2,0),特異度就贏;與檔頭 54-61 同特異度的靠順序。 */
+.site-header .nav-toggle {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  .site-header {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .site-header .brand {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .site-header .theme-toggle {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+  }
+  .site-header .nav-toggle {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+    touch-action: manipulation;
+  }
+  .site-header .nav-toggle[aria-expanded="true"] {
+    background: var(--surface-2);
+  }
+  .site-header .quick-nav {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    display: none;
+    flex: none;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0;
+    min-width: 0;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    overflow: visible;
+  }
+  .site-header.is-nav-open .quick-nav {
+    display: flex;
+  }
+  .site-header .quick-nav a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 1rem;
+    touch-action: manipulation;
+  }
 }
