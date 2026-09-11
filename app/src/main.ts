@@ -519,8 +519,14 @@ async function mountMap(data: MapData): Promise<void> {
       hitList: byId("mapHitList"),
       gps: byId("gpsResult"),
       toggle: byId<HTMLButtonElement>("mapSheetToggle"),
+      size: byId<HTMLButtonElement>("mapSheetSize"),
     },
-    { emptyHtml: SHEET_EMPTY_HTML, gpsPromptHtml: () => buildGpsPromptHtml(zoneCountPhrase(), caaCollection !== null) },
+    {
+      emptyHtml: SHEET_EMPTY_HTML,
+      gpsPromptHtml: () => buildGpsPromptHtml(zoneCountPhrase(), caaCollection !== null),
+      // 抽屜換狀態或長到位:地圖的 padding 跟著抽屜上緣走,fitBounds / flyTo 才不會把目標藏在抽屜後面(計畫 23)
+      onLayoutChange: () => map.setPadding(sheet.measurePadding()),
+    },
   );
   byId<HTMLAnchorElement>("mapOfficialLink").href = metadata.officialSnapshot.officialMapUrl;
   // 側欄浮在地圖上:讓 fitBounds / flyTo 以沒被蓋住的區域為中心,不然選到的場域會躲在側欄後面
@@ -612,6 +618,8 @@ async function mountMap(data: MapData): Promise<void> {
       else {
         sheet.setTitle(content.title, content.subtitle ?? null);
         sheet.showHits(content.body);
+        // 四條查詢路徑(點擊 / 下拉 / 搜尋 / 帶入)的共同出口:手機查到結果就自動半開(規則 20)
+        sheet.reveal();
       }
     },
     persist: (patch) => saveMapState({ ...loadMapState(), ...patch }),
@@ -715,9 +723,17 @@ async function mountMap(data: MapData): Promise<void> {
     officialMapUrl: metadata.officialSnapshot.officialMapUrl,
     zoneCountPhrase,
     setMarker: (point) => setGpsMarkerPoint(map, point),
+    // 按下去的當下就有回應:手機抽屜寫「定位中…」並半開;結果或錯誤到了會把它換掉(計畫 23)
+    onLocateStart: () => {
+      panelSource = { kind: "selected" };
+      sheet.showGps();
+      byId("gpsResult").innerHTML = '<p class="muted">定位中…</p>';
+      sheet.reveal();
+    },
     beforeRender: () => {
       panelSource = { kind: "selected" };
       sheet.showGps();
+      sheet.reveal();
     },
     afterRender: () => sheet.updateScrollHints(),
     // GPS 結果清單也有「帶入」鈕:那是點座標查詢的第二個入口(規則 20)
@@ -734,6 +750,8 @@ async function mountMap(data: MapData): Promise<void> {
   const hasSavedCamera = restoreCamera(map, savedMapState);
   viewControls.restore(savedMapState, { fitDefault: !hasSavedCamera });
   coordinator.restore(savedMapState);
+  // 重載還原上次選取不是「剛查到結果」:restore 走同一個 setPanel 會自動半開,壓回 peek(計畫 23)
+  sheet.setState("peek");
 
   // ---- B 段:需要底圖 style 與圖層 ----
   // 等 'style.load'(樣式解析完成)而非 'load'(額外等待初始視窗圖磚實際渲染完畢)——
@@ -743,11 +761,15 @@ async function mountMap(data: MapData): Promise<void> {
   if (await style.timedOut) {
     // 第 6 節規則 5:不能靜默。底圖不是資料——GPS 判定與場域面板都還能用,要講清楚,
     // 不能讓使用者以為整個工具壞了,也不能讓空白地圖被讀成「這裡沒有限制」。
-    byId("mapDataStatus").insertAdjacentHTML(
-      "beforeend",
-      '<span class="data-status-line">底圖暫時無法載入(可能是網路或 OpenFreeMap 服務問題);' +
-        "GPS 查詢與場域下拉不受影響,底圖恢復後會自動出現。</span>",
-    );
+    const basemapNotice = "底圖暫時無法載入(可能是網路或 OpenFreeMap 服務問題);GPS 查詢與場域下拉不受影響,底圖恢復後會自動出現。";
+    byId("mapDataStatus").insertAdjacentHTML("beforeend", `<span class="data-status-line">${basemapNotice}</span>`);
+    // 手機抽屜收成一行時 foot 看不到:同一句也寫進 body 頂端的通知槽(所有寬度),底圖真的到了再收掉(計畫 23)
+    const sheetNotice = byId("mapSheetNotice");
+    sheetNotice.textContent = basemapNotice;
+    sheetNotice.hidden = false;
+    void style.ready.then(() => {
+      sheetNotice.hidden = true;
+    });
     await style.ready; // 真的到了再補 B 段;永遠不到就停在這裡,A 段已經可用
   }
   perfMark("map:style-loaded");

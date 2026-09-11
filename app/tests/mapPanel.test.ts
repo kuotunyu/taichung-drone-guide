@@ -35,7 +35,7 @@ const zone: DemoZone = {
 describe("buildDistrictPanel", () => {
   it("有相關場域時列出清單", () => {
     const html = buildDistrictPanel("沙鹿區", "coast", [zone]);
-    expect(html).toContain("<h3>沙鹿區</h3>");
+    expect(html).toContain(">沙鹿區</h3>"); // 計畫 23:<h3> 帶 class(手機抽屜藏它),文字不變
     expect(html).toContain("海線");
     expect(html).toContain("相關 demo 場域(1 筆)");
     expect(html).toContain("清泉崗機場周邊示意帶");

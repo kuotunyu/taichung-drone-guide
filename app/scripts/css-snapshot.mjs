@@ -7,6 +7,7 @@
 //   node scripts/css-snapshot.mjs .css-snapshot/before.json
 //   node scripts/css-snapshot.mjs .css-snapshot/after.json
 //   node scripts/css-snapshot.mjs --diff .css-snapshot/before.json .css-snapshot/after.json
+/* global document, getComputedStyle */ // page.evaluate 回呼在瀏覽器裡跑(與 mobile-measure.mjs 同)
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { chromium } from "@playwright/test";
@@ -61,6 +62,7 @@ const SELECTORS = [
   // 計畫 23(首頁手機版):這些是要動的觸控控制項與表單欄位。**要在抓改前快照之前就加進來**,
   // 否則新 key 會在 1440 的 diff 裡以「新增」出現,破壞「桌機零差異」的判準。
   ".map-sheet__handle",
+  ".map-sheet__size",
   ".map-toolbar__more > summary",
   ".map-toolbar__locate",
   ".map-toolbar__search input",

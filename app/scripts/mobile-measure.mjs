@@ -241,23 +241,33 @@ async function measureSize(browser, size) {
   });
 
   await step("sheetStates", async () => {
-    // 舊版:把手一次展開到 72vh;新版:展開結果 → half、完整結果 → full。兩種都量。
-    await page.locator("#mapSheetToggle").click();
-    await page.waitForTimeout(400);
-    m.sheetAfterToggle = await box(page, "#mapDetailPanel");
-    m.sheetStateAfterToggle = await page.locator("#mapDetailPanel").getAttribute("data-sheet-state").catch(() => null);
-    await shot(page, `${size.label}-06-after-toggle.png`);
-    if (m.sheetSize) {
+    const sheetState = () => page.locator("#mapDetailPanel").getAttribute("data-sheet-state").catch(() => null);
+    if (m.sheetStateAfterSelect === "half") {
+      // 新版(計畫 23 Task 5):選場域後已自動 half → 「完整結果」→ full → 「收合結果」→ peek
       await page.locator("#mapSheetSize").click();
       await page.waitForTimeout(400);
       m.sheetAfterSize = await box(page, "#mapDetailPanel");
-      m.sheetStateAfterSize = await page.locator("#mapDetailPanel").getAttribute("data-sheet-state").catch(() => null);
+      m.sheetStateAfterSize = await sheetState();
+      m.footVisible = await page.locator("#mapDetailPanel .map-sheet__foot").isVisible().catch(() => null);
       await shot(page, `${size.label}-07-after-size.png`);
+      await page.locator("#mapSheetToggle").click();
+      await page.waitForTimeout(400);
+      m.sheetAfterCollapse = await box(page, "#mapDetailPanel");
+      m.sheetStateAfterCollapse = await sheetState();
+      m.sheetBodyInertAfterCollapse = await page.locator("#mapSheetBody").evaluate((el) => el.inert).catch(() => null);
+      await shot(page, `${size.label}-06-after-collapse.png`);
+    } else {
+      // 舊版:選完只露一行,把手一次展開到 72vh,再收回
+      await page.locator("#mapSheetToggle").click();
+      await page.waitForTimeout(400);
+      m.sheetAfterToggle = await box(page, "#mapDetailPanel");
+      m.sheetStateAfterToggle = await sheetState();
+      m.footVisible = await page.locator("#mapDetailPanel .map-sheet__foot").isVisible().catch(() => null);
+      await shot(page, `${size.label}-06-after-toggle.png`);
+      await page.locator("#mapSheetToggle").click();
+      await page.waitForTimeout(400);
+      m.sheetAfterCollapse = await box(page, "#mapDetailPanel");
     }
-    m.footVisible = await page.locator("#mapDetailPanel .map-sheet__foot").isVisible().catch(() => null);
-    await page.locator("#mapSheetToggle").click();
-    await page.waitForTimeout(400);
-    m.sheetAfterCollapse = await box(page, "#mapDetailPanel");
   });
 
   await step("belowMap", async () => {

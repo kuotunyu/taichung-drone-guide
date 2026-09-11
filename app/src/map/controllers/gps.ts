@@ -27,6 +27,8 @@ export interface GpsControllerDeps {
   /** 函式而非字串:manifest 可能晚到,每次取用都要看當下的值 */
   zoneCountPhrase(): string;
   setMarker(point: [number, number]): void;
+  /** 按下定位鈕的當下(定位還沒回來)呼叫:手機抽屜要立刻寫「定位中…」並半開,使用者才知道那一下有反應(計畫 23) */
+  onLocateStart?(): void;
   /** 寫結果或錯誤之前呼叫:側欄要清掉點擊清單、把標題換成「定位查詢」 */
   beforeRender?(): void;
   /** 寫完之後呼叫:結果的高度只有寫進 DOM 才算得出來,側欄的捲動提示要重算。
@@ -69,6 +71,7 @@ export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run
   }
 
   deps.locateButton.addEventListener("click", () => {
+    deps.onLocateStart?.();
     getCurrentPosition()
       .then((position) => run([position.lon, position.lat]))
       .catch((error: unknown) => {

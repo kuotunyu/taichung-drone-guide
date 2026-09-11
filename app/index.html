@@ -91,22 +91,29 @@
             </div>
           </details>
         </div>
-        <aside id="mapDetailPanel" class="map-sheet" aria-label="查詢結果" aria-live="polite">
+        <!-- aria-live 不在整個 aside 上(計畫 23):foot 的免責與兩顆狀態鈕不該每次都被重唸;
+             只有標題、結果清單、定位結果三處是 live region -->
+        <aside id="mapDetailPanel" class="map-sheet" aria-label="查詢結果">
           <header class="map-sheet__head">
             <!-- 標題在前、副標在後(計畫 19):標題是地點、副標是「這一點適用 N 項範圍」,
                  讀起來要是「西屯區 → 這一點適用 4 項範圍」。計畫 18 時副標放的是行政區、
                  標題放項目名稱,那時 eyebrow 在上才通順;語意換了,順序要跟著換。 -->
-            <div class="map-sheet__titles">
+            <div class="map-sheet__titles" aria-live="polite">
               <h3 class="map-sheet__title" id="mapSheetTitle">點地圖任一處查詢</h3>
               <p class="map-sheet__subtitle" id="mapSheetSubtitle"></p>
             </div>
-            <button type="button" class="map-sheet__handle" id="mapSheetToggle" aria-expanded="false" aria-controls="mapSheetBody" aria-label="展開查詢結果"><span aria-hidden="true">⌃</span></button>
+            <!-- 手機抽屜的兩顆具名按鈕(計畫 23 規格 S4):可見文字就是名稱,不再靠 aria-label;
+                 文字由 sheet.ts 隨狀態切換(展開結果 / 收合結果、完整結果 / 縮小結果)。桌機兩顆都 display: none。 -->
+            <button type="button" class="map-sheet__handle" id="mapSheetToggle" aria-expanded="false" aria-controls="mapSheetBody"><span class="map-sheet__handle-label">展開結果</span><span class="map-sheet__handle-icon" aria-hidden="true">⌃</span></button>
+            <button type="button" class="map-sheet__size" id="mapSheetSize" hidden>完整結果</button>
           </header>
           <!-- tabindex="0":body 是唯一會捲動的區域,不可聚焦的話鍵盤使用者捲不動它
                (axe scrollable-region-focusable,serious)。加了之後方向鍵可捲。 -->
           <div class="map-sheet__body" id="mapSheetBody" tabindex="0">
-            <div id="mapHitList"></div>
-            <section id="gpsResult" aria-label="定位查詢結果"></section>
+            <!-- 底圖載不到之類的通知放這裡:抽屜收成一行時 foot 看不到,body 頂端看得到(計畫 23) -->
+            <p class="notice map-sheet__notice" id="mapSheetNotice" hidden></p>
+            <div id="mapHitList" aria-live="polite"></div>
+            <section id="gpsResult" aria-label="定位查詢結果" aria-live="polite"></section>
           </div>
           <footer class="map-sheet__foot">
             <!-- div 不是 p:buildDataStatusHtml 的內容含 <details>,那是 flow content,

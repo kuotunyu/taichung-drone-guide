@@ -32,3 +32,21 @@ test("底圖抓不到:面板明說,GPS 與場域下拉仍可查", async ({ page 
   // 「foot 有且只有一份免責」由 e2e/mapStage.spec.ts 守。
   await expect(page.locator("#mapHitList")).not.toContainText(/可以飛|合法/);
 });
+
+// 計畫 23:手機抽屜收成一行時 foot 看不到,通知要寫在 body 頂端(不必展開就看得到)
+test.describe("375×812", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("底圖抓不到:通知在 peek 的抽屜裡就看得到;foot 那一行也還在", async ({ page }) => {
+    await page.route("https://tiles.openfreemap.org/**", (route) => route.abort());
+    await page.route("https://s3.amazonaws.com/**", (route) => route.abort());
+    await page.goto("/");
+    await page.waitForSelector("#mapViewFilter [data-map-view]", { state: "attached", timeout: 15_000 });
+    const notice = page.locator("#mapSheetNotice");
+    await expect(notice).toContainText("底圖", { timeout: 20_000 });
+    await expect(page.locator("#mapDetailPanel")).toHaveAttribute("data-sheet-state", "peek");
+    await expect(notice).toBeInViewport();
+    await expect(page.locator("#mapDataStatus")).toContainText("底圖");
+    await expect(notice).not.toContainText(/可以飛|合法/);
+  });
+});

@@ -582,7 +582,9 @@ html {
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
-.map-sheet__handle {
+/* 手機抽屜的兩顆具名鈕(計畫 23 規格 S4),桌機側欄不需要 */
+.map-sheet__handle,
+.map-sheet__size {
   display: none;
 }
 .map-sheet__body {
@@ -593,6 +595,10 @@ html {
 }
 .map-sheet__body > * + * {
   margin-top: 10px;
+}
+/* 通知槽(#mapSheetNotice)平常 hidden:上面那條 `* + *` 仍會把 #mapHitList 往下推 10px,這裡收回 */
+.map-sheet__body > .map-sheet__notice[hidden] + * {
+  margin-top: 0;
 }
 /* 捲動提示:內容超出時 head 底緣 / foot 上緣各一條漸層(sheet.ts 切 class) */
 .map-sheet__head::after,
@@ -800,13 +806,15 @@ html {
   }
 }
 
-/* ---- 手機:側欄改成底部抽屜(規格 §8) ----
-   收合 132px = head(標題 + 行政區)+ 第一項的 summary;展開 72vh。純 class 切換,不做拖曳。
-   收合時 foot 藏起來把空間讓給第一項(免責與資料狀態在展開時才需要看)。 */
+/* ---- 手機:側欄改成底部抽屜(規格 §8;計畫 23 規格 S4 的三態) ----
+   peek 132px = head(標題 + 副標 + 一顆 44 鈕)+ 第一項 summary 那一行;half 是 45svh 但保證上半地圖 ≥240px,
+   橫向矮視窗算不出來時退回 peek 的高(clamp 的下限);full 蓋滿舞台——90svh 在 375×812 會讓工具列露出上緣約 9px(812 − 731 = 81,工具列頂 72),
+   露一截不如整個蓋掉。純 data 屬性切換,不做拖曳(規格 §14)。foot(資料狀態、免責)只在 full 出現,
+   把 peek / half 的空間讓給結果。 */
 @media (max-width: 820px) {
   .map-stage {
     --sheet-w: 0px;
-    --sheet-collapsed: 132px;
+    --sheet-peek: 132px;
   }
   .map-toolbar {
     right: 16px;
@@ -824,61 +832,87 @@ html {
     bottom: 0;
     left: 0;
     width: auto;
-    height: var(--sheet-collapsed);
+    height: var(--sheet-peek);
     border-bottom: 0;
     border-radius: var(--radius) var(--radius) 0 0;
     transition: height 0.2s ease;
   }
-  .map-sheet.is-expanded {
-    height: 72vh;
+  .map-sheet[data-sheet-state="half"] {
+    height: clamp(var(--sheet-peek), calc(100svh - var(--header-h) - 76px - 240px), 45svh);
+  }
+  .map-sheet[data-sheet-state="full"] {
+    height: calc(100svh - var(--header-h));
+  }
+  .map-sheet:not([data-sheet-state="full"]) .map-sheet__foot {
+    display: none;
+  }
+  .map-sheet__body {
+    overscroll-behavior: contain;
   }
   .map-sheet__head {
+    align-items: center;
     padding: 10px 16px 8px;
     cursor: pointer;
   }
   .map-sheet__title {
     font-size: 1rem;
   }
-  .map-sheet__handle {
-    display: grid;
+  /* 兩顆具名鈕 44 高;peek 只有「展開結果」一顆(size 是 hidden),標題還有 229px;half / full 兩顆並排,
+     長標題折兩行沒關係,那時抽屜很高 */
+  .map-sheet__handle,
+  .map-sheet__size {
+    display: inline-flex;
     flex: 0 0 auto;
-    width: 32px;
-    height: 32px;
-    place-items: center;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: transparent;
-    color: var(--muted);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 700;
+    white-space: nowrap;
+    touch-action: manipulation;
   }
-  .map-sheet__handle span {
-    transition: transform 0.2s ease;
-  }
-  .map-sheet.is-expanded .map-sheet__handle span {
-    transform: rotate(180deg);
-  }
-  .map-sheet__foot {
+  .map-sheet__size[hidden] {
     display: none;
   }
-  .map-sheet.is-expanded .map-sheet__foot {
-    display: block;
+  .map-sheet__handle-icon {
+    transition: transform 0.2s ease;
   }
-  .map-layers {
-    bottom: calc(var(--sheet-collapsed) + 12px);
+  .map-sheet[data-sheet-state="half"] .map-sheet__handle-icon,
+  .map-sheet[data-sheet-state="full"] .map-sheet__handle-icon {
+    transform: rotate(180deg);
+  }
+  /* 圖層鈕與縮放鈕貼在抽屜上緣之上,跟著 --sheet-h(sheet.ts 的 ResizeObserver 發布實高)走;full 時抽屜蓋滿,收起來 */
+  .map-layers,
+  .map-stage .maplibregl-ctrl-bottom-right {
+    bottom: calc(var(--sheet-h, var(--sheet-peek)) + 12px);
   }
   .map-stage .maplibregl-ctrl-bottom-right {
     right: 16px;
-    bottom: calc(var(--sheet-collapsed) + 12px);
   }
-  /* 抽屜展開時把左下角的圖層鈕與縮放鈕收起來,免得疊在抽屜上 */
-  .map-stage:has(.map-sheet.is-expanded) .map-layers,
-  .map-stage:has(.map-sheet.is-expanded) .maplibregl-ctrl-bottom-right {
+  .map-stage:has(.map-sheet[data-sheet-state="full"]) .map-layers,
+  .map-stage:has(.map-sheet[data-sheet-state="full"]) .maplibregl-ctrl-bottom-right {
+    display: none;
+  }
+  /* full 蓋住工具列:visibility 而非 display(MapLibre 不用重排),順便把它從 Tab 順序拿掉 */
+  .map-stage:has(.map-sheet[data-sheet-state="full"]) .map-toolbar {
+    visibility: hidden;
+  }
+  /* 行政區結果 body 第一行的 <h3> 與 head 的標題重複(桌機也重複,記在 ROADMAP §4 下一輪) */
+  .map-sheet__body .hit__district-title {
     display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .map-sheet,
-  .map-sheet__handle span {
+  .map-sheet__handle-icon {
     transition: none;
   }
 }
@@ -1032,9 +1066,9 @@ html {
     min-height: 44px;
   }
   /* 面板從圖層鈕往上長,60vh 在 812×375 橫向會撐出舞台頂(2026-09-11 實測面板頂 y=-44,頭兩列被頁首蓋住)。
-     以「舞台高 − 抽屜 − 圖層鈕那一段」算,橫向 87px 就在面板內捲;Task 5 抽屜三態後改用 --sheet-h。 */
+     以「舞台高 − 抽屜實高 − 圖層鈕那一段」算,橫向 87px 就在面板內捲;抽屜半開時面板跟著變矮(--sheet-h)。 */
   .map-layers__panel {
-    max-height: calc(100svh - var(--header-h) - var(--sheet-collapsed) - 100px);
+    max-height: calc(100svh - var(--header-h) - var(--sheet-h, var(--sheet-peek)) - 100px);
   }
   .map-layers .map-layer-toggle {
     min-height: 44px;

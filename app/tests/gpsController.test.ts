@@ -56,6 +56,7 @@ function mount(caa: boolean, options: { styleLoaded?: boolean } = {}) {
   document.body.innerHTML = '<button id="l"></button><div id="r"></div>';
   const map = fakeMap(options.styleLoaded ?? true);
   const setMarker = vi.fn();
+  const onLocateStart = vi.fn();
   const beforeRender = vi.fn();
   const afterRender = vi.fn();
   const controller = createGpsController(map as never, {
@@ -68,13 +69,21 @@ function mount(caa: boolean, options: { styleLoaded?: boolean } = {}) {
     officialMapUrl: "https://drone.caa.gov.tw/",
     zoneCountPhrase: () => "臺中市政府公告的 517 處禁限飛區",
     setMarker,
+    onLocateStart,
     beforeRender,
     afterRender,
   });
-  return { controller, map, setMarker, beforeRender, afterRender, result: document.getElementById("r")! };
+  return { controller, map, setMarker, onLocateStart, beforeRender, afterRender, result: document.getElementById("r")! };
 }
 
 describe("createGpsController", () => {
+  it("按定位鈕的當下同步呼叫 onLocateStart(定位還沒回來;beforeRender 要等結果或錯誤)", () => {
+    const { onLocateStart, beforeRender } = mount(true);
+    (document.getElementById("l") as HTMLButtonElement).click();
+    expect(onLocateStart).toHaveBeenCalledTimes(1);
+    expect(beforeRender).not.toHaveBeenCalled();
+  });
+
   it("初始顯示提示文字,含比對範圍", () => {
     const { result } = mount(true);
     expect(result.textContent).toContain("尚未查詢");

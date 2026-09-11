@@ -43,7 +43,8 @@ export function buildDistrictPanel(districtName: string, group: DistrictGroup, r
     : '<p class="muted">本區目前無 demo 場域資料。</p>';
 
   return (
-    `<h3>${escapeHtml(districtName)}</h3>` +
+    // class 給手機抽屜藏用:head 的標題已經是行政區名,body 再印一次是重複(桌機也重複,記在 ROADMAP §4)
+    `<h3 class="hit__district-title">${escapeHtml(districtName)}</h3>` +
     `<p class="hit__meta">${escapeHtml(GROUP_LABELS[group])}</p>` +
     `<h4>相關 demo 場域(${relatedZones.length} 筆)</h4>` +
     zoneListHtml +

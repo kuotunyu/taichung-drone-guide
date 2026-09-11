@@ -46,6 +46,37 @@ test("圖層面板開著(含說明行):無 critical/serious 違規(深淺兩色)
   expect(await seriousViolations(page, { tags: TAGS }), "深色").toEqual([]);
 });
 
+// 計畫 23 Task 5:抽屜三態各掃一次(peek 就是首屏那條)
+async function openZoneInSheet(page: import("@playwright/test").Page): Promise<void> {
+  await page.locator(".map-toolbar__more > summary").tap();
+  await page.locator("#mapZoneSelect").selectOption("中303");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#mapDetailPanel")).toHaveAttribute("data-sheet-state", "half");
+}
+
+test("抽屜 half(選場域後自動半開):無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  await openZoneInSheet(page);
+  expect(await seriousViolations(page, { tags: TAGS }), "淺色").toEqual([]);
+  await page.locator("#themeToggle").tap();
+  expect(await seriousViolations(page, { tags: TAGS }), "深色").toEqual([]);
+});
+
+test("抽屜 full(完整結果,含 foot):無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  await openZoneInSheet(page);
+  await page.locator("#mapSheetSize").tap();
+  await expect(page.locator("#mapDetailPanel")).toHaveAttribute("data-sheet-state", "full");
+  await expect(page.locator("#mapDetailPanel > .map-sheet__foot")).toBeVisible();
+  expect(await seriousViolations(page, { tags: TAGS }), "淺色").toEqual([]);
+  await page.locator("#themeToggle").tap();
+  expect(await seriousViolations(page, { tags: TAGS }), "深色").toEqual([]);
+});
+
 test("選單開著:無 critical/serious 違規(深淺兩色)", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");
