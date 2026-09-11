@@ -58,6 +58,17 @@ const SELECTORS = [
   ".hit__name",
   ".hit__fact",
   ".map-legend-group h3",
+  // 計畫 23(首頁手機版):這些是要動的觸控控制項與表單欄位。**要在抓改前快照之前就加進來**,
+  // 否則新 key 會在 1440 的 diff 裡以「新增」出現,破壞「桌機零差異」的判準。
+  ".map-sheet__handle",
+  ".map-toolbar__more > summary",
+  ".map-toolbar__locate",
+  ".map-toolbar__search input",
+  ".maplibregl-ctrl-attrib",
+  ".maplibregl-ctrl-group button",
+  ".risk-form > label",
+  ".toggle-grid label",
+  ".nav-toggle",
 ];
 const PSEUDO = { ".kpi-card": ["::before", "::after"] };
 // 探針:頁面上唯一的 <h1> 在 .map-command-header 裡,那條規則(0,1,1)蓋掉了所有

@@ -33,7 +33,24 @@ export default defineConfig({
       args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
     },
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // 計畫 23:第二個 project 跑手機(iPhone 13 描述檔:isMobile、hasTouch、行動版 UA)。
+  // 只收 e2e/mobile/*.spec.ts,桌機 project 反過來排除它們——手機 spec 不在桌機重跑一次,全套時間才不會翻倍。
+  // 用 glob 不用 regex:Windows 路徑是反斜線。
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: ["**/pwaOffline.spec.ts", "**/mobile/**"],
+    },
+    {
+      name: "mobile",
+      testMatch: "**/mobile/*.spec.ts",
+      // devices["iPhone 13"] 預設 webkit、viewport 390×664(扣掉 Safari 工具列);02 文件 T18 要 390×844,
+      // 而上面 launchOptions 的 SwiftShader 參數是 Chromium 的,所以 browserName 釘回 chromium。
+      // deviceScaleFactor 用 2 不用 3:SwiftShader 畫地圖 canvas 的像素 ×9 會撞 30 秒 timeout。
+      use: { ...devices["iPhone 13"], browserName: "chromium", viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 },
+    },
+  ],
   webServer: {
     command: "npm run dev -- --port 5190 --strictPort",
     url: "http://localhost:5190",

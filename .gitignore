@@ -33,3 +33,5 @@ Thumbs.db
 
 # CSS 整併時的 computed-style 快照(見 app/scripts/css-snapshot.mjs),是過程證據不是產物
 app/.css-snapshot/
+# 計畫 23 的手機量測(scripts/mobile-measure.mjs):截圖大、數字機器相依,數字抄進 commit 與 ACCEPTANCE
+app/.mobile-measure/
