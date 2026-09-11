@@ -23,6 +23,29 @@ test("首屏(390 寬)無 critical/serious 違規(深淺兩色)", async ({ page }
   expect(await seriousViolations(page, { tags: TAGS }), "深色").toEqual([]);
 });
 
+test("「⋯」開著(下拉與等級群組搬進來):無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  await page.locator(".map-toolbar__more > summary").tap();
+  await expect(page.locator(".map-toolbar__menu #mapZoneSelect")).toBeVisible();
+  expect(await seriousViolations(page, { tags: TAGS }), "淺色").toEqual([]);
+  await page.locator("#themeToggle").tap();
+  await expect(page.locator(".map-toolbar__menu #mapZoneSelect")).toBeVisible();
+  expect(await seriousViolations(page, { tags: TAGS }), "深色").toEqual([]);
+});
+
+test("圖層面板開著(含說明行):無 critical/serious 違規(深淺兩色)", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  await page.locator("#mapLayersPopover > summary").tap();
+  await expect(page.locator(".map-layers__note")).toBeVisible();
+  expect(await seriousViolations(page, { tags: TAGS }), "淺色").toEqual([]);
+  await page.locator("#themeToggle").tap();
+  expect(await seriousViolations(page, { tags: TAGS }), "深色").toEqual([]);
+});
+
 test("選單開著:無 critical/serious 違規(深淺兩色)", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");

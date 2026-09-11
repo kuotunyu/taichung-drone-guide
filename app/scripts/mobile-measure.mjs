@@ -141,8 +141,18 @@ async function measureSize(browser, size) {
     await page.locator(".map-toolbar__more > summary").click();
     await page.waitForTimeout(300);
     m.moreMenu = await box(page, ".map-toolbar__menu");
+    // 選單在橫向會自己捲(Task 3 起 max-height + overflow: auto):先捲到最後一項再量,量的是「到不到得了」
+    await page.locator("#mapResetView").scrollIntoViewIfNeeded().catch(() => {});
     m.moreMenuLastItem = await box(page, "#mapResetView");
     m.moreMenuLastItemInViewport = m.moreMenuLastItem ? m.moreMenuLastItem.y + m.moreMenuLastItem.h <= size.height : null;
+    // 「在視窗內」不等於「點得到」:812×375 時選單下半截曾被抽屜蓋住,拿 elementFromPoint 量命中目標
+    m.moreMenuLastItemHittable = await page
+      .locator("#mapResetView")
+      .evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      })
+      .catch(() => null);
     await shot(page, `${size.label}-03-more-open.png`);
     await page.keyboard.press("Escape");
     await page.waitForTimeout(200);
@@ -155,6 +165,7 @@ async function measureSize(browser, size) {
     await page.locator("#mapLayersPopover > summary").click();
     await page.waitForTimeout(300);
     m.layersPanel = await box(page, ".map-layers__panel");
+    m.layersPanelInsideStage = m.layersPanel && m.header ? m.layersPanel.y >= m.header.y + m.header.h : null;
     m.layersNote = await page.locator(".map-layers__note").textContent().catch(() => null);
     m.layerToggleRow = await box(page, "#mapLayerToggles label");
     await shot(page, `${size.label}-04-layers-open.png`);

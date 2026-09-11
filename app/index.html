@@ -66,9 +66,11 @@
             <select id="mapZoneSelect" aria-label="官方禁限飛區與民航局空域">
               <option value="">依行政區選擇場域…</option>
             </select>
-            <div class="map-filter-group" id="mapLevelFilter" role="group" aria-label="風險等級篩選"></div>
+            <!-- 計畫 23:這組只篩教學標記(預設關閉的圖層),名稱要說清楚;可見標籤由 viewControls.ts 產生 -->
+            <div class="map-filter-group" id="mapLevelFilter" role="group" aria-label="教學標記等級篩選"></div>
             <details class="map-toolbar__more">
-              <summary aria-label="更多地圖工具" title="更多地圖工具">⋯</summary>
+              <!-- 名稱放 summary 內的 visually-hidden 文字:VoiceOver 對 <summary aria-label> 歷來不穩(計畫 23 規格 S2) -->
+              <summary title="更多地圖工具"><span aria-hidden="true">⋯</span><span class="visually-hidden">更多地圖工具</span></summary>
               <div class="map-toolbar__menu">
                 <div class="map-filter-group map-view-group" id="mapViewFilter" role="group" aria-label="地圖視角"></div>
                 <button type="button" id="mapTerrainToggle">3D 地形</button>
@@ -82,6 +84,8 @@
           <details class="map-layers" id="mapLayersPopover">
             <summary>圖層</summary>
             <div class="map-layers__panel">
+              <!-- 計畫 23(02 文件 A04):開關只影響繪製,幾何比對走 core/pointQuery.ts,關掉圖層不會漏掉限制(計畫 21) -->
+              <p class="map-layers__note">圖層開關只影響地圖顯示,不影響查詢比對。</p>
               <div class="map-layer-toggles" id="mapLayerToggles" role="group" aria-label="圖層顯示"></div>
               <div class="map-legend" id="mapLegend" aria-label="圖例"></div>
             </div>

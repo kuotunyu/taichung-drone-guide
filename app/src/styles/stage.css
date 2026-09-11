@@ -979,3 +979,113 @@ html {
     touch-action: manipulation;
   }
 }
+
+/* ---- 圖層面板的說明行(計畫 23,02 文件 A04):所有寬度都看得到,是本計畫刻意動到桌機的三處之一。
+   (0,1,0) 蓋過 base.css 的元素選擇器 p(0,0,1)——內文段落的 1.06rem 與 1.78 行高不該漏進浮窗。 */
+.map-layers__note {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* ---- 手機的觸控尺寸(計畫 23 Task 3,規格 S2)----
+   跟 max-width: 820px 走,不用 pointer: coarse(會命中 iPad 橫向的桌機版面、漏掉觸控筆電)。
+   放檔尾:與上面同特異度的規則靠順序蓋過。十個主要控制項 ≥44×44 是產品目標;
+   其餘互動元素 ≥24×24 是 WCAG 2.5.8 的最低值,兩者分開記。 */
+@media (max-width: 820px) {
+  .map-toolbar {
+    height: 52px;
+  }
+  .map-toolbar__search input {
+    height: 44px;
+  }
+  .map-toolbar__more > summary,
+  .map-toolbar__locate {
+    width: 44px;
+    height: 44px;
+  }
+  /* 812×375 橫向:選單約 300px 高會被舞台的 overflow: hidden 裁掉,「重設視角」點不到 */
+  .map-toolbar__menu {
+    max-height: calc(100svh - var(--header-h) - 76px);
+    overflow: auto;
+  }
+  .map-toolbar__menu button,
+  .map-toolbar__menu select {
+    min-height: 44px;
+  }
+  /* 搬進「⋯」的等級群組要有可見標籤(桌機工具列裡由上面 .map-toolbar .map-filter-group > span 藏掉)。
+     只放出群組標籤那顆 span;buildLevelFilterButtonsHtml 的「風險」子標籤仍藏著,不然會疊成兩行標題。 */
+  .map-toolbar__menu .map-filter-group > .map-filter-group__label {
+    display: block;
+    flex: 0 0 100%;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  /* 「⋯」選單與搜尋下拉是工具列(z-index 5)裡的子層,出不了它的堆疊層;抽屜同樣是 5 且在 DOM 後面,
+     812×375 橫向時選單下半截被抽屜蓋住、「重設視角」點不到(2026-09-11 E2E tap 被 #mapDetailPanel 攔截)。
+     只在有東西彈出時把工具列抬到抽屜上面,平常維持原順序。 */
+  .map-toolbar:has(.map-toolbar__more[open], .map-toolbar__dropdown:not(:empty)) {
+    z-index: 7;
+  }
+  .map-layers > summary {
+    min-height: 44px;
+  }
+  /* 面板從圖層鈕往上長,60vh 在 812×375 橫向會撐出舞台頂(2026-09-11 實測面板頂 y=-44,頭兩列被頁首蓋住)。
+     以「舞台高 − 抽屜 − 圖層鈕那一段」算,橫向 87px 就在面板內捲;Task 5 抽屜三態後改用 --sheet-h。 */
+  .map-layers__panel {
+    max-height: calc(100svh - var(--header-h) - var(--sheet-collapsed) - 100px);
+  }
+  .map-layers .map-layer-toggle {
+    min-height: 44px;
+  }
+  .map-stage input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+  .map-stage .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+  /* 「帶入風險檢查器」是整條手機流程的終點,改前是 18px 高的文字連結(2026-09-11 實測 91×20) */
+  .map-sheet .ghost-action {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+    align-items: center;
+    padding: 0 12px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    font-size: 0.95rem;
+  }
+  .hit > summary {
+    padding: 12px 0;
+  }
+  .hit__source > summary,
+  .map-sheet__status-more > summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+  }
+  /* 快速雙擊不觸發頁面縮放;head 點下去要有回饋(它是 div + click handler,原本毫無反應) */
+  .map-toolbar button,
+  .map-toolbar summary,
+  .map-layers > summary,
+  .map-layers .map-layer-toggle,
+  .map-sheet__head,
+  .map-sheet__handle,
+  .map-sheet .ghost-action,
+  .hit > summary {
+    touch-action: manipulation;
+  }
+  .map-sheet__head:active {
+    background: var(--surface-2);
+  }
+}
+/* 320 寬:288px 可用空間塞不下 224 的搜尋框 + 兩顆 44 鈕;placeholder 截字可接受,1.4.10 管的是內容與功能 */
+@media (max-width: 360px) {
+  .map-toolbar__search {
+    min-width: 0;
+  }
+}

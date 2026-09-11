@@ -28,7 +28,9 @@ export function createViewControls(deps: ViewControlsDeps): ViewControls {
   let currentLevel = "all";
 
   deps.viewContainer.innerHTML = "<span>視角</span>" + buildViewButtonsHtml();
-  deps.levelContainer.innerHTML = buildLevelFilterButtonsHtml();
+  // 可見標籤(計畫 23):桌機工具列裡由 stage.css 藏掉,≤820 搬進「⋯」後顯示——四顆「全部 極高 高 中」
+  // 單獨出現時看不出在篩什麼;而且它只篩教學標記(預設關閉的圖層),名稱要說清楚。
+  deps.levelContainer.innerHTML = '<span class="map-filter-group__label">教學標記等級</span>' + buildLevelFilterButtonsHtml();
 
   // 狀態同時以 .active(視覺)與 aria-pressed(輔助技術)表達。
   // 接手時只有 class,螢幕報讀使用者無從得知目前套用的是哪個視角/等級。

@@ -90,6 +90,7 @@ import { featureBbox } from "./core/geo.ts";
 import { buildGpsPromptHtml, buildLegendHtml } from "./map/panel.ts";
 import { createMapSheet, MOBILE_QUERY } from "./map/sheet.ts";
 import { createToolbarLayout } from "./map/controllers/toolbarLayout.ts";
+import { bindDetailsEscape } from "./map/controllers/moreMenu.ts";
 import { SHEET_EMPTY_HTML } from "./map/hitList.ts";
 import { loadMapState, saveMapState } from "./map/mapState.ts";
 
@@ -838,6 +839,8 @@ async function mountMap(data: MapData): Promise<void> {
       items: [byId("mapPointSelect"), byId("mapZoneSelect"), byId("mapLevelFilter")],
     });
   }
+  // 計畫 23(A11 / T29):原生 <details> 不會因 Escape 關閉;關了焦點回 summary
+  bindDetailsEscape(document.querySelector<HTMLDetailsElement>(".map-toolbar__more")!);
 
   // ---- 圖層浮窗的開合(規格 §7):預設收合,狀態進 mapState ----
   const layersPopover = byId<HTMLDetailsElement>("mapLayersPopover");

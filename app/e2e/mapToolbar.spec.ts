@@ -41,6 +41,8 @@ test("圖層浮窗:預設收合;打開後 reload 仍是開的;圖例與四個開
   await expect(popover).toHaveAttribute("open", "");
   await expect(page.locator("#mapLayerToggles input")).toHaveCount(4);
   await expect(page.locator("#mapLegend li").first()).toBeVisible();
+  // 計畫 23(02 文件 A04):面板第一行說開關只影響繪製——幾何比對不看圖層(計畫 21),使用者要知道
+  await expect(page.locator(".map-layers__note")).toHaveText("圖層開關只影響地圖顯示,不影響查詢比對。");
   await page.reload();
   await waitForAppReady(page);
   await expect(page.locator("#mapLayersPopover")).toHaveAttribute("open", "");

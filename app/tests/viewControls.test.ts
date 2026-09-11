@@ -27,6 +27,13 @@ describe("createViewControls", () => {
     expect(document.querySelectorAll("[data-map-level]")).toHaveLength(4);
   });
 
+  it("等級群組第一個子元素是群組標籤「教學標記等級」(計畫 23:手機的「⋯」選單靠這個 class 放出它)", () => {
+    mount();
+    const label = document.getElementById("levels")!.firstElementChild!;
+    expect(label.matches("span.map-filter-group__label")).toBe(true);
+    expect(label.textContent).toBe("教學標記等級");
+  });
+
   it("點視角:fitView、清選取、標 active、持久化 view 並清空選取欄位", () => {
     const { controls, deps } = mount();
     document.querySelector<HTMLElement>('[data-map-view="coast"]')!.click();
