@@ -87,4 +87,35 @@ describe("下拉的收合(計畫 18:結果浮在搜尋框下方,要能關)", () 
     expect(onResult).toHaveBeenCalledWith(two);
     expect(results.textContent).toContain("已移到");
   });
+
+  // 計畫 26(R2-P3-14):本地查無時會打 Nominatim,那是網路請求。連打兩次不同關鍵字時,
+  // 先送出的那一次可能比較晚回來——舊版會把畫面蓋成舊結果,而且 lastResults 也跟著錯
+  // (之後點清單第 2 筆會飛到前一次查詢的地點)。
+  it("連打兩次:較早送出的回應比較晚回來時,整份丟掉(畫面與 lastResults 都維持最新那次)", async () => {
+    let resolveFirst: (value: typeof one[]) => void = () => {};
+    let resolveSecond: (value: typeof two[]) => void = () => {};
+    vi.mocked(searchPlace)
+      .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
+      .mockReturnValueOnce(new Promise((resolve) => (resolveSecond = resolve)));
+    const { onResult, results } = mount();
+    const input = document.getElementById("i") as HTMLInputElement;
+    const form = document.getElementById("f") as HTMLFormElement;
+
+    input.value = "A";
+    form.requestSubmit();
+    input.value = "B";
+    form.requestSubmit();
+
+    // 第二次(最新)先回來:照常顯示
+    resolveSecond([two]);
+    await vi.waitFor(() => expect(onResult).toHaveBeenCalledWith(two));
+    expect(results.textContent).toContain("大雅區");
+
+    // 第一次(過期)才回來:不得覆蓋
+    resolveFirst([one]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onResult, "過期的回應不該再回呼一次").toHaveBeenCalledTimes(1);
+    expect(results.textContent).toContain("大雅區");
+    expect(results.textContent).not.toContain("清泉崗");
+  });
 });

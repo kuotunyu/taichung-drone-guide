@@ -15,6 +15,10 @@ export interface SearchControllerDeps {
 
 export function createSearchController(deps: SearchControllerDeps): void {
   let lastResults: SearchResult[] = [];
+  // 計畫 26(R2-P3-14):本地的 29 區 + 10 地標是同步比對,但查無時的 Nominatim fallback 是網路請求。
+  // 連打兩次不同關鍵字時,先送出的那次可能比較晚回來,把畫面蓋成舊的結果(而且 lastResults 也跟著錯,
+  // 之後點第 2 筆會飛到別的地方)。記一個遞增的序號,回來時不是最新就整份丟掉——不寫 DOM、不呼叫 onResult。
+  let latestRequestId = 0;
 
   function choose(result: SearchResult): void {
     deps.results.innerHTML = buildSearchConfirmationHtml(result);
@@ -24,8 +28,11 @@ export function createSearchController(deps: SearchControllerDeps): void {
   deps.form.addEventListener("submit", (event) => {
     event.preventDefault();
     const query = deps.input.value;
+    latestRequestId += 1;
+    const requestId = latestRequestId;
     deps.results.innerHTML = '<p class="muted">搜尋中…</p>';
     void searchPlace(query, deps.districtFeatures).then((results) => {
+      if (requestId !== latestRequestId) return; // 過期的回應:使用者已經送出更新的查詢
       lastResults = results;
       if (results.length === 1) choose(results[0]!);
       else deps.results.innerHTML = buildSearchResultsHtml(query, results);
