@@ -229,14 +229,16 @@
                 <div id="officialCheckChart"></div>
               </div>
             </div>
-            <div class="card table-card">
+            <!-- 計畫 26 Task 1(R2-P3-15):.cards-on-mobile 讓 ≤820 把表格排成卡片(規則在 base.css 檔尾),
+                 手機只顯示前 8 筆 + 連到 /tables;桌機仍是完整的 42 筆表格。 -->
+            <div class="card table-card cards-on-mobile">
               <div class="card-title-row">
                 <h3>風險場域資料表</h3>
                 <button type="button" class="ghost-action" id="exportFilteredZones">匯出目前篩選 CSV</button>
               </div>
               <div class="table-wrap">
-                <table>
-                  <thead>
+                <table role="table">
+                  <thead role="rowgroup">
                     <tr>
                       <th>名稱</th>
                       <th>行政區</th>
@@ -246,9 +248,10 @@
                       <th>建議</th>
                     </tr>
                   </thead>
-                  <tbody id="zoneTableBody"></tbody>
+                  <tbody id="zoneTableBody" role="rowgroup"></tbody>
                 </table>
               </div>
+              <p id="zoneTableMore"></p>
             </div>
           </div>
         </details>

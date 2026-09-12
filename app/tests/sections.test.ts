@@ -17,6 +17,7 @@ import { buildRuleCards } from "../src/sections/ruleCards.ts";
 import {
   buildTopZonesList,
   buildZoneTableRows,
+  ZONE_TABLE_LABELS,
   filterZones,
   topRiskZones,
 } from "../src/sections/zoneAnalysis.ts";
@@ -306,19 +307,25 @@ describe("zoneAnalysis(篩選 + Top10 + 表格)", () => {
   it("初始(無篩選)", () => {
     const zones = filterZones(demoZones, { district: "", zoneType: "", riskLevel: "" });
     expect(buildTopZonesList(topRiskZones(zones))).toBe(fixture.initial.topZones);
-    expect(buildZoneTableRows(zones)).toBe(fixture.initial.zoneTableBody);
+    expect(buildZoneTableRows(zones)).toBe(
+      withRowCellMarkup(fixture.initial.zoneTableBody, [...ZONE_TABLE_LABELS]),
+    );
   });
 
   it("篩選行政區=沙鹿區", () => {
     const zones = filterZones(demoZones, { district: "沙鹿區", zoneType: "", riskLevel: "" });
     expect(buildTopZonesList(topRiskZones(zones))).toBe(fixture.afterZoneFilterDistrict.topZones);
-    expect(buildZoneTableRows(zones)).toBe(fixture.afterZoneFilterDistrict.zoneTableBody);
+    expect(buildZoneTableRows(zones)).toBe(
+      withRowCellMarkup(fixture.afterZoneFilterDistrict.zoneTableBody, [...ZONE_TABLE_LABELS]),
+    );
   });
 
   it("篩選風險等級=極高", () => {
     const zones = filterZones(demoZones, { district: "", zoneType: "", riskLevel: "極高" });
     expect(buildTopZonesList(topRiskZones(zones))).toBe(fixture.afterZoneFilterRisk.topZones);
-    expect(buildZoneTableRows(zones)).toBe(fixture.afterZoneFilterRisk.zoneTableBody);
+    expect(buildZoneTableRows(zones)).toBe(
+      withRowCellMarkup(fixture.afterZoneFilterRisk.zoneTableBody, [...ZONE_TABLE_LABELS]),
+    );
   });
 });
 

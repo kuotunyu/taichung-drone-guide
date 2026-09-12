@@ -89,6 +89,7 @@ import { computeViewBounds } from "./map/views.ts";
 import { featureBbox } from "./core/geo.ts";
 import { buildGpsPromptHtml, buildLegendHtml, buildSearchLocatedTitle, SEARCH_NEXT_STEP } from "./map/panel.ts";
 import { createMapSheet, MOBILE_QUERY } from "./map/sheet.ts";
+import { isNarrowViewport } from "./core/breakpoints.ts";
 import { createToolbarLayout } from "./map/controllers/toolbarLayout.ts";
 import { bindDetailsEscape } from "./map/controllers/moreMenu.ts";
 import { createPanelGroup, detailsPanel, type PanelGroupPanel } from "./map/controllers/panelGroup.ts";
@@ -114,6 +115,7 @@ import {
 import { clearTaskDraft, loadTaskDraft, saveTaskDraft } from "./core/taskDraft.ts";
 import {
   buildTopZonesList,
+  buildZoneTableMoreHtml,
   buildZoneTableRows,
   computeZoneDashboardCharts,
   filterZones,
@@ -178,11 +180,17 @@ function officialZoneCountLabel(): string {
 function allSources() {
   return buildAllSources(zonesManifest, caaManifest);
 }
+/** 首頁那張表在手機只顯示前幾筆(計畫 26 Task 1);完整清單在 /tables 的「臺中風險場域」頁籤 */
+const HOME_ZONE_TABLE_LIMIT = 8;
 const scenarioRows = getScenarioRows(flightScenarios, demoZones);
 const tableConfigs = buildTableConfigs(droneRules, demoZones, scenarioRows);
 
 function init(): void {
   perfMark("init:start");
+  // 計畫 26 Task 1:跨過斷點時首頁那張表要換一種標記(卡片 ↔ 表格),與 /tables 同一套(規則 20)
+  if (typeof window.matchMedia === "function") {
+    window.matchMedia(MOBILE_QUERY).addEventListener?.("change", () => renderZoneAnalysisSection());
+  }
   navMenuPanel = mountShell({ onThemeChange: (theme) => repaintMapLayers?.(theme) }).navMenu;
   populateFormOptions();
   renderStaticContent();
@@ -437,7 +445,15 @@ function renderZoneAnalysisSection(): void {
   const zones = filterZones(demoZones, currentZoneFilter());
   state.filteredZones = zones;
   setHtml("topZones", buildTopZonesList(topRiskZones(zones)));
-  setHtml("zoneTableBody", buildZoneTableRows(zones));
+  // 計畫 26 Task 1(R2-P3-15):手機把表格排成卡片,而且只顯示前 8 筆——42 筆全部攤開是 9,700px。
+  // 完整的查詢 / 排序 / 分頁在 /tables 的「臺中風險場域」頁籤(計畫 20 拆頁的分工),連結寫在下方。
+  // 匯出鈕不受影響:它匯出的是 state.filteredZones 全部。
+  const narrow = isNarrowViewport();
+  setHtml("zoneTableBody", buildZoneTableRows(zones, narrow ? { cards: true, limit: HOME_ZONE_TABLE_LIMIT } : {}));
+  setHtml(
+    "zoneTableMore",
+    narrow ? buildZoneTableMoreHtml(Math.min(HOME_ZONE_TABLE_LIMIT, zones.length), zones.length) : "",
+  );
   const charts = computeZoneDashboardCharts(zones);
   renderBarChart("zoneTypeChart", charts.zoneType, { limit: 10 });
   renderBarChart("districtChart", charts.district, { limit: 10 });
