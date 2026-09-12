@@ -52,14 +52,25 @@ function fire(type: string, event?: unknown): void {
   for (const handler of [...(state.handlers[type] ?? [])]) handler(event);
 }
 
-/** MapLibre 在 onAdd 時的 DOM:窄版署名載入時是 compact + compact-show(展開) */
-function mountAttribution(): HTMLElement {
+/**
+ * MapLibre 在 onAdd 時的 DOM。署名出現後是 compact + compact-show(展開);
+ * style 還在載的時候只有 attrib-empty,compact-show 是之後才補上的(計畫 25 Task 3 的 race)。
+ */
+function mountAttribution(options: { shown?: boolean } = {}): HTMLElement {
   const container = document.createElement("div");
   const attribution = document.createElement("details");
-  attribution.className = "maplibregl-ctrl maplibregl-ctrl-attrib maplibregl-compact maplibregl-compact-show";
+  attribution.className =
+    options.shown === false
+      ? "maplibregl-ctrl maplibregl-ctrl-attrib maplibregl-attrib-empty"
+      : "maplibregl-ctrl maplibregl-ctrl-attrib maplibregl-compact maplibregl-compact-show";
   container.appendChild(attribution);
   state.container = container;
   return attribution;
+}
+
+/** MapLibre 等到署名文字到手才加上 compact 狀態:這就是「署名出現」那一刻 */
+function revealAttribution(attribution: HTMLElement): void {
+  attribution.className = "maplibregl-ctrl maplibregl-ctrl-attrib maplibregl-compact maplibregl-compact-show";
 }
 
 beforeEach(() => {
@@ -165,12 +176,46 @@ describe("createMapEngine({ narrow: true })", { timeout: 20_000 }, () => {
     expect(attribution.classList.contains("maplibregl-compact"), "只拿 compact-show,compact 留著").toBe(true);
   });
 
-  it("load 之前計時不動:慢網路下署名還沒出現就到期,MapLibre 之後補上 compact-show 就永遠不收", async () => {
-    const { createMapEngine } = await import("../src/map/engine.ts");
-    const attribution = mountAttribution();
+  // 計畫 25 Task 3(規格變更):計時改從「署名出現」起算,不是從 load。load 比 MapLibre 補上
+  // compact-show 早一步,從 load 起算在慢網路下會在署名出現前到期,之後就永遠不收。
+  it("署名還沒出現時不起算;出現之後才從那一刻算 5 秒", async () => {
+    const { createMapEngine, ATTRIBUTION_COLLAPSE_DELAY_MS } = await import("../src/map/engine.ts");
+    const attribution = mountAttribution({ shown: false });
     createMapEngine("map", { narrow: true });
-    vi.advanceTimersByTime(60_000);
-    expect(attribution.classList.contains("maplibregl-compact-show")).toBe(true);
+    fire("load");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(attribution.classList.contains("maplibregl-compact-show"), "還沒出現就不該有人去收").toBe(false);
+
+    revealAttribution(attribution);
+    await vi.advanceTimersByTimeAsync(ATTRIBUTION_COLLAPSE_DELAY_MS - 1);
+    expect(attribution.classList.contains("maplibregl-compact-show"), "出現後 4.999 秒還在").toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(attribution.classList.contains("maplibregl-compact-show")).toBe(false);
+  });
+
+  // 2026-09-12 正式站實測:先早點擊一次,之後點地圖就不收合了,要等 +8.0 秒的計時器
+  it("樣式載入完成前的點擊不會用掉「互動後收合」:署名出現後再點地圖,立刻收合", async () => {
+    const { createMapEngine } = await import("../src/map/engine.ts");
+    const attribution = mountAttribution({ shown: false });
+    createMapEngine("map", { narrow: true });
+    fire("click"); // 署名還沒出現就點了一下
+    expect(state.handlers.click, "監聽不該被這一下拆掉").toHaveLength(1);
+    expect(state.handlers.zoomstart).toHaveLength(1);
+
+    revealAttribution(attribution);
+    fire("click");
+    expect(attribution.classList.contains("maplibregl-compact-show")).toBe(false);
+    expect(state.handlers.click, "真的收合之後才拆監聽").toHaveLength(0);
+  });
+
+  it("早點擊之後的使用者縮放也還收得掉", async () => {
+    const { createMapEngine } = await import("../src/map/engine.ts");
+    const attribution = mountAttribution({ shown: false });
+    createMapEngine("map", { narrow: true });
+    fire("click");
+    revealAttribution(attribution);
+    fire("zoomstart", { type: "zoomstart", originalEvent: new Event("wheel") });
+    expect(attribution.classList.contains("maplibregl-compact-show")).toBe(false);
   });
 
   it("點地圖立刻收合,並拆掉自己的監聽(之後的 5 秒計時不再做事)", async () => {

@@ -2,7 +2,7 @@
 // 改前(正式站 375×812,2026-09-11):載入時三行 64px 浮在地圖中段、拖曳前不縮;MapLibre 內建鈕是英文
 // Zoom in / Toggle attribution。mock 的 style 帶一筆 OpenStreetMap 署名(helpers/mocks.ts 說明為什麼要有)。
 import { expect, test } from "@playwright/test";
-import { installMapMocks, waitForAppReady } from "../helpers/mocks.ts";
+import { installMapMocks, MINIMAL_STYLE, waitForAppReady } from "../helpers/mocks.ts";
 
 const ATTRIB = ".maplibregl-ctrl-attrib";
 
@@ -111,6 +111,42 @@ test("署名出現時舞台內沒有版面位移(CLS)", async ({ page }) => {
   await page.waitForTimeout(500);
   const shift = await page.evaluate(() => (window as unknown as { __stageShift: number }).__stageShift);
   expect(shift, "舞台內的 layout shift 總和").toBeLessThan(0.001);
+});
+
+// 計畫 25 Task 3(W00 新發現):底圖樣式載入完成前先點一下地圖(手機上很常見),舊版的 collapse()
+// 不論有沒有東西可收都 map.off,把「互動後收合」這條路用掉;之後點地圖不收合,只剩 5 秒計時器。
+// 2026-09-12 正式站實測:無早點擊 → 署名出現後點地圖立刻收合;先早點擊一次 → 要等到 +8.0 秒。
+test("樣式載入前先點過地圖:署名出現後再點地圖,仍然立刻收合", async ({ page }) => {
+  await installMapMocks(page);
+  // mock 之後再註冊,Playwright 後註冊的路由優先:把 style 押住,等測試放行
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("https://tiles.openfreemap.org/**", async (route) => {
+    if (route.request().url().includes("/fonts/")) {
+      return route.fulfill({ status: 200, contentType: "application/x-protobuf", body: Buffer.alloc(0) });
+    }
+    await gate;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(MINIMAL_STYLE) });
+  });
+
+  await page.goto("/");
+  const attrib = page.locator(ATTRIB);
+  // 署名還沒出現(style 還押著),但 createMapEngine 已經建好地圖、監聽已經掛上
+  await page.locator("#map canvas").waitFor();
+  await expect(attrib).not.toHaveClass(/maplibregl-compact-show/);
+  const box = (await page.locator("#map canvas").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.3);
+
+  release();
+  await expect(attrib, "style 到了,MapLibre 補上 compact-show").toHaveClass(/maplibregl-compact-show/, {
+    timeout: 15_000,
+  });
+
+  // 這一下要立刻收合(舊版會留著展開,等 5 秒計時器)
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.3);
+  await expect(attrib).not.toHaveClass(/maplibregl-compact-show/, { timeout: 2_000 });
 });
 
 test("頁尾來源清單:內政部那一筆的名稱含「政府資料開放授權第1版」(窄版只剩這裡有授權字樣)", async ({ page }) => {

@@ -59,27 +59,56 @@ export const ATTRIBUTION_COLLAPSE_DELAY_MS = 5000;
  * 點地圖、使用者縮放與 5 秒,做的事與它相同——只拿掉 CSS 檔公開的 maplibregl-compact-show
  * (tests/maplibreCss.test.ts 釘住這個 class 還在)。
  *
- * 計時從 load 起算,不從建圖起算:慢網路下 style 還沒到、署名還是空的(MapLibre 標成
- * attrib-empty、不進 compact 狀態),從建圖起算會在署名出現前就到期,之後 MapLibre 才把
- * compact-show 加上去,結果永遠不收。程式化的 fitBounds / flyTo 也會發 zoomstart,只認帶
- * originalEvent 的(使用者的手);拖曳 MapLibre 自己處理。
+ * 計時從「署名真的出現」起算(compact-show 被加上的那一刻),不從建圖也不從 load 起算:
+ * 慢網路下 style 還沒到、署名還是空的(MapLibre 標成 attrib-empty、不進 compact 狀態),
+ * 太早起算會在署名出現前就到期,之後 MapLibre 才補上 compact-show,結果永遠不收。
+ * load 事件也比 compact-show 早一步,所以改用 MutationObserver 等它出現。
+ *
+ * collapse() 在「沒有東西可收」時直接 return,**不解除監聽**(計畫 25 Task 3):舊版不論
+ * 收到什麼都 map.off,所以樣式載入完成前的第一次點擊(手機上很常見)會把「互動後收合」
+ * 這條路用掉,之後點地圖不再收合,只剩計時器。2026-09-12 正式站實測:沒有早點擊 → 署名
+ * 出現後點地圖立刻收合;先早點擊一次 → 再點不收,要等到 +8.0 秒才由計時器收掉。
+ *
+ * 程式化的 fitBounds / flyTo 也會發 zoomstart,只認帶 originalEvent 的(使用者的手);
+ * 拖曳 MapLibre 自己處理。
  */
+export const ATTRIBUTION_SHOW_CLASS = "maplibregl-compact-show";
+
 export function scheduleAttributionCollapse(map: maplibregl.Map, delayMs = ATTRIBUTION_COLLAPSE_DELAY_MS): void {
+  const container = map.getContainer();
   let timer: number | undefined;
+  let armed = false;
+  let observer: MutationObserver | undefined;
+  const attribution = (): Element | null => container.querySelector(".maplibregl-ctrl-attrib");
+  const isShown = (): boolean => attribution()?.classList.contains(ATTRIBUTION_SHOW_CLASS) ?? false;
+
   const collapse = (): void => {
+    // 還沒有東西可收:留著監聽(見上方註解的 race)
+    if (!isShown()) return;
+    attribution()!.classList.remove(ATTRIBUTION_SHOW_CLASS);
     window.clearTimeout(timer);
+    observer?.disconnect();
     map.off("click", collapse);
     map.off("zoomstart", onUserZoom);
-    map.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
   };
   const onUserZoom = (event: MapLibreZoomEvent): void => {
     if (event.originalEvent) collapse();
   };
-  map.once("load", () => {
+  /** 署名出現的那一刻起算 5 秒;只起算一次,MapLibre 之後再改 class 不會把時間往後推 */
+  const arm = (): void => {
+    if (armed || !isShown()) return;
+    armed = true;
     timer = window.setTimeout(collapse, delayMs);
-  });
+  };
+
   map.on("click", collapse);
   map.on("zoomstart", onUserZoom);
+  arm();
+  if (!armed && typeof MutationObserver !== "undefined") {
+    // childList 也看:控制項可能是先設好 class 才插進容器,那時沒有 attribute 變化
+    observer = new MutationObserver(arm);
+    observer.observe(container, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
+  }
 }
 
 export function createMapEngine(container: HTMLElement | string, options: MapEngineOptions = {}): maplibregl.Map {
