@@ -49,10 +49,12 @@ function setup(
     queryRenderedFeatures,
   };
   const onHits = vi.fn();
+  const onOutside = vi.fn();
   const queryPoint = vi.fn(() => geometry as never);
-  wireMapClick({ map: map as never, layerIds: IDS, meta: META, queryPoint, onHits });
+  wireMapClick({ map: map as never, layerIds: IDS, meta: META, queryPoint, onHits, onOutside });
   return {
     onHits,
+    onOutside,
     queryRenderedFeatures,
     queryPoint,
     click: () => clickHandler!({ point: { x: 1, y: 2 }, lngLat: { lng: 120.6, lat: 24.2 } }),
@@ -66,10 +68,20 @@ describe("wireMapClick", () => {
     expect(queryRenderedFeatures.mock.calls[0]?.[1]?.layers).toEqual([IDS.zones[0], IDS.districts]);
   });
 
-  it("沒有任何命中就不回呼", () => {
-    const { click, onHits } = setup([]);
+  // 計畫 25 Task 2(02 文件 W02):市界外改成回呼 onOutside。改前是直接 return,
+  // 畫面完全沒有反應——使用者分不出「超出收錄範圍」與「網站壞了」。
+  it("市界外(兩邊都沒命中):不呼叫 onHits,改呼叫 onOutside 並帶座標", () => {
+    const { click, onHits, onOutside } = setup([]);
     click();
     expect(onHits).not.toHaveBeenCalled();
+    expect(onOutside).toHaveBeenCalledWith([120.6, 24.2]);
+  });
+
+  it("只命中行政區:走 onHits,不算市界外", () => {
+    const { click, onHits, onOutside } = setup([feat(IDS.districts, { name: "霧峰區" })]);
+    click();
+    expect(onHits).toHaveBeenCalledTimes(1);
+    expect(onOutside).not.toHaveBeenCalled();
   });
 
   it("只命中行政區:hits 是空陣列、district 帶名字", () => {

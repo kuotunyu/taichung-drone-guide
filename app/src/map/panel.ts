@@ -312,8 +312,21 @@ const SEARCH_SOURCE_LABELS: Record<SearchResult["source"], string> = {
   nominatim: "OpenStreetMap",
 };
 
+// 計畫 25 Task 2(02 文件 W05):搜尋只把地圖移過去,不代替使用者決定起降點(地標中心點不是
+// 使用者要飛的那一點)。改前只寫「已定位到:X(地標)」,review 的 M17 實測到新手會把
+// 「定位成功」當成「已經查到結果」。文案與抽屜副標共用同一個常數(規則 19:重複來源會腐爛)。
+export const SEARCH_NEXT_STEP = "請點選地圖上的預計起降位置查看限制";
+
+/** 抽屜 head 的「查詢前狀態」標題。peek 只露 head 一行,寫在這裡使用者不用展開就看得到 */
+export function buildSearchLocatedTitle(name: string): string {
+  return `已移到 ${name}`;
+}
+
 export function buildSearchConfirmationHtml(result: SearchResult): string {
-  return `<p class="notice">已定位到:${escapeHtml(result.name)}(${escapeHtml(SEARCH_SOURCE_LABELS[result.source])})</p>`;
+  return (
+    `<p class="notice">已移到:${escapeHtml(result.name)}(${escapeHtml(SEARCH_SOURCE_LABELS[result.source])});` +
+    `${SEARCH_NEXT_STEP}。</p>`
+  );
 }
 
 export function buildSearchResultsHtml(query: string, results: SearchResult[]): string {

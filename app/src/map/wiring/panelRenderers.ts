@@ -14,6 +14,9 @@ import {
   countPhrase,
   HEAD_SUBTITLE_BY_KIND,
   ICON_HIT_NOTE_HTML,
+  OUTSIDE_HTML,
+  OUTSIDE_SUBTITLE,
+  OUTSIDE_TITLE,
   type HitListItem,
 } from "../hitList.ts";
 import { buildDistrictPanel } from "../panel.ts";
@@ -105,6 +108,7 @@ export function createPanelRenderers(deps: PanelRendererDeps): SelectionRenderer
         body: buildHitListHtml(items, listOptions),
       };
     },
+    outside: () => ({ kind: "content", title: OUTSIDE_TITLE, subtitle: OUTSIDE_SUBTITLE, body: OUTSIDE_HTML }),
     none: () => ({ kind: "empty" }),
   };
 }

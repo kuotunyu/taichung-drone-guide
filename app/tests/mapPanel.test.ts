@@ -9,6 +9,8 @@ import {
   buildLegendHtml,
   buildLevelFilterButtonsHtml,
   buildSearchConfirmationHtml,
+  buildSearchLocatedTitle,
+  SEARCH_NEXT_STEP,
   buildSearchResultsHtml,
   buildViewButtonsHtml,
   buildZoneSelectOptionsHtml,
@@ -407,11 +409,19 @@ describe("buildSearchResultsHtml", () => {
 });
 
 describe("buildSearchConfirmationHtml", () => {
-  it("顯示已定位到的地點名稱與來源標籤", () => {
+  // 計畫 25 Task 2(02 文件 W05):搜尋只移動地圖。文案要說清楚「已移到哪裡」與「下一步做什麼」,
+  // 不能讓使用者以為定位成功就是查到結果(review M17)。
+  it("顯示已移到的地點名稱、來源標籤與下一步", () => {
     const html = buildSearchConfirmationHtml({ name: "東海大學", source: "landmark", lon: 120.6013, lat: 24.1817 });
-    expect(html).toContain("已定位到");
+    expect(html).toContain("已移到");
     expect(html).toContain("東海大學");
     expect(html).toContain("地標");
+    expect(html).toContain(SEARCH_NEXT_STEP);
+    expect(html).not.toMatch(/可以飛|合法|安全通過/);
+  });
+
+  it("抽屜 head 的查詢前狀態標題帶地點名稱", () => {
+    expect(buildSearchLocatedTitle("高美濕地")).toBe("已移到 高美濕地");
   });
 
   it("HTML escape 防 XSS", () => {

@@ -27,7 +27,11 @@ test("本地地標命中:不打 Nominatim", async ({ page }) => {
   await waitForAppReady(page);
 
   await search(page, "逢甲夜市");
-  await expect(page.locator("#mapSearchResults")).toContainText("已定位到:逢甲夜市(地標)");
+  await expect(page.locator("#mapSearchResults")).toContainText("已移到:逢甲夜市(地標)");
+  // 計畫 25 Task 2(02 文件 W05):定位 ≠ 查詢,提示要講下一步;抽屜 head 也要寫,peek 就看得到
+  await expect(page.locator("#mapSearchResults")).toContainText("請點選地圖上的預計起降位置查看限制");
+  await expect(page.locator(".map-sheet__title")).toHaveText("已移到 逢甲夜市");
+  await expect(page.locator(".map-sheet__subtitle")).toHaveText("請點選地圖上的預計起降位置查看限制");
   expect(nominatim.count()).toBe(0);
 });
 
@@ -42,7 +46,7 @@ test("多筆本地結果:列出清單,點選後定位", async ({ page }) => {
   expect(await options.count()).toBeGreaterThanOrEqual(5);
 
   await options.first().click();
-  await expect(page.locator("#mapSearchResults")).toContainText("已定位到:");
+  await expect(page.locator("#mapSearchResults")).toContainText("已移到:");
   expect(nominatim.count()).toBe(0);
 });
 

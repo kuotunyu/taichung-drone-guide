@@ -87,7 +87,7 @@ import { createPanelRenderers } from "./map/wiring/panelRenderers.ts";
 import { addAllMapLayers } from "./map/wiring/mapLayers.ts";
 import { computeViewBounds } from "./map/views.ts";
 import { featureBbox } from "./core/geo.ts";
-import { buildGpsPromptHtml, buildLegendHtml } from "./map/panel.ts";
+import { buildGpsPromptHtml, buildLegendHtml, buildSearchLocatedTitle, SEARCH_NEXT_STEP } from "./map/panel.ts";
 import { createMapSheet, MOBILE_QUERY } from "./map/sheet.ts";
 import { createToolbarLayout } from "./map/controllers/toolbarLayout.ts";
 import { bindDetailsEscape } from "./map/controllers/moreMenu.ts";
@@ -692,6 +692,9 @@ async function mountMap(data: MapData): Promise<void> {
         map.flyTo({ center: [result.lon, result.lat], zoom: Math.max(map.getZoom(), 13), duration: 600 });
       }
       viewControls.markCustom();
+      // 計畫 25 Task 2(02 文件 W05):搜尋只移動地圖。把「已移到哪裡 + 下一步」寫進抽屜 head,
+      // peek 只露 head 一行,使用者不用展開就看得到,也不會蓋住剛移過去的地圖(所以不 reveal)。
+      sheet.setTitle(buildSearchLocatedTitle(result.name), SEARCH_NEXT_STEP);
       // 搜尋不算選取行政區/場域/標記三者之一,必須明確清掉舊的 selected*Id,
       // 否則會殘留上一次選取的紀錄,重新整理後跑出跟搜尋結果無關的舊面板。
       saveMapState({
@@ -847,6 +850,8 @@ async function mountMap(data: MapData): Promise<void> {
       // showHits 經過 setPanel 時會重設成 selected,所以要在它之後才設回 point
       panelSource = pointSource(lngLat, hits);
     },
+    // 計畫 25 Task 2(02 文件 W02):市界外不再靜靜地什麼都不做;手機會因此自動半開
+    onOutside: () => coordinator.showOutside(),
   });
 
   // 展開清單裡的另一項時,地圖上的高亮跟著走(規格 §5.2 最後一條)

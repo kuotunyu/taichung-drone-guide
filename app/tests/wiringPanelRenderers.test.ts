@@ -128,4 +128,15 @@ describe("hits(計畫 18)", () => {
     const content = withoutCaa.zone(firstZone);
     expect(content?.kind === "content" ? content.body : "").toContain("未能比對");
   });
+
+  // 計畫 25 Task 2(02 文件 W02):點市界外要有明確狀態。規則 2:只說收錄範圍,不給准駁結論。
+  it("outside():標題與內文說明超出收錄範圍,並指出下一步;不含准駁用語", () => {
+    const content = make().outside();
+    expect(content.kind).toBe("content");
+    if (content.kind !== "content") return;
+    expect(content.title).toBe("不在臺中市範圍");
+    expect(content.body).toContain("臺中市界外");
+    expect(content.body).toContain("請改點臺中市內");
+    expect(content.title + content.body).not.toMatch(/可以飛|合法|安全通過/);
+  });
 });

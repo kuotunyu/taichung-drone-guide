@@ -28,7 +28,7 @@ describe("createSearchController", () => {
     (document.getElementById("i") as HTMLInputElement).value = "清泉崗";
     (document.getElementById("f") as HTMLFormElement).requestSubmit();
     await vi.waitFor(() => expect(onResult).toHaveBeenCalledWith(one));
-    expect(results.textContent).toContain("已定位到");
+    expect(results.textContent).toContain("已移到");
   });
 
   it("多筆結果:列出清單不擅自選;點第 2 筆才回呼", async () => {
@@ -85,6 +85,6 @@ describe("下拉的收合(計畫 18:結果浮在搜尋框下方,要能關)", () 
     const { results, onResult } = await openList();
     results.querySelector<HTMLElement>('[data-search-result-index="1"]')!.click();
     expect(onResult).toHaveBeenCalledWith(two);
-    expect(results.textContent).toContain("已定位到");
+    expect(results.textContent).toContain("已移到");
   });
 });

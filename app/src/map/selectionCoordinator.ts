@@ -27,6 +27,8 @@ export interface SelectionRenderers {
   airspace(name: string): PanelContent | null;
   /** 一次點擊的全部命中(已排序、不含行政區);回 null 代表全部查不到 */
   hits(hits: ClickHit[], district: string | null): PanelContent | null;
+  /** 點在臺中市界外:不是「還沒查」,要說清楚超出收錄範圍(計畫 25,02 文件 W02) */
+  outside(): PanelContent;
   none(): PanelContent;
 }
 
@@ -51,6 +53,8 @@ export interface SelectionCoordinator {
   selectZone(id: string, persist?: boolean): void;
   selectAirspace(name: string): void;
   showHits(hits: ClickHit[], district: string | null): void;
+  /** 點在市界外:清掉舊選取,面板換成「超出收錄範圍」(手機會因此自動半開) */
+  showOutside(): void;
   clearAll(): void;
   restore(saved: Pick<MapStateV2, "selectedPointId" | "selectedZoneId" | "selectedDistrict">): void;
 }
@@ -125,6 +129,16 @@ export function createSelectionCoordinator(deps: SelectionCoordinatorDeps): Sele
     });
   }
 
+  function showOutside(): void {
+    layers.district.clear();
+    layers.point.clear();
+    layers.zone.clear();
+    layers.airspace?.clear();
+    setPanel(render.outside());
+    // 市界外不是一個可以記住的選取;殘留舊 id 會讓重新整理後跑出無關的舊面板
+    persist({ selectedDistrict: "", selectedPointId: null, selectedZoneId: null });
+  }
+
   function clearAll(): void {
     layers.district.clear();
     layers.point.clear();
@@ -150,5 +164,5 @@ export function createSelectionCoordinator(deps: SelectionCoordinatorDeps): Sele
     }
   }
 
-  return { selectDistrict, selectPoint, selectZone, selectAirspace, showHits, clearAll, restore };
+  return { selectDistrict, selectPoint, selectZone, selectAirspace, showHits, showOutside, clearAll, restore };
 }

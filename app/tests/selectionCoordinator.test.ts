@@ -25,6 +25,12 @@ function setup(overrides: Partial<SelectionCoordinatorDeps> = {}) {
         subtitle: district,
         body: `<ol>${hits.length}</ol>`,
       }),
+      outside: () => ({
+        kind: "content" as const,
+        title: "不在臺中市範圍",
+        subtitle: "超出本工具收錄範圍",
+        body: "<p>市界外</p>",
+      }),
       none: () => ({ kind: "empty" as const }),
     },
     setPanel,
@@ -145,5 +151,25 @@ describe("showHits(計畫 18:一次點擊列出全部命中)", () => {
     const { coordinator, setPanel } = setup();
     coordinator.showHits([], "西屯區");
     expect(setPanel).not.toHaveBeenCalled();
+  });
+
+  // 計畫 25 Task 2(02 文件 W02):點市界外不是「還沒查」,也不該殘留上一次的選取
+  it("showOutside:四個圖層的選取都清掉、面板換成市界外內容、持久化把選取清空", () => {
+    const { coordinator, layers, setPanel, persist } = setup();
+    coordinator.selectZone("中1");
+    setPanel.mockClear();
+    persist.mockClear();
+    coordinator.showOutside();
+    expect(layers.district.clear).toHaveBeenCalled();
+    expect(layers.point.clear).toHaveBeenCalled();
+    expect(layers.zone.clear).toHaveBeenCalled();
+    expect(layers.airspace.clear).toHaveBeenCalled();
+    expect(setPanel).toHaveBeenCalledWith({
+      kind: "content",
+      title: "不在臺中市範圍",
+      subtitle: "超出本工具收錄範圍",
+      body: "<p>市界外</p>",
+    });
+    expect(persist).toHaveBeenCalledWith({ selectedDistrict: "", selectedPointId: null, selectedZoneId: null });
   });
 });

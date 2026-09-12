@@ -67,6 +67,14 @@ export const ICON_HIT_NOTE_HTML =
 export const SHEET_EMPTY_HTML = '<p class="muted">點地圖任一處查詢,或用工具列搜尋地標、行政區與場域。</p>';
 export const HIT_LIST_EMPTY_HTML =
   '<p class="muted">這一點不在本工具收錄的任何公告範圍內(不含臨時管制與演習公告)。</p>';
+// 計畫 25 Task 2(02 文件 W02):點在臺中市界外。改前 wiring/mapClick.ts 直接 return,畫面與「還沒查」
+// 一模一樣(2026-09-12 正式站實測:抽屜維持 peek、文字維持「點地圖任一處查詢」),使用者無法分辨
+// 「超出收錄範圍」與「網站壞了」。規則 2:只描述收錄範圍,不給准駁結論。
+export const OUTSIDE_TITLE = "不在臺中市範圍";
+export const OUTSIDE_SUBTITLE = "超出本工具收錄範圍";
+export const OUTSIDE_HTML =
+  '<p class="notice">這一點在臺中市界外。本工具只收錄臺中市公告的禁限飛範圍與民航局空域,' +
+  "市界外不進行比對。請改點臺中市內的預計起降位置。</p>";
 export const CAA_UNAVAILABLE_NOTICE_HTML =
   '<p class="notice">民航局空域圖層未載入,本次查詢未能比對機場周邊與限航空域。</p>';
 

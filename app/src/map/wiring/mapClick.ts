@@ -33,6 +33,11 @@ export interface MapClickDeps {
    * lngLat 是點擊的座標——計畫 22(A01):帶入風險檢查器時要知道這一次是哪一個點的查詢。
    */
   onHits(hits: ClickHit[], district: string | null, lngLat: [number, number]): void;
+  /**
+   * 點在臺中市界外(兩邊都沒命中)。計畫 25 Task 2:這裡原本直接 return,畫面完全沒有反應,
+   * 使用者分不出「超出收錄範圍」與「網站壞了」(02 文件 W02)。
+   */
+  onOutside(lngLat: [number, number]): void;
 }
 
 export function wireMapClick(deps: MapClickDeps): void {
@@ -48,7 +53,10 @@ export function wireMapClick(deps: MapClickDeps): void {
     const hits = legalHits(mergeHits(geometryHits(geometry, deps.meta), rendered));
     // 行政區也走幾何(「行政區界線」開關關掉時 rendered 拿不到);市界外才會兩邊都沒有
     const district = geometry.district?.properties.name ?? districtOf(rendered);
-    if (hits.length === 0 && district === null) return;
+    if (hits.length === 0 && district === null) {
+      deps.onOutside(lngLat);
+      return;
+    }
     deps.onHits(hits, district, lngLat);
   });
 }
