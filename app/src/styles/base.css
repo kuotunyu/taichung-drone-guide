@@ -2627,3 +2627,9 @@ td {
     min-height: 44px;
   }
 }
+
+/* 計畫 24 Task 3:送出時漏答會捲到第一個沒答的題目,停在 sticky 頁首下方而不是被它蓋住。
+   桌機也適用(頁首同樣是 sticky),所以不放在 media 裡。 */
+.quiz-question {
+  scroll-margin-top: calc(var(--header-h) + 8px);
+}

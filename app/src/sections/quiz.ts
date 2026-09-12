@@ -19,6 +19,18 @@ export function buildQuizForm(questions: QuizQuestion[]): string {
   return `${questionsHtml}<button class="primary-action" type="submit">提交測驗</button>`;
 }
 
+/**
+ * 計畫 24 Task 3:還有題目沒作答時的訊息。改前送出會直接評分,未作答一律算錯——
+ * 分數看起來像「答錯了」,其實是「還沒答」,而且 10 題捲三四個畫面,使用者不知道漏了哪一題。
+ * 現在先擋下來、把人帶到第一個漏答的題目。文字放這裡與結果卡同一個模組(規則 19)。
+ */
+export function buildQuizMissingHtml(missingCount: number, firstMissingNumber: number): string {
+  return (
+    `<p class="notice">還有 <strong>${missingCount}</strong> 題沒有作答,` +
+    `已跳到第 ${firstMissingNumber} 題。全部作答後再提交才會顯示分數。</p>`
+  );
+}
+
 export interface QuizWrongAnswer {
   question: string;
   answer: string;
