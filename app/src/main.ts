@@ -92,7 +92,7 @@ import { createMapSheet, MOBILE_QUERY } from "./map/sheet.ts";
 import { createToolbarLayout } from "./map/controllers/toolbarLayout.ts";
 import { bindDetailsEscape } from "./map/controllers/moreMenu.ts";
 import { createPanelGroup, detailsPanel, type PanelGroupPanel } from "./map/controllers/panelGroup.ts";
-import { SHEET_EMPTY_HTML } from "./map/hitList.ts";
+import { POINT_NO_HIT_SUBTITLE, SHEET_EMPTY_HTML } from "./map/hitList.ts";
 import { loadMapState, saveMapState } from "./map/mapState.ts";
 
 import { buildExtraKpiCards, buildKpiCards, computeKpiCards, heroOfficialState } from "./sections/kpis.ts";
@@ -837,6 +837,9 @@ async function mountMap(data: MapData): Promise<void> {
         if (district) {
           districtSelection.select(district);
           coordinator.selectDistrict(district);
+          // 計畫 25 Task 4(02 文件 W02):零命中要說清楚。只有「點地圖」這條路要補這句——
+          // 從下拉或搜尋選行政區不是在查某一個點,副標寫「這一點…」會是錯的(規則 20)。
+          sheet.setTitle(district, POINT_NO_HIT_SUBTITLE);
         }
         return;
       }
@@ -889,6 +892,8 @@ async function mountMap(data: MapData): Promise<void> {
 
   // ---- 圖層浮窗的開合(規格 §7):預設收合,狀態進 mapState ----
   const layersPopover = byId<HTMLDetailsElement>("mapLayersPopover");
+  // 計畫 25 Task 1(02 文件 W03):「各面板皆有可見的關閉方式及 Escape 支援」——圖層面板之前只有 ⋯ 有
+  bindDetailsEscape(layersPopover);
   layersPopover.open = loadMapState().layersOpen === true;
   layersPopover.addEventListener("toggle", () => {
     saveMapState({ ...loadMapState(), layersOpen: layersPopover.open });

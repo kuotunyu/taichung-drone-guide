@@ -54,6 +54,14 @@ export function countPhrase(n: number): string {
   return `這一點適用 ${n} 項範圍`;
 }
 
+/**
+ * 點到的位置在市界內、但沒有命中任何公告範圍時的副標(計畫 25 Task 4,02 文件 W02:
+ * 零命中也要「清楚呈現各自狀態」)。改前這種點擊只會顯示行政區摘要與「相關 demo 場域」,
+ * 沒有一句話說明「你點的那一點沒有命中」——容易被讀成那些 demo 場域適用於這一點。
+ * 句型與 countPhrase 一致;規則 2:只說收錄範圍,不給准駁。
+ */
+export const POINT_NO_HIT_SUBTITLE = "這一點未落在本工具收錄的公告範圍內";
+
 /** 展開項的「適用範圍」:只有一個行政區而且就是 head 那個時,不必再說一次。 */
 function districtsLine(districts: string[], headDistrict?: string): string {
   if (districts.length === 1 && districts[0] === headDistrict) return "";

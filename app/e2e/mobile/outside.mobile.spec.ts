@@ -55,7 +55,7 @@ test("點臺中市界外:抽屜自動半開,說明超出收錄範圍並指出下
   await expect(page.locator("#mapHitList")).not.toContainText(/可以飛|合法|安全通過/);
 });
 
-test("市界內、沒有公告場域:仍然是行政區標題 + 「不在收錄範圍內」,也一樣半開", async ({ page }) => {
+test("市界內、沒有公告場域:行政區標題 + 副標說明這一點沒有命中,也一樣半開", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
@@ -65,7 +65,10 @@ test("市界內、沒有公告場域:仍然是行政區標題 + 「不在收錄�
   const sheet = page.locator("#mapDetailPanel");
   await expect(sheet).toHaveAttribute("data-sheet-state", "half");
   await expect(page.locator(".map-sheet__title")).toHaveText("和平區");
-  await expect(page.locator("#mapHitList")).toContainText("不在本工具收錄的任何公告範圍內");
+  // 計畫 25 Task 4:body 是行政區摘要(分區 + 相關 demo 場域),副標才是「這一點」的狀態——
+  // 沒有這句的話,清單裡的 demo 場域容易被讀成適用於剛剛點的那一點。
+  await expect(page.locator(".map-sheet__subtitle")).toHaveText("這一點未落在本工具收錄的公告範圍內");
+  await expect(page.locator("#mapSheetSubtitle")).not.toContainText(/可以飛|合法|安全通過/);
 });
 
 test("市界外點完之後,再點回市內仍然查得到(市界外不會卡住後續查詢)", async ({ page }) => {

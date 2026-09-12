@@ -30,7 +30,9 @@ test("「⋯」開著(下拉與等級群組搬進來):無 critical/serious 違�
   await page.locator(".map-toolbar__more > summary").tap();
   await expect(page.locator(".map-toolbar__menu #mapZoneSelect")).toBeVisible();
   expect(await seriousViolations(page, { tags: TAGS }), "淺色").toEqual([]);
+  // 計畫 25 Task 1 起,點面板外(主題鈕在頁首)會把面板關掉——要掃「深色 + 面板開著」就得重新打開
   await page.locator("#themeToggle").tap();
+  await page.locator(".map-toolbar__more > summary").tap();
   await expect(page.locator(".map-toolbar__menu #mapZoneSelect")).toBeVisible();
   expect(await seriousViolations(page, { tags: TAGS }), "深色").toEqual([]);
 });
@@ -42,7 +44,10 @@ test("圖層面板開著(含說明行):無 critical/serious 違規(深淺兩色)
   await page.locator("#mapLayersPopover > summary").tap();
   await expect(page.locator(".map-layers__note")).toBeVisible();
   expect(await seriousViolations(page, { tags: TAGS }), "淺色").toEqual([]);
+  // 同上:切主題會關掉面板,重新打開並斷言它真的開著,否則這條深色掃描會悄悄變成掃首屏
   await page.locator("#themeToggle").tap();
+  await page.locator("#mapLayersPopover > summary").tap();
+  await expect(page.locator(".map-layers__note")).toBeVisible();
   expect(await seriousViolations(page, { tags: TAGS }), "深色").toEqual([]);
 });
 
