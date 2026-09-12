@@ -37,6 +37,16 @@ describe("五個頁面的共用外殼", () => {
     }
   });
 
+  // 計畫 24 Task 4:安全區的內距寫在 CSS,但**只有 viewport-fit=cover 才會讓視窗含瀏海與 home indicator**。
+  // 少一頁沒加,那一頁在 iPhone 上就是另一種行為(而且是「看起來正常、其實沒進安全區」的那種靜默不一致)。
+  it("五頁的 viewport meta 逐字相同,而且含 viewport-fit=cover", () => {
+    const expected =
+      '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />';
+    for (const name of PAGES) {
+      expect(html[name], name + ".html 的 viewport meta 不一致").toContain(expected);
+    }
+  });
+
   // 計畫 23:選單鈕與它控制的 nav 是 shell.ts mountNavMenu 用 id 找的,五頁少一個就是那一頁沒有選單
   it("頁首有選單鈕,aria-controls 指向導覽的 id(≤820 由 shell.ts 切換)", () => {
     const reference = block(html.index, "header");

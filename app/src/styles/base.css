@@ -2568,13 +2568,23 @@ td {
     font-size: 0.82rem;
     line-height: 1.4;
   }
-  /* 徽章縮小並允許與文字同一行:改前它的高度(42)撐開整個標題行 */
+  /* 徽章縮小並允許與文字同一行:改前它的高度(42)撐開整個標題行。
+     **縮小會換一條對比門檻**:0.96rem(18.1px)粗體算大字(3:1),0.72rem(13px)是小字(4.5:1)。
+     計畫 22 把 .badge.medium 調到 3.7:1 剛好過大字門檻,縮小之後 axe 立刻報 serious——
+     子頁的手機 a11y 到計畫 24 才第一次掃,所以這個洞一直沒被發現。文字再加深到 70% warning
+     (淺色實測 5.0:1);深色主題的 --warning 本來就是亮橘,不能跟著加深,維持原色。 */
   .checklist-item .badge {
     padding: 1px 8px;
     font-size: 0.72rem;
     line-height: 1.6;
     vertical-align: middle;
     white-space: nowrap;
+  }
+  .checklist-item .badge.medium {
+    color: color-mix(in srgb, var(--warning) 70%, black);
+  }
+  :root[data-theme="dark"] .checklist-item .badge.medium {
+    color: var(--warning);
   }
 
   /* .checklist-group 有 overflow: hidden(為了圓角裁切)——**有 overflow 的祖先會變成 sticky 的
