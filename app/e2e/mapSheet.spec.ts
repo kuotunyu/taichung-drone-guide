@@ -129,3 +129,29 @@ test.describe("手機 375x812", () => {
     expect(m.toolbarTop).toBeGreaterThanOrEqual(m.mapTop);
   });
 });
+
+// 計畫 24 Task 4(R2-P3-11 結案):只選到行政區時,body 第一行的 <h3> 與 head 的標題是同一個字串。
+// 計畫 23 只在 ≤820 藏起來(那一輪的原則是桌機零變化),桌機那一份記成 R2-P3-11;現在兩邊都收掉。
+test("桌機:只選到行政區時,body 不再重複印一次行政區名", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  await page.selectOption("#districtSelect", "沙鹿區").catch(() => undefined);
+  // 沒有行政區下拉就走地圖:點一個只會命中行政區的點(與手機那條同一個座標)
+  if ((await page.locator("#mapHitList .hit__district-title").count()) === 0) {
+    await page.evaluate(() => {
+      (window as unknown as { __taichungMap: { jumpTo(o: unknown): void } }).__taichungMap.jumpTo({
+        center: [120.72, 24.05],
+        zoom: 13,
+      });
+    });
+    await page.waitForFunction(
+      () => !(window as unknown as { __taichungMap: { isMoving(): boolean } }).__taichungMap.isMoving(),
+    );
+    const canvas = (await page.locator("#map canvas").boundingBox())!;
+    await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+  }
+  const duplicate = page.locator("#mapHitList .hit__district-title");
+  await expect(duplicate).toHaveCount(1);
+  await expect(duplicate, "桌機也藏起來(R2-P3-11)").toBeHidden();
+});

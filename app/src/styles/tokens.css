@@ -38,8 +38,17 @@
   --radius: 8px;
   --radius-sm: 4px;
   --radius-pill: 999px;
-  /* header 高。五種寬度共用(計畫 23 起 ≤820 也是一列 56:導覽收進選單鈕);box-sizing: border-box 含底線 */
-  --header-h: 56px;
+  /* header 高。五種寬度共用(計畫 23 起 ≤820 也是一列 56:導覽收進選單鈕);box-sizing: border-box 含底線。
+     計畫 24 Task 4:加上安全區上緣——viewport-fit=cover 之後視窗含瀏海/狀態列,加到主畫面的
+     standalone 模式尤其明顯。沒有安全區的環境 env() 回退 0,計算值仍是 56px(css-snapshot 證明零回歸)。
+     所有吃 --header-h 的地方(舞台高、sticky 偏移、抽屜三段高度)因此一起正確,不必各自再加一次。 */
+  /* 四個方向都先收成 token:除了自己好讀,E2E 也才能覆寫它們驗證「有接上」——
+     真機的 env() 值在模擬器裡永遠是 0,測不到(規則 21 的精神:量得到才算數) */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --header-h: calc(56px + var(--safe-top));
   --font: "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Heiti TC", sans-serif;
   --mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
   --runway: #202a27;

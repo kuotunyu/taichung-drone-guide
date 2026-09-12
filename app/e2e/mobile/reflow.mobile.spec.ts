@@ -32,6 +32,26 @@ for (const [width, height, label] of SIZES) {
   });
 }
 
+// 計畫 24 Task 4:四個子頁的平板直向與手機。首頁的溢出契約從計畫 23 就守著,子頁到這一輪才有
+// 各自的手機版面(卡片、密度、sticky 標題),768×1024 是 02 文件 T18 指定的平板尺寸。
+const SUBPAGES = ["/tables", "/rules", "/checklist", "/quiz"];
+
+for (const path of SUBPAGES) {
+  for (const [width, height] of [
+    [390, 844],
+    [768, 1024],
+  ] as [number, number][]) {
+    test(`${path} ${width}×${height}:無頁面級水平溢出`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(path);
+      await page.locator(".section-shell").first().waitFor();
+      const metrics = await measureHorizontalOverflow(page);
+      expect(metrics.wide, JSON.stringify(metrics)).toEqual([]);
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
+    });
+  }
+}
+
 test("390×844 字體放大到 200%(html 36px):仍無頁面級水平溢出", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");

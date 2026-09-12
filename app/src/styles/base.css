@@ -2633,3 +2633,29 @@ td {
 .quiz-question {
   scroll-margin-top: calc(var(--header-h) + 8px);
 }
+
+/* ───────────────────────────────────────────────────────────────────────────
+   計畫 24 Task 4:viewport-fit=cover 之後的安全區。五個 HTML 的 viewport meta 都加了
+   viewport-fit=cover——視窗從此含瀏海與 home indicator 的範圍,不補內距內容就會被切掉。
+   四邊一起做(規格 §8:只做上緣會讓加到主畫面的頁首埋進狀態列)。
+
+   沒有安全區的環境 env() 回退 0,計算值與改前相同(css-snapshot 四個寬度零回歸);
+   實際效果只有真機驗得到,測試只守「有接上」。
+   ─────────────────────────────────────────────────────────────────────────── */
+/* 頁首的安全區內距寫在 stage.css:那一份 .site-header(height + padding: 0 16px)是所有寬度都生效的,
+   寫在這裡會被它蓋掉。tests: e2e/mobile/safeArea.mobile.spec.ts。 */
+
+.site-footer {
+  padding-right: calc(clamp(18px, 4vw, 56px) + var(--safe-right));
+  padding-bottom: calc(36px + var(--safe-bottom));
+  padding-left: calc(clamp(18px, 4vw, 56px) + var(--safe-left));
+}
+
+/* 橫向時瀏海在左右其中一側:內容區塊也要讓開,否則第一個字會被切掉。
+   .section-shell 原本是 padding: 56px 0(左右留白來自 width 的 calc),所以這裡直接補上安全區的值。 */
+@media (max-width: 820px) {
+  .section-shell {
+    padding-right: var(--safe-right);
+    padding-left: var(--safe-left);
+  }
+}
