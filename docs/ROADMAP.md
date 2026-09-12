@@ -12,7 +12,7 @@
 - 這是一個**純靜態站**(Vite + TypeScript + MapLibre GL)+ 一條 **Python 資料 pipeline**,把臺中市政府公告的無人機禁限飛區 PDF 解析成 GeoJSON 上圖,並提供 GPS「我能在這裡飛嗎」查詢。定位:**作品集 demo 為主;手機上也要能單手完成查詢旅程**(2026-09-11 使用者更新,計畫 23)——「資料誠實 + 工程品質」與「效果」同等重要。2026-09-05 那一版寫的是「不是要做給飛手在戶外拿手機用的產品」;計畫 23 起兩種使用者都顧:作品集訪客用手機點開要一看就懂,真的想查地點的人要能單手完成「定位 / 點地圖 → 看結果 → 帶入風險檢查」。
 - **網站已上線**:https://taichung-drone-guide.pages.dev(Cloudflare Pages,免費方案,純靜態零計費)。
 - 資料**四個來源都是最新的**(2026-09-07 用 `check_freshness.py --all` 對官方端點實測,exit 0:市府公告 115年度第2次修正生效至今 45 天、民航局快照 2026-09-04、行政區界 1140318、管理規則 113/11/14)。以後只要跑 `cd pipeline && python check_freshness.py --all`。
-- 關卡全綠:前端單元 / pipeline pytest / E2E / axe 零 critical/serious / `validate.py` / `crosscheck.py`;`npm run deploy` 會強制跑完整關卡才上傳。**測試數與覆蓋率一律以指令輸出為準**,這份文件不寫死(2026-09-13 計畫 24 完成時盤點:**715 單元**(77 檔)/ **98 pytest** / **201 E2E**(桌機 115 + 手機 86,spec 檔 23 + 16;`pwaOffline` 的 2 條另用 `playwright.pwa.config.ts` 手動跑)/ 語句覆蓋 **96.23%**)。
+- 關卡全綠:前端單元 / pipeline pytest / E2E / axe 零 critical/serious / `validate.py` / `crosscheck.py`;`npm run deploy` 會強制跑完整關卡才上傳。**測試數與覆蓋率一律以指令輸出為準**,這份文件不寫死(2026-09-13 計畫 26 完成時盤點:**725 單元**(79 檔)/ **98 pytest** / **205 E2E**(桌機 116 + 手機 89,spec 檔 23 + 17;`pwaOffline` 的 2 條另用 `playwright.pwa.config.ts` 手動跑)/ 語句覆蓋 **96.27%**)。
 - **第二輪計畫 09–22 全部執行完畢並上線**,逐份結果見第 5 節。做到的:軟 404 與 og/canonical、Lighthouse a11y 與 seo 皆 100、重疊法律範圍全部列出、底圖掛掉時 GPS 與場域下拉照常可用、pipeline 換期路徑不再寫死且可演練、覆蓋率 89.9% → 96%、歷史文件歸檔;計畫 16 把五個教學/demo 區塊降級為預設收合並補回行動版跳段導覽(375px 全頁 62 → 20 個畫面);計畫 17 把地圖面積放大 2.25 倍。
 - **網站現在是五頁**(計畫 20,2026-09-08 已上線):首頁(地圖 + 風險檢查 + 場域分析 + 情境 + 洞察 + 結論)、`/rules`、`/checklist`、`/quiz`、`/tables`。起因是使用者說「整個網頁有點太長了要滑很久」。首頁 1440 寬 **7,886 → 3,598px**(8.8 → 4.0 個畫面)、375 寬 **13,707 → 6,028px**(16.9 → 7.4 個畫面),DOM 節點 −22%、行動版 TBT −27%。五頁共用 `src/shell.ts`,導覽列同一份標記在首頁是錨點、在子頁是跨頁導覽。
 - **計畫 18「地圖工作台」(2026-09-07 上線)**,起因是使用者對地圖的四點回饋。現在的樣子:**header 底下直接是視窗高度的地圖**,工具列與圖層浮窗浮在地圖上,結果在右側 360px 的三段式側欄(head / 可捲 body / foot),手機是可展開的底部抽屜。點任一點會列出**「這一點適用 N 項範圍」依嚴重度與 bbox 面積排序的清單**,而不是只顯示一個猜測的主答案。實測:1920 首屏地圖可見高度 **395 → 1,024px**、375 **0 → 583px**、地圖區塊圓角 / 邊框 **45 / 40 → 11 / 10**、地圖前的文字段落 **9 → 0**。
@@ -288,12 +288,12 @@ MapLibre 地圖、29 區真實界線、20 個風險標記真經緯度、pipeline
 | R2-P3-9 | **深色模式只換自訂圖層的顏色,底圖仍是亮的**。`engine.ts` 寫死一個 `styles/liberty` 底圖樣式,沒有深色版也沒有 `setStyle`,所以切主題之後亮色底圖配深色 UI | 2026-09-07 計畫 18 Task 8 目視發現(375 與 1440 都是);`app/src/map/engine.ts:7` | 無計畫;記在這裡。要修得換底圖樣式並在 `setStyle` 之後**重新掛上全部自訂圖層與 feature-state**(MapLibre 的 setStyle 會清掉自訂 source/layer),還要考慮多下載一份 style 與圖磚的成本。計畫 18 之前就存在,不是這輪造成的 |
 
 | R2-P3-11 ✅ | **桌機側欄的行政區標題印兩次**:只點到行政區時,head 的標題是行政區名,body 第一行 `buildDistrictPanel` 的 `<h3>` 再印一次 | 計畫 23 Task 5 施工時看到;`app/src/map/panel.ts` 的 `hit__district-title` | **計畫 24 Task 4 結案**:`.map-sheet__body .hit__district-title` 的 `display: none` 從 ≤820 提升到所有寬度,e2e/mapSheet.spec.ts 補一條桌機斷言 |
-| R2-P3-12 | **藏著的欄位錯誤仍佔 7px**:`.field-error { display: block }`(`base.css` 約 2113 行)蓋掉了 `hidden` 屬性,沒錯誤時上下 margin 還在,重量 / 高度兩格比下拉高 7px | 計畫 23 Task 6 量表單高度時發現 | ≤820 已用 `.risk-form .field-error[hidden] { display: none }` 收掉;桌機同樣的 7px 沒動(原則 7)。全寬度修的話改成 `.field-error:not([hidden])` 或 `[hidden] { display: none }` |
-| R2-P3-13 | **KPI 的文字值退成明體**:「尚未評估」「待查詢」「待重新計算」吃 `.kpi-card strong` 的 `--mono` 字型堆疊,那個堆疊沒有中文字,中文退回系統的襯線字 | 計畫 23 Task 6 截圖看到(375 與桌機都是) | 無計畫;記在這裡。數字維持等寬,文字值另給非等寬字型堆疊即可 |
+| R2-P3-12 ✅ | **藏著的欄位錯誤仍佔 7px**:`.field-error { display: block }`(`base.css` 約 2113 行)蓋掉了 `hidden` 屬性,沒錯誤時上下 margin 還在,重量 / 高度兩格比下拉高 7px | 計畫 23 Task 6 量表單高度時發現 | **計畫 26 Task 2 結案**:`.field-error[hidden] { display: none }` 提升到所有寬度,桌機 label 110 → 106 |
+| R2-P3-13 ✅ | **KPI 的文字值退成明體**:「尚未評估」「待查詢」「待重新計算」吃 `.kpi-card strong` 的 `--mono` 字型堆疊,那個堆疊沒有中文字,中文退回系統的襯線字 | 計畫 23 Task 6 截圖看到(375 與桌機都是) | **計畫 26 Task 2 結案**:`font-family: var(--mono), var(--font)`——數字仍等寬,中文字有中文字型可用(行高 44 → 38.4);契約由 `tests/kpiFont.test.ts` 讀 CSS 檔釘住 |
 
-| R2-P3-14 | **搜尋連打兩次時,較早的 Nominatim 回應可能覆蓋較晚的** | 計畫 25 對 02 文件 T06 逐條時發現:點擊查詢是同步的幾何比對(`core/pointQuery.ts`),沒有競態;只有本地查無、走 Nominatim fallback 的那條路是非同步的,`createSearchController` 沒有丟棄過期回應 | 無計畫;記在這裡。做法是記一個遞增的 requestId,回來時不是最新就丟掉 |
+| R2-P3-14 ✅ | **搜尋連打兩次時,較早的 Nominatim 回應可能覆蓋較晚的** | 計畫 25 對 02 文件 T06 逐條時發現:點擊查詢是同步的幾何比對(`core/pointQuery.ts`),沒有競態;只有本地查無、走 Nominatim fallback 的那條路是非同步的,`createSearchController` 沒有丟棄過期回應 | **計畫 26 Task 3 結案**:`latestRequestId` 守衛,過期回應不寫 DOM、不呼叫 onResult;mutation 驗過 |
 
-| R2-P3-15 | **首頁那張「風險場域資料表」在手機仍然橫向捲動** | 計畫 24 Task 1 施工時發現:它是 `#zoneTableBody`,走 `sections/zoneAnalysis.ts` 的 `buildZoneTableRows`(不是 /tables 的 `buildTableBody`),沒有 `data-label`,而且**一次列出所有篩選結果、沒有分頁**。第一版卡片 CSS 沒限定選擇器時,css-snapshot 量到首頁 `.table-card` 從 4,122px 爆成 12,466px | 無計畫;記在這裡。要做的話得先決定分頁或限制筆數(直接卡片化會讓首頁變成兩萬像素),再讓那一支也吐 `data-label` |
+| R2-P3-15 ✅ | **首頁那張「風險場域資料表」在手機仍然橫向捲動** | 計畫 24 Task 1 施工時發現:它是 `#zoneTableBody`,走 `sections/zoneAnalysis.ts` 的 `buildZoneTableRows`(不是 /tables 的 `buildTableBody`),沒有 `data-label`,而且**一次列出所有篩選結果、沒有分頁**。第一版卡片 CSS 沒限定選擇器時,css-snapshot 量到首頁 `.table-card` 從 4,122px 爆成 12,466px | **計畫 26 Task 1 結案**:窄版顯示前 8 筆卡片 + 連到 `/tables#tab-zones`;匯出仍是全部篩選結果(E2E 下載 CSV 斷言 42 列) |
 
 ### 已重新評估、關閉的舊項目
 
@@ -786,6 +786,23 @@ sticky 的捲動容器**:`.checklist-group` 的 `overflow: hidden` 讓分組標�
 計畫 22 調到的 3.7:1 立刻掉出去——這個洞一直在,只是子頁的手機 a11y 到這一輪才第一次掃(新規則 25)。
 (4) `.site-header` 的真正規則在 stage.css,安全區內距寫在 base.css 會被蓋掉。(5) 安全區要走 token 才測得到:
 模擬器裡 `env()` 永遠是 0。(6) 平板 768 直向實測後決定不改——`/tables` 在 768 仍該是卡片(表格 `min-width: 900`)。
+
+### 計畫 26 — 手機版收尾與四項小債(2026-09-13 施工完成、待上線,`docs/superpowers/plans/2026-09-13-26-mobile-debts.md`)
+
+**起因**:計畫 23–25 施工時記在 §4 的四項小債,四件彼此獨立,照「使用者感受得到的程度」排序一次清掉。
+
+| 編號 | 改前 | 改後 |
+|---|---|---|
+| R2-P3-15 | 首頁那張表 42 筆全列、6 欄實寬 900px 橫捲、卡片 4,176px | **前 8 筆卡片 + 連到 `/tables#tab-zones`**,卡片 2,337(375),無橫捲;匯出仍是全部 42 列 |
+| R2-P3-12 | 隱藏的欄位錯誤在桌機仍佔 7px | 重量 label 110 → 106 |
+| R2-P3-13 | KPI 的中文值退回襯線字 | 行高 44 → 38.4(數字仍等寬) |
+| R2-P3-14 | 搜尋連打兩次時舊回應覆蓋新結果 | 過期回應整份丟掉 |
+
+**四件值得記的事**:(1) **空段落也佔邊距**——新加的 `<p id="zoneTableMore">` 桌機是空的,css-snapshot 仍量到
+`.table-card` 多 22px;「桌機不寫內容」不等於「桌機沒有變化」。(2) **字型契約要讀 CSS 檔,不要量瀏覽器**:
+同一段斷言在開發機成立、在 E2E 的 headless 下 `getComputedStyle().fontFamily` 回空字串。
+(3) 規則 25 又用到一次:補後備字型時先確認沒有改到字級,否則會換一條對比門檻。
+(4) 首頁的分析區在手機是收合的 `<details>`,量測腳本要先展開——第一版忘了展開,量到的「頁高沒變」是假的。
 
 ---
 
