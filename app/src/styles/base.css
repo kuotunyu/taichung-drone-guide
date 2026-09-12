@@ -2538,3 +2538,92 @@ td {
     margin-right: 6px;
   }
 }
+
+/* ───────────────────────────────────────────────────────────────────────────
+   計畫 24 Task 2:/checklist 的手機版(≤820)。
+
+   改前(正式站 390×844 實測):整頁 7,763px(375 寬是 7,996)——全站最長的一頁;
+   34 個項目每個 149–178px 高,label 是 grid(28px + 文字)、padding 16、字級 18.9px,
+   「必要」徽章 66×42 夾在標題文字中間把行擠短;分組標題隨內容捲走,捲到一半不知道
+   自己在哪一組;重設 143×40、匯出 182×40。
+
+   **勾選框雖然只有 22px 寬,但整個 label 都是命中範圍**(elementFromPoint 落在 label 內),
+   所以這裡收的是密度,不是命中——項目仍然遠大於 44。
+   ─────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 820px) {
+  .checklist-items {
+    gap: 8px;
+  }
+  .checklist-item {
+    grid-template-columns: 24px 1fr;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .checklist-item span {
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+  .checklist-item small {
+    margin-top: 2px;
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+  /* 徽章縮小並允許與文字同一行:改前它的高度(42)撐開整個標題行 */
+  .checklist-item .badge {
+    padding: 1px 8px;
+    font-size: 0.72rem;
+    line-height: 1.6;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  /* .checklist-group 有 overflow: hidden(為了圓角裁切)——**有 overflow 的祖先會變成 sticky 的
+     捲動容器**,於是 top: 56px 變成「距離卡片頂端 56px」,標題被往下推 76px 蓋住第一個項目
+     (2026-09-13 實測:static 時 top=447,sticky 時 523)。卡片內容本來就不會溢出,窄版拿掉。 */
+  .checklist-group {
+    overflow: visible;
+  }
+
+  /* 分組標題貼在頁首下方:34 個項目分 8 組,捲到中間要看得出自己在哪一組。
+     負的左右外距 + 補回的內距讓它蓋滿卡片寬度,否則兩側會有 20px 的縫讓文字透出來。
+     z-index 低於 .site-header 的 20。 */
+  .checklist-group h3 {
+    position: sticky;
+    top: var(--header-h);
+    z-index: 2;
+    margin: -20px -20px 10px;
+    padding: 10px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* 摘要:改前 190px 的儀表加文字要 200px 高 */
+  .checklist-summary {
+    gap: 12px;
+  }
+  .checklist-summary {
+    grid-template-columns: 104px minmax(0, 1fr);
+    align-items: center;
+    padding: 14px;
+  }
+  .checklist-summary #checklistGauge {
+    max-width: 104px;
+  }
+  .checklist-summary h3 {
+    margin: 0 0 2px;
+  }
+  .checklist-summary p {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+
+  /* 重設 / 匯出 */
+  .inline-actions {
+    gap: 8px;
+  }
+  .inline-actions .ghost-action {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+}
