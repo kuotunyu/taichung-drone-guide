@@ -787,7 +787,7 @@ sticky 的捲動容器**:`.checklist-group` 的 `overflow: hidden` 讓分組標�
 (4) `.site-header` 的真正規則在 stage.css,安全區內距寫在 base.css 會被蓋掉。(5) 安全區要走 token 才測得到:
 模擬器裡 `env()` 永遠是 0。(6) 平板 768 直向實測後決定不改——`/tables` 在 768 仍該是卡片(表格 `min-width: 900`)。
 
-### 計畫 26 — 手機版收尾與四項小債(2026-09-13 施工完成、待上線,`docs/superpowers/plans/2026-09-13-26-mobile-debts.md`)
+### 計畫 26 — 手機版收尾與四項小債(2026-09-13 上線,commit `3eef5f3`,`docs/superpowers/plans/2026-09-13-26-mobile-debts.md`)
 
 **起因**:計畫 23–25 施工時記在 §4 的四項小債,四件彼此獨立,照「使用者感受得到的程度」排序一次清掉。
 
