@@ -121,3 +121,27 @@ test("超過合理性上限:25,001 g 被擋下,訊息指向單位而不是法規
   await page.locator("#riskForm button.primary-action").click();
   await expect(page.locator("#riskResult .score-ring")).toHaveCount(1);
 });
+
+// 計畫 26(R2-P3-12):`.field-error { display: block }` 蓋掉了 hidden 屬性——沒有錯誤時上下 margin 還在,
+// 重量 / 高度兩格比旁邊的下拉高。計畫 23 只在 ≤820 收掉,桌機那一份到這一輪才修。
+test("桌機:沒有錯誤時,隱藏的欄位錯誤不佔任何高度", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#riskForm").waitFor();
+  const metrics = await page.evaluate(() => {
+    const error = document.querySelector("#riskForm .field-error")!;
+    const weightLabel = document.querySelector("#weightInput")!.closest("label")!;
+    const selectLabel = document.querySelector("#riskForm select")!.closest("label")!;
+    return {
+      hidden: error.hasAttribute("hidden"),
+      display: getComputedStyle(error).display,
+      errorHeight: Math.round(error.getBoundingClientRect().height),
+      weightLabelHeight: Math.round(weightLabel.getBoundingClientRect().height),
+      selectLabelHeight: Math.round(selectLabel.getBoundingClientRect().height),
+    };
+  });
+  expect(metrics.hidden, "預設沒有錯誤").toBe(true);
+  expect(metrics.display).toBe("none");
+  expect(metrics.errorHeight, "隱藏時不佔高度").toBe(0);
+  // 剩下的 3–4px 是 <input> 與 <select> 的邊框 / 內距差,不是幽靈 margin
+  expect(Math.abs(metrics.weightLabelHeight - metrics.selectLabelHeight)).toBeLessThanOrEqual(5);
+});

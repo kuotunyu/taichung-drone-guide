@@ -1708,7 +1708,10 @@ td {
   display: block;
   margin-top: 9px;
   color: var(--ink);
-  font-family: var(--mono);
+  /* 計畫 26(R2-P3-13):--mono 的堆疊沒有中文字,所以「尚未評估」「待查詢」「待重新計算」
+     三個文字值會退回系統襯線字(與相鄰的數字看起來不像同一組)。補上 --font 當後備:
+     數字仍然走等寬(那是這裡用 --mono 的理由),中文字才有中文字型可用。 */
+  font-family: var(--mono), var(--font);
   font-size: 1.58rem;
   font-weight: 900;
   line-height: 1.08;
@@ -2118,6 +2121,13 @@ td {
   font-weight: 700;
 }
 
+/* 計畫 26(R2-P3-12):上面那個 display: block 蓋掉了 hidden 屬性——沒有錯誤時上下 margin 還在,
+   重量 / 高度兩格比旁邊的下拉高 7px。計畫 23 Task 6 只在 ≤820 收掉(那一輪的原則是桌機零變化),
+   桌機那一份記成 R2-P3-12;現在提升到所有寬度。 */
+.field-error[hidden] {
+  display: none;
+}
+
 .risk-form input[aria-invalid="true"] {
   border-color: var(--danger);
   outline: 1px solid var(--danger);
@@ -2299,11 +2309,6 @@ td {
   .risk-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-  }
-  /* .field-error 的 display: block(2113)蓋掉了 hidden 屬性:沒有錯誤時仍留著上下 margin,重量 / 高度兩格
-     因此比下拉高 7px。桌機也一樣(既有問題,原則 7 桌機零變化,記在 ROADMAP §4),這裡先在窄版收掉 */
-  .risk-form .field-error[hidden] {
-    display: none;
   }
   .risk-form > label {
     padding: 0;
