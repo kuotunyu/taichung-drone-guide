@@ -91,6 +91,7 @@ import { buildGpsPromptHtml, buildLegendHtml } from "./map/panel.ts";
 import { createMapSheet, MOBILE_QUERY } from "./map/sheet.ts";
 import { createToolbarLayout } from "./map/controllers/toolbarLayout.ts";
 import { bindDetailsEscape } from "./map/controllers/moreMenu.ts";
+import { createPanelGroup, detailsPanel, type PanelGroupPanel } from "./map/controllers/panelGroup.ts";
 import { SHEET_EMPTY_HTML } from "./map/hitList.ts";
 import { loadMapState, saveMapState } from "./map/mapState.ts";
 
@@ -139,6 +140,8 @@ let caaManifest: CaaManifest | null = null;
 let manifestError = false;
 /** 由 mountMap 設定,讓主題切換時能重繪地圖圖層顏色(深色模式)。 */
 let repaintMapLayers: ((theme: MapTheme) => void) | null = null;
+/** 由 init 設定(mountShell 回傳)。計畫 25 Task 1:頁首選單要和地圖的兩個面板互斥。 */
+let navMenuPanel: PanelGroupPanel | null = null;
 /**
  * 計畫 22(A01):側欄目前顯示的是點座標查詢,還是選了某一個東西。「帶入風險檢查器」據此
  * 決定官方限制的精確度(見 map/wiring/applyToChecker.ts 的 PanelSource)。
@@ -180,7 +183,7 @@ const tableConfigs = buildTableConfigs(droneRules, demoZones, scenarioRows);
 
 function init(): void {
   perfMark("init:start");
-  mountShell({ onThemeChange: (theme) => repaintMapLayers?.(theme) });
+  navMenuPanel = mountShell({ onThemeChange: (theme) => repaintMapLayers?.(theme) }).navMenu;
   populateFormOptions();
   renderStaticContent();
   bindEvents();
@@ -876,7 +879,8 @@ async function mountMap(data: MapData): Promise<void> {
     });
   }
   // 計畫 23(A11 / T29):原生 <details> 不會因 Escape 關閉;關了焦點回 summary
-  bindDetailsEscape(document.querySelector<HTMLDetailsElement>(".map-toolbar__more")!);
+  const moreMenu = document.querySelector<HTMLDetailsElement>(".map-toolbar__more")!;
+  bindDetailsEscape(moreMenu);
 
   // ---- 圖層浮窗的開合(規格 §7):預設收合,狀態進 mapState ----
   const layersPopover = byId<HTMLDetailsElement>("mapLayersPopover");
@@ -884,6 +888,13 @@ async function mountMap(data: MapData): Promise<void> {
   layersPopover.addEventListener("toggle", () => {
     saveMapState({ ...loadMapState(), layersOpen: layersPopover.open });
   });
+  // 計畫 25 Task 1(02 文件 W03):三個浮動面板同時最多開一個;點面板外的地圖只關面板,
+  // 不連帶換掉查詢點(第二次點才查詢)。頁首選單自己的 Escape 與點外側行為不變。
+  createPanelGroup([
+    ...(navMenuPanel ? [navMenuPanel] : []),
+    detailsPanel(moreMenu),
+    detailsPanel(layersPopover),
+  ]);
 
   setHtml("mapLegend", buildLegendHtml(buildMapLegendGroups(zoneCollection, caaCollection)));
   createLayerToggleController(map, {

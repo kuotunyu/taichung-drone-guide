@@ -193,4 +193,23 @@ describe("mountNavMenu(選單鈕)", () => {
     expect(() => mountShell()).not.toThrow();
     expect(document.getElementById("footerDisclaimer")?.textContent).toBe(metadata.disclaimer);
   });
+
+  // 計畫 25 Task 1:首頁把這個 handle 交給 panelGroup,和「⋯」與「圖層」互斥
+  it("回傳的 navMenu handle:開啟時通知訂閱者,close() 會關掉面板", () => {
+    const { navMenu } = mountShell();
+    expect(navMenu).not.toBeNull();
+    const onOpen = vi.fn();
+    navMenu!.subscribe(onOpen);
+    button().click();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(navMenu!.isOpen()).toBe(true);
+    navMenu!.close();
+    expect(isOpen()).toBe(false);
+    expect(navMenu!.trigger()).toBe(button());
+  });
+
+  it("沒有選單鈕的頁面回傳 navMenu = null", () => {
+    document.getElementById("navToggle")!.remove();
+    expect(mountShell().navMenu).toBeNull();
+  });
 });

@@ -15,6 +15,7 @@ import { setHtml, setText } from "./core/dom.ts";
 import { loadTheme, saveTheme } from "./core/store.ts";
 import { metadata } from "./data/content.ts";
 import { buildCaaSourceRef, buildOfficialSourceRef, loadDataVersions } from "./data/manifest.ts";
+import type { PanelGroupPanel } from "./map/controllers/panelGroup.ts";
 import { buildSourceListHtml } from "./sections/staticContent.ts";
 import type { CaaManifest, ZonesManifest } from "./data/schema.ts";
 import type { SourceRef } from "./types.ts";
@@ -102,15 +103,18 @@ export const NAV_MENU_QUERY = "(max-width: 820px)";
  * 面板本身是 CSS 的事(stage.css .site-header.is-nav-open .quick-nav);>820 時鈕藏起來,
  * 這裡的監聽掛著也沒事——面板 display:none,按不到。
  */
-function mountNavMenu(): void {
+function mountNavMenu(): PanelGroupPanel | null {
   const header = document.querySelector<HTMLElement>(".site-header");
   const button = document.getElementById("navToggle");
   const nav = document.getElementById("siteNav");
-  if (!header || !button || !nav) return;
+  if (!header || !button || !nav) return null;
+  // 計畫 25 Task 1:頁首選單要能跟地圖的兩個面板互斥,開啟時通知 panelGroup
+  const openListeners: (() => void)[] = [];
   const isOpen = (): boolean => header.classList.contains("is-nav-open");
   const setOpen = (open: boolean): void => {
     header.classList.toggle("is-nav-open", open);
     button.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) for (const listener of openListeners) listener();
   };
   button.addEventListener("click", () => {
     setOpen(!isOpen());
@@ -136,6 +140,13 @@ function mountNavMenu(): void {
       if (!mql.matches) setOpen(false);
     });
   }
+  return {
+    element: header,
+    isOpen,
+    close: () => setOpen(false),
+    trigger: () => button,
+    subscribe: (onOpen) => openListeners.push(onOpen),
+  };
 }
 
 export interface ShellOptions {
@@ -143,7 +154,12 @@ export interface ShellOptions {
   onThemeChange?: (theme: Theme) => void;
 }
 
-export function mountShell(options: ShellOptions = {}): void {
+export interface ShellHandle {
+  /** 頁首選單。首頁把它交給 panelGroup 與地圖的兩個面板互斥;頁面沒有選單鈕時是 null */
+  navMenu: PanelGroupPanel | null;
+}
+
+export function mountShell(options: ShellOptions = {}): ShellHandle {
   onThemeChange = options.onThemeChange ?? null;
   applyTheme(loadTheme());
   document.getElementById("themeToggle")?.addEventListener("click", () => {
@@ -151,8 +167,9 @@ export function mountShell(options: ShellOptions = {}): void {
     applyTheme(next);
     saveTheme(next);
   });
-  mountNavMenu();
+  const navMenu = mountNavMenu();
   markCurrentNavLink();
   // 免責聲明原本在 index.html 與 content.ts 各寫一份,改一邊另一邊會靜默走樣
   setText("footerDisclaimer", metadata.disclaimer);
+  return { navMenu };
 }
