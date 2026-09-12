@@ -15,6 +15,7 @@ import { setHtml, setText } from "./core/dom.ts";
 import { loadTheme, saveTheme } from "./core/store.ts";
 import { metadata } from "./data/content.ts";
 import { buildCaaSourceRef, buildOfficialSourceRef, loadDataVersions } from "./data/manifest.ts";
+import { MOBILE_QUERY } from "./core/breakpoints.ts";
 import type { PanelGroupPanel } from "./map/controllers/panelGroup.ts";
 import { buildSourceListHtml } from "./sections/staticContent.ts";
 import type { CaaManifest, ZonesManifest } from "./data/schema.ts";
@@ -94,7 +95,8 @@ function markCurrentNavLink(): void {
  * 計畫 23(規格 S1):≤820px 時導覽收進「選單」鈕後面的面板。與 map/sheet.ts 的 MOBILE_QUERY 同值
  * (tests/shell.test.ts 釘住相等)——頁首與抽屜在同一個寬度換版面,不能各自漂移。
  */
-export const NAV_MENU_QUERY = "(max-width: 820px)";
+// 同一個斷點(core/breakpoints.ts);名字保留,tests/shell.test.ts 仍然斷言它與 MOBILE_QUERY 相等
+export const NAV_MENU_QUERY = MOBILE_QUERY;
 
 /**
  * 選單鈕:APG 的 disclosure navigation 模式——button[aria-expanded][aria-controls] + 同一份 <nav>。

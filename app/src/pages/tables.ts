@@ -2,6 +2,7 @@
 // 邏輯原樣搬移,沒有改寫。<script type="module"> 預設是 defer,執行時 DOM 已解析完成,
 // 所以不需要再等 DOMContentLoaded。
 import { loadFooterSources, mountShell } from "../shell.ts";
+import { isNarrowViewport, MOBILE_QUERY } from "../core/breakpoints.ts";
 import { byId, downloadCsv, setHtml, setText } from "../core/dom.ts";
 import { createInitialState, type AppState } from "../core/store.ts";
 import { droneRules, flightScenarios } from "../data/content.ts";
@@ -9,12 +10,14 @@ import { demoZones } from "../data/demoZones.ts";
 import { getScenarioRows } from "../sections/scenarios.ts";
 import {
   buildPageInfoText,
+  buildSortOptionsHtml,
   buildTableBody,
   buildTableConfigs,
   buildTableHead,
   computeSearchedSortedRows,
   computeTablePage,
   exportFilename,
+  SORT_DIR_LABEL,
 } from "../sections/dataTables.ts";
 
 const state: AppState = createInitialState();
@@ -31,7 +34,15 @@ function renderTable(): void {
   tableState.page = page.page;
 
   setHtml("dataTableHead", buildTableHead(config.columns, tableState));
-  setHtml("dataTableBody", buildTableBody(page.rows, config.columns));
+  // ≤820:表格是卡片,只露 primary 三欄、其餘收進「其他 N 欄」(計畫 24 Task 1)。
+  // 桌機仍是完整表格——同一份 columns、同一份排序搜尋分頁,只有標記分兩種。
+  setHtml("dataTableBody", buildTableBody(page.rows, config.columns, isNarrowViewport() ? { primary: config.primary } : {}));
+  // 手機卡片模式的排序控制(計畫 24 Task 1):與表頭同一份 columns、同一份 state
+  setHtml("tableSort", buildSortOptionsHtml(config.columns, tableState.sortKey));
+  const dirButton = byId<HTMLButtonElement>("tableSortDir");
+  dirButton.textContent = SORT_DIR_LABEL[tableState.sortDir];
+  // 可見文字就是名稱的一部分(WCAG 2.5.3 Label in Name),前面再補「目前排序方向」
+  dirButton.setAttribute("aria-label", `排序方向:${SORT_DIR_LABEL[tableState.sortDir]}(點擊切換)`);
   setText("pageInfo", buildPageInfoText(page));
   byId<HTMLButtonElement>("prevPage").disabled = page.page <= 1;
   byId<HTMLButtonElement>("nextPage").disabled = page.page >= page.totalPages;
@@ -95,6 +106,20 @@ byId("dataTableHead").addEventListener("click", (event) => {
   renderTable();
 });
 
+byId("tableSort").addEventListener("change", (event) => {
+  const tableState = state.table[state.activeTable];
+  tableState.sortKey = (event.target as HTMLSelectElement).value;
+  tableState.page = 1;
+  renderTable();
+});
+
+byId("tableSortDir").addEventListener("click", () => {
+  const tableState = state.table[state.activeTable];
+  tableState.sortDir = tableState.sortDir === "asc" ? "desc" : "asc";
+  tableState.page = 1;
+  renderTable();
+});
+
 byId("prevPage").addEventListener("click", () => {
   state.table[state.activeTable].page -= 1;
   renderTable();
@@ -113,3 +138,8 @@ byId("exportTable").addEventListener("click", () => {
 });
 
 renderTable();
+
+// 轉向或拉寬視窗跨過斷點時要換一種標記(卡片 ↔ 表格)。jsdom 沒有 matchMedia,守一下。
+if (typeof window.matchMedia === "function") {
+  window.matchMedia(MOBILE_QUERY).addEventListener?.("change", () => renderTable());
+}

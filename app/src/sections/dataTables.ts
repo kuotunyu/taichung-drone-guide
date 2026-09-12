@@ -9,6 +9,12 @@ export interface TableConfig<T extends Record<string, unknown>> {
   rows: T[];
   searchFields: string[];
   columns: CsvColumn[];
+  /**
+   * 手機卡片模式先露出的欄位(計畫 24 Task 1)。桌機不用這個欄位。
+   * 全部欄位都攤在卡片上時,10 列要 5,234px(390×844 實測);只露三欄、其餘收進
+   * 「其他欄位」的 <details>,回到 2,700 上下。挑的是「這是什麼 / 多嚴重 / 下一步」。
+   */
+  primary: string[];
 }
 
 // 三個頁籤的 row 形狀不同(DroneRule/DemoZone/ScenarioRow),但 state.activeTable 是
@@ -33,6 +39,7 @@ export function buildTableConfigs(
     rules: {
       rows: rules as unknown as AnyRow[],
       searchFields: ["title", "category", "summary", "detail", "riskLevel", "sourceName"],
+      primary: ["title", "riskLevel", "summary"],
       columns: [
         { key: "category", label: "分類" },
         { key: "title", label: "標題" },
@@ -44,6 +51,7 @@ export function buildTableConfigs(
     zones: {
       rows: zones as unknown as AnyRow[],
       searchFields: ["name", "district", "zoneType", "riskLevel", "reason", "suggestedAction"],
+      primary: ["name", "riskLevel", "suggestedAction"],
       columns: [
         { key: "name", label: "名稱" },
         { key: "district", label: "行政區" },
@@ -56,6 +64,7 @@ export function buildTableConfigs(
     scenarios: {
       rows: scenarioRows as unknown as AnyRow[],
       searchFields: ["title", "district", "purpose", "computedLevel", "suggestion"],
+      primary: ["title", "computedLevel", "suggestion"],
       columns: [
         { key: "title", label: "情境" },
         { key: "district", label: "行政區" },
@@ -111,22 +120,85 @@ export function renderCell(row: Record<string, unknown>, key: string): string {
   return escapeHtml(value);
 }
 
-export function buildTableBody(rows: Record<string, unknown>[], columns: CsvColumn[]): string {
+/**
+ * 計畫 24 Task 1:每個 td 帶 `data-label`(欄名)。≤820 時表格改成卡片,`thead` 收起來,
+ * 欄名由 CSS 的 `td::before { content: attr(data-label) }` 印在值的左邊——同一份欄名,
+ * 不另外寫一份手機標記(規則 19:重複來源會腐爛)。
+ *
+ * `role` 是刻意加的:`display: block` 會讓瀏覽器丟掉 table / row / cell 的隱含語意
+ * (卡片化的已知代價),明寫 role 才能在手機上保住表格語意。桌機是原生語意的同義詞,不影響。
+ */
+const columnKey = (column: CsvColumn): string => (typeof column === "string" ? column : column.key);
+const columnLabel = (column: CsvColumn): string =>
+  typeof column === "string" ? column : (column.label ?? column.key);
+
+/** 風險欄由 renderCell 畫成徽章;卡片模式讓它跟標題同一行,不必再印一次欄名 */
+const BADGE_KEYS = ["riskLevel", "computedLevel"];
+
+function cellHtml(row: Record<string, unknown>, column: CsvColumn, cardRole?: "title" | "badge"): string {
+  const className = cardRole ? ` class="row-${cardRole}"` : "";
+  return `<td role="cell"${className} data-label="${escapeHtml(columnLabel(column))}">${renderCell(row, columnKey(column))}</td>`;
+}
+
+export function buildTableBody(
+  rows: Record<string, unknown>[],
+  columns: CsvColumn[],
+  options: { primary?: readonly string[] } = {},
+): string {
   if (!rows.length) {
-    return `<tr><td colspan="${columns.length}">沒有符合條件的資料。</td></tr>`;
+    return `<tr role="row"><td role="cell" colspan="${columns.length}">沒有符合條件的資料。</td></tr>`;
   }
+  const primary = options.primary;
   return rows
     .map((row) => {
-      const cells = columns
-        .map((column) => {
-          const key = typeof column === "string" ? column : column.key;
-          return `<td>${renderCell(row, key)}</td>`;
-        })
-        .join("");
-      return `<tr>${cells}</tr>`;
+      if (!primary) {
+        return `<tr role="row">${columns.map((column) => cellHtml(row, column)).join("")}</tr>`;
+      }
+      // 手機卡片:先露出 primary 的欄位,其餘收進一個 <details>(summary 說清楚裡面有幾欄)
+      const shown = columns.filter((column) => primary.includes(columnKey(column)));
+      // 第一個 primary 欄是卡片標題,風險欄是它旁邊的徽章——這兩個不印欄名(看得出來是什麼)
+      const titleKey = primary[0];
+      const rest = columns.filter((column) => !primary.includes(columnKey(column)));
+      const restHtml = rest.length
+        ? `<td role="cell" class="row-more" colspan="${rest.length}">` +
+          `<details class="row-more__details"><summary>其他 ${rest.length} 欄</summary><dl>` +
+          rest
+            .map(
+              (column) =>
+                `<dt>${escapeHtml(columnLabel(column))}</dt><dd>${renderCell(row, columnKey(column))}</dd>`,
+            )
+            .join("") +
+          "</dl></details></td>"
+        : "";
+      return (
+        `<tr role="row">` +
+        shown
+          .map((column) => {
+            const key = columnKey(column);
+            if (key === titleKey) return cellHtml(row, column, "title");
+            if (BADGE_KEYS.includes(key)) return cellHtml(row, column, "badge");
+            return cellHtml(row, column);
+          })
+          .join("") +
+        `${restHtml}</tr>`
+      );
     })
     .join("");
 }
+
+/** 手機卡片模式沒有表頭可以點,排序改用工具列的下拉。選項與表頭同一份 columns。 */
+export function buildSortOptionsHtml(columns: CsvColumn[], sortKey: string): string {
+  return columns
+    .map((column) => {
+      const key = typeof column === "string" ? column : column.key;
+      const label = typeof column === "string" ? column : (column.label ?? column.key);
+      const selected = key === sortKey ? " selected" : "";
+      return `<option value="${escapeHtml(key)}"${selected}>${escapeHtml(label)}</option>`;
+    })
+    .join("");
+}
+
+export const SORT_DIR_LABEL = { asc: "由小到大", desc: "由大到小" } as const;
 
 export function buildPageInfoText(page: PageResult<unknown>): string {
   return `第 ${page.page} / ${page.totalPages} 頁，共 ${page.total} 筆`;

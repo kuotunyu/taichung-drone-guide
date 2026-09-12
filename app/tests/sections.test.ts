@@ -37,6 +37,7 @@ import {
   buildTableHead,
   computeTablePage,
 } from "../src/sections/dataTables.ts";
+import type { CsvColumn } from "../src/core/utils.ts";
 import { buildInsightCards, computeInsights } from "../src/sections/insights.ts";
 import { computeStaticContent } from "../src/sections/staticContent.ts";
 import type { TableState } from "../src/core/store.ts";
@@ -90,6 +91,31 @@ const withFixedTeachingCopy = (legacyHtml: string): string =>
     (html, fix) => html.split(escapeHtml(fix.before)).join(escapeHtml(fix.after)),
     legacyHtml,
   );
+
+/**
+ * 規則 4 的例外之四(計畫 24 Task 1):≤820 時 /tables 的表格改成卡片,需要兩樣 legacy 沒有的東西——
+ * `<td data-label>`(卡片上印欄名,同一份 columns,不另寫一份手機標記)與 `role`(`display: block`
+ * 會讓瀏覽器丟掉 table / row / cell 的隱含語意,明寫才保得住)。桌機的版面與文字**一字未改**,
+ * 所以這裡把 fixture 的預期加上同樣的屬性,其餘仍逐位元相同。
+ */
+function withRowCellMarkup(legacyHtml: string, columns: CsvColumn[]): string {
+  const labels = columns.map((column) => (typeof column === "string" ? column : (column.label ?? column.key)));
+  return legacyHtml
+    .split("</tr>")
+    .map((rowHtml) => {
+      if (!rowHtml.includes("<td")) return rowHtml;
+      let index = 0;
+      return rowHtml
+        .replace("<tr>", '<tr role="row">')
+        .replace(/<td(?=[ >])/g, () => {
+          const label = labels[index];
+          index += 1;
+          // 「沒有符合條件的資料。」那一列是 <td colspan>,legacy 也只有一格,不帶 data-label
+          return label === undefined ? '<td role="cell"' : `<td role="cell" data-label="${label}"`;
+        });
+    })
+    .join("</tr>");
+}
 
 /**
  * KPI 六張卡中,第 2 張(官方禁限區)的標籤與數值已改為 manifest 驅動,
@@ -371,7 +397,7 @@ describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () 
     expect(buildTableHead(configs.rules.columns, tableState)).toBe(fixture.initial.dataTableHead);
     // 除了那一個刻意修正的來源標籤,其餘逐位元相同
     expect(buildTableBody(page.rows, configs.rules.columns)).toBe(
-      withFixedSourceName(fixture.initial.dataTableBody),
+      withRowCellMarkup(withFixedSourceName(fixture.initial.dataTableBody), configs.rules.columns),
     );
     expect(buildPageInfoText(page)).toBe(fixture.initial.pageInfo);
   });
@@ -380,14 +406,18 @@ describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () 
     const tableState: TableState = { search: "", sortKey: "riskLevel", sortDir: "desc", page: 1 };
     const page = computeTablePage(configs.zones, tableState);
     expect(buildTableHead(configs.zones.columns, tableState)).toBe(fixture.afterTableTabZones.dataTableHead);
-    expect(buildTableBody(page.rows, configs.zones.columns)).toBe(fixture.afterTableTabZones.dataTableBody);
+    expect(buildTableBody(page.rows, configs.zones.columns)).toBe(
+      withRowCellMarkup(fixture.afterTableTabZones.dataTableBody, configs.zones.columns),
+    );
     expect(buildPageInfoText(page)).toBe(fixture.afterTableTabZones.pageInfo);
   });
 
   it("zones 搜尋「機場」", () => {
     const tableState: TableState = { search: "機場", sortKey: "riskLevel", sortDir: "desc", page: 1 };
     const page = computeTablePage(configs.zones, tableState);
-    expect(buildTableBody(page.rows, configs.zones.columns)).toBe(fixture.afterTableSearch.dataTableBody);
+    expect(buildTableBody(page.rows, configs.zones.columns)).toBe(
+      withRowCellMarkup(fixture.afterTableSearch.dataTableBody, configs.zones.columns),
+    );
     expect(buildPageInfoText(page)).toBe(fixture.afterTableSearch.pageInfo);
   });
 
@@ -395,7 +425,9 @@ describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () 
     const tableState: TableState = { search: "", sortKey: "name", sortDir: "asc", page: 1 };
     const page = computeTablePage(configs.zones, tableState);
     expect(buildTableHead(configs.zones.columns, tableState)).toBe(fixture.afterTableSortByName.dataTableHead);
-    expect(buildTableBody(page.rows, configs.zones.columns)).toBe(fixture.afterTableSortByName.dataTableBody);
+    expect(buildTableBody(page.rows, configs.zones.columns)).toBe(
+      withRowCellMarkup(fixture.afterTableSortByName.dataTableBody, configs.zones.columns),
+    );
   });
 
   it("scenarios 頁籤預設狀態(sortKey=computedScore desc)", () => {
@@ -405,7 +437,7 @@ describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () 
       fixture.afterTableTabScenarios.dataTableHead,
     );
     expect(buildTableBody(page.rows, configs.scenarios.columns)).toBe(
-      fixture.afterTableTabScenarios.dataTableBody,
+      withRowCellMarkup(fixture.afterTableTabScenarios.dataTableBody, configs.scenarios.columns),
     );
     expect(buildPageInfoText(page)).toBe(fixture.afterTableTabScenarios.pageInfo);
   });
@@ -413,7 +445,9 @@ describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () 
   it("scenarios 下一頁", () => {
     const tableState: TableState = { search: "", sortKey: "computedScore", sortDir: "desc", page: 2 };
     const page = computeTablePage(configs.scenarios, tableState);
-    expect(buildTableBody(page.rows, configs.scenarios.columns)).toBe(fixture.afterTableNextPage.dataTableBody);
+    expect(buildTableBody(page.rows, configs.scenarios.columns)).toBe(
+      withRowCellMarkup(fixture.afterTableNextPage.dataTableBody, configs.scenarios.columns),
+    );
     expect(buildPageInfoText(page)).toBe(fixture.afterTableNextPage.pageInfo);
   });
 });

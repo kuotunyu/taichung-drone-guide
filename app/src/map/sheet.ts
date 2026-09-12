@@ -62,7 +62,10 @@ export const SHEET_COLLAPSED_HEIGHT = 132;
 export const SHEET_DESKTOP_GAP = 32;
 /** half 佔視窗的比例(stage.css 的 clamp(…, 45svh) 那個 45);抽屜還沒長到位、或在 full 時,padding 用它估 */
 export const SHEET_HALF_RATIO = 0.45;
-export const MOBILE_QUERY = "(max-width: 820px)";
+// 斷點的真正來源在 core/breakpoints.ts(計畫 24 Task 1 收斂);這裡保留原本的匯出名字
+import { MOBILE_QUERY } from "../core/breakpoints.ts";
+
+export { MOBILE_QUERY };
 const DEFAULT_TITLE = "點地圖任一處查詢";
 
 export function createMapSheet(elements: MapSheetElements, options: MapSheetOptions): MapSheet {

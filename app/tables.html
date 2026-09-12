@@ -52,12 +52,21 @@
           <div id="dataTablePanel" role="tabpanel" aria-labelledby="tab-rules">
             <div class="table-toolbar">
               <input id="tableSearch" type="search" placeholder="搜尋目前資料表" />
+              <!-- 計畫 24 Task 1:≤820 時表格變卡片、表頭收起來,排序要有另一個入口。
+                   桌機仍然點表頭排序,所以這一組只在 ≤820 顯示(base.css 檔尾)。 -->
+              <div class="table-sort" id="tableSortControls">
+                <label class="visually-hidden" for="tableSort">排序依據</label>
+                <select id="tableSort"></select>
+                <button type="button" class="ghost-action" id="tableSortDir"></button>
+              </div>
               <button type="button" class="ghost-action" id="exportTable">匯出 CSV</button>
             </div>
             <div class="table-wrap">
-              <table>
-                <thead id="dataTableHead"></thead>
-                <tbody id="dataTableBody"></tbody>
+              <!-- role 是刻意加的(計畫 24 Task 1):≤820 的卡片模式用 display: block,
+                   瀏覽器會丟掉 table / rowgroup 的隱含語意,明寫才保得住。 -->
+              <table role="table">
+                <thead id="dataTableHead" role="rowgroup"></thead>
+                <tbody id="dataTableBody" role="rowgroup"></tbody>
               </table>
             </div>
             <div class="pagination">

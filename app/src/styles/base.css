@@ -2337,3 +2337,204 @@ td {
     grid-template-columns: 1fr;
   }
 }
+
+/* ───────────────────────────────────────────────────────────────────────────
+   計畫 24 Task 1:/tables 的手機版(≤820)。放檔尾的理由同計畫 23 Task 6——
+   同特異度時順序決定勝負,前面還有兩份 @media (max-width: 820px) 也碰同一批選擇器。
+
+   **只套在 #dataTablePanel**:首頁也有一張 .table-wrap(風險場域資料表,#zoneTableBody),
+   它走 sections/zoneAnalysis.ts 的 buildZoneTableRows,沒有 data-label,而且一次列出所有
+   篩選結果(沒有分頁)。整份卡片化會讓首頁 .table-card 從 4,122px 變成 12,466px(css-snapshot 實測),
+   而且每一格都沒有欄名。首頁那張表維持原本的橫向捲動,另案處理。
+
+   改前(正式站 390×844 實測):頁籤 3 顆 101/136/136 × 40,flex-wrap 換成兩列共 108px;
+   工具列搜尋 + 匯出又兩列(104px);表格 5 欄實寬 900px 塞在 330px 的 .table-wrap 裡橫捲,
+   看一列要左右拉三次;表頭排序鈕 40×35。
+   ─────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 820px) {
+  /* 頁籤:不換行,改成橫向捲動 + snap。三顆而已不加箭頭鈕(那會再吃掉兩個 44 的寬度),
+     靠右緣的漸層遮罩暗示「還有」;捲到底時遮罩由 scroll-timeline 之外的簡單做法處理不了,
+     所以遮罩固定存在——寧可多一個微弱的視覺提示,也不要讓第三顆頁籤看起來不存在。 */
+  .tabs {
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 12px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+    scroll-snap-align: start;
+  }
+
+  /* 工具列:搜尋、排序、匯出各自一列滿寬,全部 ≥44 */
+  .table-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin: 14px 0;
+  }
+  .table-toolbar input {
+    max-width: none;
+    min-height: 44px;
+  }
+  /* grid 不用 flex:方向鈕的文字(「由小到大」)不能被壓成兩行,下拉吃掉剩下的寬 */
+  .table-sort {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .table-sort select {
+    min-height: 44px;
+  }
+  .table-sort button {
+    white-space: nowrap;
+  }
+  .table-sort button,
+  .table-toolbar .ghost-action,
+  .pagination button {
+    min-height: 44px;
+  }
+
+  /* 表格 → 卡片。thead 收起來(排序移到工具列的下拉),每一列是一張卡,
+     欄名由 td::before 的 data-label 印出來(dataTables.ts 產生,同一份 columns)。
+     display: block 會丟掉表格語意,所以標記那邊明寫了 role。 */
+  #dataTablePanel .table-wrap {
+    overflow-x: visible;
+    border: 0;
+    border-radius: 0;
+  }
+  #dataTablePanel .table-wrap table {
+    display: block;
+    min-width: 0;
+    background: transparent;
+  }
+  #dataTablePanel .table-wrap thead {
+    display: none;
+  }
+  #dataTablePanel .table-wrap tbody {
+    display: block;
+  }
+  #dataTablePanel .table-wrap tbody tr {
+    display: block;
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 10px 12px;
+  }
+  #dataTablePanel .table-wrap tbody tr:last-child {
+    margin-bottom: 0;
+  }
+  #dataTablePanel .table-wrap tbody td {
+    display: grid;
+    grid-template-columns: minmax(64px, 28%) 1fr;
+    align-items: start;
+    gap: 10px;
+    border: 0;
+    padding: 5px 0;
+  }
+  /* 空值只會印出一個孤零零的欄名,不如整列不要 */
+  #dataTablePanel .table-wrap tbody td:empty {
+    display: none;
+  }
+  #dataTablePanel .table-wrap tbody td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+  /* 「沒有符合條件的資料。」那一列沒有 data-label,不要留左欄的空位 */
+  #dataTablePanel .table-wrap tbody td[colspan]::before {
+    content: none;
+  }
+  #dataTablePanel .table-wrap tbody td[colspan] {
+    display: block;
+  }
+}
+
+/* 桌機仍然點表頭排序,工具列那組控制不出現 */
+@media (min-width: 821px) {
+  .table-sort {
+    display: none;
+  }
+}
+
+/* 卡片裡的「其他 N 欄」(計畫 24 Task 1)。桌機用不到——那裡 buildTableBody 不會產生這個 td。 */
+@media (max-width: 820px) {
+  #dataTablePanel .table-wrap tbody td.row-more {
+    display: block;
+    padding: 4px 0 0;
+  }
+  .row-more__details > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .row-more__details dl {
+    display: grid;
+    grid-template-columns: minmax(64px, 28%) 1fr;
+    gap: 6px 10px;
+    margin: 4px 0 0;
+  }
+  .row-more__details dt {
+    color: var(--muted);
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+  .row-more__details dd {
+    margin: 0;
+  }
+}
+
+/* 卡片的第一行:標題 + 風險徽章並排,兩者都不印欄名(計畫 24 Task 1)。
+   改前每欄各自一行又各帶欄名,10 張卡要 4,838px;這樣排之後標題與風險共用一行。 */
+@media (max-width: 820px) {
+  #dataTablePanel .table-wrap tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 2px 10px;
+  }
+  #dataTablePanel .table-wrap tbody td {
+    grid-column: 1 / -1;
+  }
+  #dataTablePanel .table-wrap tbody td.row-title {
+    grid-column: 1;
+    display: block;
+    padding-top: 0;
+    font-size: 1.02rem;
+    font-weight: 600;
+  }
+  #dataTablePanel .table-wrap tbody td.row-badge {
+    grid-column: 2;
+    display: block;
+    justify-self: end;
+    padding-top: 0;
+  }
+  #dataTablePanel .table-wrap tbody td.row-title::before,
+  #dataTablePanel .table-wrap tbody td.row-badge::before {
+    content: none;
+  }
+}
+
+/* 卡片正面那幾欄改成「欄名當行內前綴」:28% 的欄名欄會把值擠成更多行(390 寬時摘要多折一行)。
+   「其他 N 欄」裡面維持兩欄對齊——那些值短,對齊比較好掃(計畫 24 Task 1)。 */
+@media (max-width: 820px) {
+  #dataTablePanel .table-wrap tbody td:not(.row-title):not(.row-badge):not(.row-more) {
+    display: block;
+    line-height: 1.6;
+  }
+  #dataTablePanel .table-wrap tbody td:not(.row-title):not(.row-badge):not(.row-more)::before {
+    display: inline;
+    margin-right: 6px;
+  }
+}
