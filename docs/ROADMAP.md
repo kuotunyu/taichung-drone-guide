@@ -724,7 +724,7 @@ KPI 小卡與表單 → 驗收文件。桌機 computed style 零差異(css-snaps
 
 **五、驗收時的 Lighthouse 抓到測試抓不到的退步。** CLS 0.006 → 0.051:窄版署名晚到,MapLibre 右下角那個透明容器長大、左上角移動。改前改後同機交錯各三次都是 0.051,不能推給雜訊;固定容器的左緣與高度後修掉,並補 E2E 守住。
 
-### 計畫 25 — 手機體驗 review 修補(2026-09-12 施工完成、待上線,`docs/superpowers/plans/2026-09-12-25-mobile-review-fixes.md`;依據 `docs/mobile-usability-review-2026-09-12/`)
+### 計畫 25 — 手機體驗 review 修補(2026-09-12 上線,commit `6f090a0`,`docs/superpowers/plans/2026-09-12-25-mobile-review-fixes.md`;依據 `docs/mobile-usability-review-2026-09-12/`)
 
 **起因**:計畫 23 上線同一天,使用者拿到一份外部以 computer use 實測正式站的手機體驗 review(01 使用心得、02 施工規劃 W00–W06),
 判「頁首一列 + 選單」與「點圖自動半開」兩項**未通過**,並附 M01–M20 操作紀錄與 F01–F05 問題清單。
