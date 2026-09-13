@@ -6,6 +6,8 @@ pipeline/.venv/
 app/dist/
 app/coverage/
 app/test-results/
+# 臨時的 --output 目錄(規則 17:每次執行各自一個,才不會被下一次清掉)
+app/test-results-*/
 app/playwright-report/
 
 # Python
