@@ -1224,3 +1224,28 @@ html {
   }
   /* full 已經是「舞台滿高」,不再加;padding-bottom 讓底部的免責聲明不壓在 home indicator 上 */
 }
+
+/* ───────────────────────────────────────────────────────────────────────────
+   計畫 27 Task 2(review 第二輪 N02):「⋯」裡的等級 / 區域篩選鈕。
+   改前(390×844 實測):全部 49×30 | 極高 49×30 | 高 33×30 | 中 33×30 | 全臺中 64×30 | 海線 / 都會 / 山城 / 和平 49×30,
+   相鄰只隔 2px。計畫 23 明明在 ≤820 寫了 `.map-toolbar__menu button { min-height: 44px }`,
+   但它是 (0,1,1),輸給檔頭的基礎規則 `.map-toolbar .map-filter-group button { min-height: 30px }`(0,2,1)——
+   篩選群組雖然被 toolbarLayout.ts 搬進了「⋯」,DOM 上仍在 .map-toolbar 裡面。「3D 地形 / 重設視角」是
+   .map-toolbar__menu 的直接子元素、不在群組裡,所以它們有 44,review 才會量到兩種高度。
+   這裡用同樣 (0,2,1) 的選擇器、放在檔尾,靠順序贏。不用透明 pseudo-element 擴大命中區(02 文件明說)。
+   ─────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 820px) {
+  .map-toolbar__menu .map-filter-group {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .map-toolbar__menu .map-filter-group button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+  }
+  /* 基礎規則的 active 態把 padding 縮成 0 8px 來抵消 1px 邊框;這裡邊框那 1px 由 min-width/height 吸收 */
+  .map-toolbar__menu .map-filter-group button.active {
+    padding: 0 11px;
+  }
+}

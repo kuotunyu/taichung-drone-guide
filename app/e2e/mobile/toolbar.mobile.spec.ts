@@ -117,3 +117,60 @@ test("320×568:工具列三個控制項放得下,無頁面級水平溢出", asyn
   expect(gps.x + gps.width, "定位鈕右緣在工具列內").toBeLessThanOrEqual(toolbar.x + toolbar.width + 1);
   expect((await measureHorizontalOverflow(page)).wide).toEqual([]);
 });
+
+// 計畫 27 Task 2(review 第二輪 N02,驗收 A05 / A06)。改前(390×844):全部 49×30 | 極高 49×30 | 高 33×30 |
+// 中 33×30 | 全臺中 64×30 | 海線 / 都會 / 山城 / 和平 49×30,相鄰只隔 2px。計畫 23 的 ≤820 規則 (0,1,1) 輸給
+// 基礎規則 (0,2,1),篩選鈕一直沒拿到 44;「3D 地形 / 重設視角」不在群組裡才有 44。
+test("A05 「⋯」內的等級與區域篩選鈕:每顆 ≥44×44、相鄰不重疊,tap 後有選取回饋", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  await page.locator(".map-toolbar__more > summary").tap();
+  const buttons = page.locator("#mapLevelFilter button, #mapViewFilter button");
+  await expect(buttons).toHaveCount(9);
+  const boxes = await buttons.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { text: el.textContent!.trim(), x: r.left, y: r.top, w: r.width, h: r.height };
+    }),
+  );
+  for (const b of boxes) {
+    expect(Math.round(b.w), `「${b.text}」寬`).toBeGreaterThanOrEqual(44);
+    expect(Math.round(b.h), `「${b.text}」高`).toBeGreaterThanOrEqual(44);
+  }
+  // 相鄰不重疊:任兩顆的矩形沒有交集(留 1px 容差給次像素)
+  for (let i = 0; i < boxes.length; i += 1) {
+    for (let j = i + 1; j < boxes.length; j += 1) {
+      const a = boxes[i]!;
+      const b = boxes[j]!;
+      const overlap = a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1;
+      expect(overlap, `「${a.text}」與「${b.text}」重疊`).toBe(false);
+    }
+  }
+  // 選取回饋:區域鈕用 aria-pressed(viewControls.ts),等級鈕用 .active
+  await page.locator('#mapViewFilter button[data-map-view="coast"]').tap();
+  await expect(page.locator('#mapViewFilter button[data-map-view="coast"]')).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#mapLevelFilter button").nth(2).tap();
+  await expect(page.locator("#mapLevelFilter button").nth(2)).toHaveClass(/active/);
+});
+
+test("A06 375×667:篩選鈕放大後面板變長,仍捲得到最後一顆與「重設視角」並 tap 得到", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  await page.locator(".map-toolbar__more > summary").tap();
+  const last = page.locator("#mapViewFilter button").last();
+  await last.scrollIntoViewIfNeeded();
+  await last.tap();
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  const reset = page.locator("#mapResetView");
+  await reset.scrollIntoViewIfNeeded();
+  await expect(reset).toBeInViewport();
+  await reset.tap(); // tap 會做命中檢查(規則 22):被裁掉或被抽屜蓋住會直接失敗
+  // 文字沒被裁切:每顆鈕的捲動寬度不大於可見寬度
+  const clipped = await page.locator("#mapLevelFilter button, #mapViewFilter button").evaluateAll((els) =>
+    els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent!.trim()),
+  );
+  expect(clipped, "文字被裁切的鈕").toEqual([]);
+});
