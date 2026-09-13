@@ -46,8 +46,8 @@ test("面板開著時點地圖:只關面板、不查詢;再點一次才查詢", 
   await waitForAppReady(page);
   const sheet = page.locator("#mapDetailPanel");
   const title = page.locator(".map-sheet__title");
-  // 從「還沒查過」開始:不用 #mapSheetToggle 收回 peek——手動收合會設 suppressAutoOpen,
-  // 之後的新結果就不再自動半開(計畫 23 Task 5 的規格),那會讓這條測試量錯東西。
+  // 從「還沒查過」開始,不先查再收合:這條要驗的是「面板開著時點地圖不算查詢」,
+  // 用乾淨的 peek 起點最直接(計畫 27 起手動收合後的新查詢也會半開,收不收合已無差別)。
   await expect(sheet).toHaveAttribute("data-sheet-state", "peek");
   const titleBefore = await title.innerText();
 

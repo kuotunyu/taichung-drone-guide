@@ -71,7 +71,6 @@ const DEFAULT_TITLE = "點地圖任一處查詢";
 export function createMapSheet(elements: MapSheetElements, options: MapSheetOptions): MapSheet {
   let state: SheetState = "peek";
   let lastExpanded: Exclude<SheetState, "peek"> = "half";
-  let suppressAutoOpen = false;
   /** 上次量到的 half 實高;full 時 measurePadding 用它 */
   let halfHeight: number | null = null;
   let publishedHeight = 0;
@@ -128,19 +127,19 @@ export function createMapSheet(elements: MapSheetElements, options: MapSheetOpti
     applyState(next, true);
   }
 
+  /**
+   * 新的查詢結果到了:peek → half;已 half 維持;full 維持 full(不把閱讀中的全開縮小)。
+   * 計畫 27(review 第二輪 N01,規格 S4 變更):計畫 23 原本有 suppressAutoOpen——使用者手動收合過
+   * 就不再自動展開。review R08 的真實感受是「收合後點了新位置,抽屜沒起來,我懷疑自己沒點到」:
+   * 文字換了但版面沒反應,比每次彈出來更像壞掉。「收合結果」現在只收合目前這份結果。
+   */
   function reveal(): void {
-    if (isMobile() && state === "peek" && !suppressAutoOpen) setState("half");
+    if (isMobile() && state === "peek") setState("half");
   }
 
-  /** 使用者按「展開結果 / 收合結果」或點 head:收合過就不再自動展開,直到他再手動展開 */
+  /** 使用者按「展開結果 / 收合結果」或點 head:peek ↔ 上次展開的大小 */
   function userToggle(): void {
-    if (state === "peek") {
-      suppressAutoOpen = false;
-      setState(lastExpanded);
-    } else {
-      suppressAutoOpen = true;
-      setState("peek");
-    }
+    setState(state === "peek" ? lastExpanded : "peek");
   }
 
   function setTitle(title: string, subtitle: string | null = null): void {

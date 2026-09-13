@@ -135,7 +135,9 @@ describe("createMapSheet 三態(手機)", () => {
     expect(d.sheet.getState()).toBe("peek");
   });
 
-  it("reveal:peek 且沒手動收合過 → half;已在 half / full 不打擾;手動收合後不再自動、手動展開後恢復", () => {
+  // 計畫 27(review 第二輪 N01,規格 S4 變更):計畫 23 的 suppressAutoOpen 拿掉了——手動收合只收合
+  // 目前這份結果,之後每一次明確查詢仍然 peek → half。這條原本斷言「收合過就不再自動展開」,改寫。
+  it("reveal:peek → half;已在 half / full 不打擾;手動收合後的新查詢仍然 → half", () => {
     const { sheet, q } = mount(true);
     sheet.reveal();
     expect(sheet.getState()).toBe("half");
@@ -144,15 +146,12 @@ describe("createMapSheet 三態(手機)", () => {
     expect(sheet.getState(), "full 不被打回 half").toBe("full");
     q("toggle").click(); // 使用者手動收合
     expect(sheet.getState()).toBe("peek");
-    sheet.reveal();
-    expect(sheet.getState(), "收合過就不再自動展開").toBe("peek");
-    q("toggle").click(); // 手動展開
+    sheet.reveal(); // 新的查詢結果
+    expect(sheet.getState(), "收合後的新查詢仍然自動半開(review R08)").toBe("half");
     q("toggle").click(); // 再收合
-    sheet.reveal();
-    expect(sheet.getState(), "最後一個動作是收合,仍不自動").toBe("peek");
-    q("toggle").click(); // 手動展開:自動展開恢復(這一下回到上次的 full)
-    expect(sheet.getState()).toBe("full");
-    sheet.setState("peek"); // 程式收合(reset / restore)不算使用者收合
+    q("toggle").click(); // 手動展開:回到上次展開的大小(half)
+    expect(sheet.getState()).toBe("half");
+    sheet.setState("peek"); // 程式收合(reset / restore)
     sheet.reveal();
     expect(sheet.getState(), "自動展開一律 half(上半地圖還在),不管上次手動開到多大").toBe("half");
   });

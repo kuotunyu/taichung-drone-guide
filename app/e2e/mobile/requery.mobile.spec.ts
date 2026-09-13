@@ -1,0 +1,158 @@
+// 計畫 27 Task 1(review 第二輪 N01,驗收 A01–A04):手動收合之後的每一次明確查詢都要回到 half。
+// 改前(HEAD 336f035 的 dev build,390×844,2026-09-13):首次點圖 half → 按「收合結果」→ 點新位置 → 仍 peek、
+// 只換標題;點市界外也一樣。來源是計畫 23 規格 S4 的 suppressAutoOpen,計畫 27 改規格拿掉。
+import { expect, test } from "@playwright/test";
+import { installMapMocks, waitForAppReady } from "../helpers/mocks.ts";
+
+// 中303 大甲淨水廠(市府公告場域)/ 只落在行政區的一點 / 和平區山區(市界內、零命中)/ 臺灣海峽(市界外)
+const ZONE = { lon: 120.626902, lat: 24.339611, zoom: 15 };
+const DISTRICT_ONLY = { lon: 120.72, lat: 24.05, zoom: 13 };
+const NO_ZONE = { lon: 121.0, lat: 24.2, zoom: 13 };
+const OUTSIDE = { lon: 120.3, lat: 24.25, zoom: 11 };
+
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+});
+
+test.describe.configure({ timeout: 120_000 });
+
+type P = import("@playwright/test").Page;
+
+/**
+ * 跳到座標、等地圖停下,點在**那個座標投影到的畫面位置**(與 helpers/mapClick.ts 的 jumpAndClick 同一個做法)。
+ * 第一版點畫布上緣三成處,對大甲淨水廠這種小多邊形會點到外面(落在民航局黃區裡)——
+ * 幾何查詢是對點的,座標差幾十像素就是另一個答案。
+ */
+async function jumpAndTap(page: P, point: { lon: number; lat: number; zoom: number }): Promise<void> {
+  await page.evaluate(
+    ({ lon, lat, zoom }) => {
+      (window as unknown as { __taichungMap: { jumpTo(o: unknown): void } }).__taichungMap.jumpTo({ center: [lon, lat], zoom });
+    },
+    point,
+  );
+  await page.waitForFunction(
+    () => !(window as unknown as { __taichungMap: { isMoving(): boolean } }).__taichungMap.isMoving(),
+  );
+  const canvas = (await page.locator("#map canvas").boundingBox())!;
+  const px = await page.evaluate(
+    ({ lon, lat }) => {
+      const p = (window as unknown as { __taichungMap: { project(l: [number, number]): { x: number; y: number } } })
+        .__taichungMap.project([lon, lat]);
+      return { x: p.x, y: p.y };
+    },
+    point,
+  );
+  await page.mouse.click(canvas.x + px.x, canvas.y + px.y);
+}
+
+async function collapse(page: P): Promise<void> {
+  await page.locator("#mapSheetToggle").tap();
+  await expect(page.locator("#mapDetailPanel")).toHaveAttribute("data-sheet-state", "peek");
+}
+
+for (const [width, height] of [
+  [375, 667],
+  [390, 844],
+  [430, 932],
+] as [number, number][]) {
+  test(`A01 ${width}×${height}:載入 → 點圖 → 收合 → 換新點 → 新結果且自動半開`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await installMapMocks(page);
+    await page.goto("/");
+    await waitForAppReady(page);
+    const sheet = page.locator("#mapDetailPanel");
+    const title = page.locator("#mapSheetTitle");
+
+    await jumpAndTap(page, DISTRICT_ONLY);
+    await expect(sheet).toHaveAttribute("data-sheet-state", "half");
+    const first = await title.innerText();
+
+    await collapse(page);
+    await jumpAndTap(page, NO_ZONE);
+    await expect(title, "新點的結果").not.toHaveText(first);
+    await expect(sheet, "收合後的新查詢仍然半開").toHaveAttribute("data-sheet-state", "half");
+    // 真的有高度,不是只改屬性(02 文件:不以只改 aria-expanded 冒充完成)
+    const box = (await sheet.boundingBox())!;
+    expect(box.height / height, "抽屜佔畫面比例").toBeGreaterThan(0.4);
+    await expect(page.locator("#mapSheetToggle")).toHaveAttribute("aria-expanded", "true");
+  });
+}
+
+test("A02 收合後依序:命中 / 市界內零命中 / 市界外——都半開、訊息各自正確、沒有准駁用語", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  const sheet = page.locator("#mapDetailPanel");
+  const hits = page.locator("#mapHitList");
+
+  await jumpAndTap(page, DISTRICT_ONLY);
+  await expect(sheet).toHaveAttribute("data-sheet-state", "half");
+
+  await collapse(page);
+  await jumpAndTap(page, ZONE);
+  await expect(sheet, "命中場域").toHaveAttribute("data-sheet-state", "half");
+  await expect(hits).toContainText("大甲淨水廠");
+
+  await collapse(page);
+  await jumpAndTap(page, NO_ZONE);
+  await expect(sheet, "市界內零命中").toHaveAttribute("data-sheet-state", "half");
+  await expect(page.locator("#mapSheetSubtitle")).toHaveText("這一點未落在本工具收錄的公告範圍內");
+  await expect(hits).not.toContainText("大甲淨水廠");
+
+  await collapse(page);
+  await jumpAndTap(page, OUTSIDE);
+  await expect(sheet, "市界外").toHaveAttribute("data-sheet-state", "half");
+  await expect(page.locator("#mapSheetTitle")).toHaveText("不在臺中市範圍");
+  await expect(hits).not.toContainText(/可以飛|合法|安全通過/);
+});
+
+test("A03 收合後搜尋地標:只提示不升起;再點起降點才半開,而且是新地點", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  const sheet = page.locator("#mapDetailPanel");
+
+  await jumpAndTap(page, DISTRICT_ONLY);
+  await expect(sheet).toHaveAttribute("data-sheet-state", "half");
+  await collapse(page);
+
+  await page.locator("#mapSearchInput").fill("逢甲夜市");
+  await page.locator("#mapSearchInput").press("Enter");
+  await expect(page.locator("#mapSearchResults")).toContainText("已移到:逢甲夜市");
+  await expect(page.locator("#mapSheetTitle")).toHaveText("已移到 逢甲夜市");
+  await expect(sheet, "搜尋只是定位,不升起").toHaveAttribute("data-sheet-state", "peek");
+
+  // 逢甲夜市在西屯區:點地圖中央(搜尋已把地圖移過去)
+  await page.waitForFunction(
+    () => !(window as unknown as { __taichungMap: { isMoving(): boolean } }).__taichungMap.isMoving(),
+  );
+  const canvas = (await page.locator("#map canvas").boundingBox())!;
+  await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height * 0.3);
+  await expect(sheet, "真的點圖才半開").toHaveAttribute("data-sheet-state", "half");
+  await expect(page.locator("#mapSheetTitle")).toHaveText("西屯區");
+});
+
+test("A04 面板開著點外側、再縮放:關面板與地圖操作都不是查詢,抽屜不升起", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  const sheet = page.locator("#mapDetailPanel");
+
+  await jumpAndTap(page, DISTRICT_ONLY);
+  await expect(sheet).toHaveAttribute("data-sheet-state", "half");
+  await collapse(page);
+  const titleBefore = await page.locator("#mapSheetTitle").innerText();
+
+  // 面板開著點地圖:只關面板(計畫 25)
+  await page.locator(".map-toolbar__more > summary").tap();
+  const canvas = (await page.locator("#map canvas").boundingBox())!;
+  await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height * 0.55);
+  await expect(page.locator(".map-toolbar__more")).not.toHaveAttribute("open", "");
+  await expect(sheet, "關面板那一下不是查詢").toHaveAttribute("data-sheet-state", "peek");
+
+  // 縮放鈕:地圖操作
+  await page.locator(".maplibregl-ctrl-zoom-in").tap();
+  await page.waitForTimeout(600);
+  await expect(sheet, "縮放不是查詢").toHaveAttribute("data-sheet-state", "peek");
+  await expect(page.locator("#mapSheetTitle")).toHaveText(titleBefore);
+});
