@@ -1249,3 +1249,13 @@ html {
     padding: 0 11px;
   }
 }
+
+/* 計畫 27 Task 3(Q01):全開時 head 與 foot 不是捲動區,手指在上面往上下拖不該把整頁拖走
+   (一拖,舞台就滑到 sticky 頁首底下,兩顆控制鈕跟著被蓋住)。body 本來就有 overscroll-behavior: contain。
+   pan-x pinch-zoom 只擋垂直平移,點擊照常。 */
+@media (max-width: 820px) {
+  .map-sheet[data-sheet-state="full"] .map-sheet__head,
+  .map-sheet[data-sheet-state="full"] .map-sheet__foot {
+    touch-action: pan-x pinch-zoom;
+  }
+}

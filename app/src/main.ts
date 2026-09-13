@@ -423,6 +423,27 @@ function recomputeRisk(options: { focusFirstError: boolean }): boolean {
  * 地圖「帶入風險檢查器」(計畫 21,所有寬度)與表單送出(計畫 23,只在表單與結果上下疊時)。
  * 頁首是 sticky 的,停點靠 stage.css 的 html scroll-padding-top(頁首下 8px)。
  */
+/**
+ * 計畫 27 Task 3(review 第二輪 Q01):抽屜是舞台內的 position: absolute,舞台在 sticky 頁首下方的一般流裡——
+ * 視窗只要捲動過,舞台(連同全開抽屜的 head 與兩顆控制鈕)就滑到頁首底下。診斷(390×844,每種方式新頁面):
+ * 座標點擊 / locator.click / 鍵盤都正常;自動化的 scrollIntoView 置中(scrollY 57 → 抽屜 top −1)、
+ * **使用者先捲 30px**(抽屜 top 26 < 頁首底 56)、先捲 60px(兩顆鈕的中心都命中頁首)都被蓋住。
+ * 修法是進 full 的當下把舞台對齊到頁首下方,不做整頁 scroll lock(iOS 的 body 鎖捲動副作用多,沒重現的不修)。
+ * 用行內 style 暫時關掉 html 的 scroll-behavior: smooth——這一下要瞬間到位,不然會跟抽屜的高度過場疊在一起。
+ */
+function alignStageUnderHeader(): void {
+  const stage = document.getElementById("taichung-map");
+  const header = document.querySelector<HTMLElement>(".site-header");
+  if (!stage || !header) return;
+  const target = Math.max(0, Math.round(stage.getBoundingClientRect().top + window.scrollY - header.getBoundingClientRect().height));
+  if (Math.abs(window.scrollY - target) <= 1) return;
+  const root = document.documentElement;
+  const previous = root.style.scrollBehavior;
+  root.style.scrollBehavior = "auto";
+  window.scrollTo(0, target);
+  root.style.scrollBehavior = previous;
+}
+
 function revealRiskResult(): void {
   const result = byId("riskResult");
   result.scrollIntoView({ block: "start" });
@@ -559,7 +580,10 @@ async function mountMap(data: MapData): Promise<void> {
       emptyHtml: SHEET_EMPTY_HTML,
       gpsPromptHtml: () => buildGpsPromptHtml(zoneCountPhrase(), caaCollection !== null),
       // 抽屜換狀態或長到位:地圖的 padding 跟著抽屜上緣走,fitBounds / flyTo 才不會把目標藏在抽屜後面(計畫 23)
-      onLayoutChange: () => map.setPadding(sheet.measurePadding()),
+      onLayoutChange: (state) => {
+        map.setPadding(sheet.measurePadding());
+        if (state === "full") alignStageUnderHeader();
+      },
     },
   );
   byId<HTMLAnchorElement>("mapOfficialLink").href = metadata.officialSnapshot.officialMapUrl;
