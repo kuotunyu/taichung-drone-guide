@@ -143,10 +143,25 @@ test("A04 面板開著點外側、再縮放:關面板與地圖操作都不是查
   await collapse(page);
   const titleBefore = await page.locator("#mapSheetTitle").innerText();
 
-  // 面板開著點地圖:只關面板(計畫 25)
+  // 面板開著點地圖:只關面板(計畫 25)。
+  // 規則 22:不能用固定比例——計畫 27 Task 2 把「⋯」裡的篩選鈕放大到 44 之後,展開的面板在 390×844 長到 y≈526,
+  // 原本點在 55%(y≈489)的那一下落在面板裡,面板當然不關(第一次整套跑就是這樣紅的)。
+  // 與 panels.mobile.spec.ts 同一做法:用 elementFromPoint 由下往上找一個真的打在地圖上、又在抽屜上方的點。
   await page.locator(".map-toolbar__more > summary").tap();
-  const canvas = (await page.locator("#map canvas").boundingBox())!;
-  await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height * 0.55);
+  const spot = (await page.evaluate(() => {
+    const canvas = document.querySelector("#map canvas")!.getBoundingClientRect();
+    const panel = document.querySelector("#mapDetailPanel")!.getBoundingClientRect();
+    for (let frac = 0.9; frac > 0.05; frac -= 0.05) {
+      const y = canvas.top + canvas.height * frac;
+      if (y > panel.top - 12) continue;
+      const x = canvas.left + canvas.width * 0.5;
+      const el = document.elementFromPoint(x, y);
+      if (el?.closest("#map") && !el.closest(".maplibregl-ctrl")) return { x, y };
+    }
+    return null;
+  }))!;
+  expect(spot, "找不到一個沒有被面板蓋住的地圖點").not.toBeNull();
+  await page.mouse.click(spot.x, spot.y);
   await expect(page.locator(".map-toolbar__more")).not.toHaveAttribute("open", "");
   await expect(sheet, "關面板那一下不是查詢").toHaveAttribute("data-sheet-state", "peek");
 
