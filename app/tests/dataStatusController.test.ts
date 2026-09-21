@@ -48,12 +48,16 @@ describe("createDataStatusController", () => {
     expect(element.textContent).toContain("115年度第2次修正");
     expect(element.textContent).toContain("517");
     expect(element.textContent).toContain("交通部民航局空域範圍");
+    expect(element.textContent).toContain("市府公告日 2026-07-23");
+    expect(element.textContent).toContain("市府生效日 2026-07-24");
+    expect(element.textContent).toContain("CAA 資料取得日 2026-09-04");
+    expect(element.textContent).toContain("網站資料建置日 2026-09-04");
   });
 
-  it("manifest 尚未到達:不顯示鮮度句,其餘照常", () => {
+  it("manifest 尚未到達:明說更新週期待載入,其餘照常", () => {
     const { element } = mount(() => null);
     expect(element.textContent).toContain("115年度第2次修正");
-    expect(element.textContent).not.toContain("更新週期");
+    expect(element.textContent).toContain("更新週期資料尚未載入");
   });
 
   it("manifest 到達後 refresh():補上鮮度提示", () => {
@@ -63,7 +67,7 @@ describe("createDataStatusController", () => {
       caa,
       new Date("2028-01-01T00:00:00Z"), // 遠超過 6 個月更新週期
     );
-    expect(element.textContent).not.toContain("更新週期");
+    expect(element.textContent).toContain("更新週期資料尚未載入");
     current = manifest;
     controller.refresh();
     expect(element.textContent).toContain("更新週期");

@@ -9,10 +9,10 @@ describe("法規卡片來源 sidecar", () => {
     const referencedIds = ruleReferences.map((reference) => reference.ruleId);
 
     expect(new Set(referencedIds).size).toBe(referencedIds.length);
-    expect(ruleReferences).toHaveLength(10);
+    expect(ruleReferences).toHaveLength(14);
     for (const reference of ruleReferences) {
       expect(ruleIds.has(reference.ruleId), reference.ruleId).toBe(true);
-      expect(new URL(reference.url).hostname).toMatch(/^(www\.caa\.gov\.tw|www\.traffic\.taichung\.gov\.tw)$/);
+      expect(new URL(reference.url).hostname).toMatch(/^(www\.caa\.gov\.tw|www\.traffic\.taichung\.gov\.tw|motclaw\.motc\.gov\.tw)$/);
       expect(Number.isNaN(Date.parse(reference.checkedAt)), reference.ruleId).toBe(false);
       expect(reference.checkedAt).toBe("2026-09-21");
       expect(reference.sourceTitle.trim(), reference.ruleId).not.toBe("");
@@ -23,9 +23,11 @@ describe("法規卡片來源 sidecar", () => {
   it("14 張卡片都呈現真實來源狀態，只有完成核對者顯示連結與日期", () => {
     const html = buildRuleCards(droneRules);
 
-    expect(html.match(/官方依據/g)).toHaveLength(10);
-    expect(html.match(/核對日期：2026-09-21/g)).toHaveLength(10);
-    expect(html.match(/來源細節待核對/g)).toHaveLength(4);
+    expect(html.match(/官方依據（法規）/g)).toHaveLength(11);
+    expect(html.match(/>官方安全指引：/g)).toHaveLength(3);
+    expect(html.match(/核對日期：2026-09-21/g)).toHaveLength(14);
+    expect(html).not.toContain("來源細節待核對");
+    expect(html).toContain("適用說明");
     expect(html).toContain('target="_blank" rel="noopener"');
     expect(html).not.toContain("rule-privacy</a>");
   });

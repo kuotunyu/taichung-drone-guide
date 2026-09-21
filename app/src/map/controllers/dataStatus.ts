@@ -33,7 +33,9 @@ export function createDataStatusController(deps: DataStatusDeps): DataStatusCont
     const manifest = deps.getManifest();
     deps.element.innerHTML = buildDataStatusHtml({
       zones: deps.zones,
-      staleness: manifest ? assessStaleness(manifest, now()) : { overdue: false, message: "" },
+      staleness: manifest
+        ? assessStaleness(manifest, now())
+        : { status: "missing", overdue: false, message: "市府更新週期資料尚未載入，暫時無法提供更新提醒。" },
       caa: deps.caa
         ? {
             layerTitle: deps.caa.metadata.layerTitle,

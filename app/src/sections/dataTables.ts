@@ -38,18 +38,19 @@ export function buildTableConfigs(
   zones: DemoZone[],
   scenarioRows: ScenarioRow[],
 ): TableConfigs {
-  const sourceByRuleId = new Map(
-    ruleReferences.map((reference) => [reference.ruleId, reference.sourceTitle]),
-  );
+  const sourceByRuleId = new Map(ruleReferences.map((reference) => [reference.ruleId, reference]));
   const ruleRows = rules.map((rule) => ({
     ...rule,
-    sourceName: sourceByRuleId.get(rule.id) ?? "來源細節待核對",
+    sourceName: sourceByRuleId.get(rule.id)?.sourceTitle ?? "來源細節待核對",
+    sourceStatus: sourceByRuleId.get(rule.id)
+      ? (sourceByRuleId.get(rule.id)?.kind === "guidance" ? "已核對：官方安全指引" : "已核對：法規依據")
+      : "待核對",
   }));
   return {
     rules: {
       rows: ruleRows as unknown as AnyRow[],
       notice: "法規提醒摘要,請查看官方依據。",
-      searchFields: ["title", "category", "summary", "detail", "riskLevel", "sourceName"],
+      searchFields: ["title", "category", "summary", "detail", "riskLevel", "sourceName", "sourceStatus"],
       primary: ["title", "riskLevel", "summary"],
       columns: [
         { key: "category", label: "分類" },
@@ -57,6 +58,7 @@ export function buildTableConfigs(
         { key: "riskLevel", label: "風險" },
         { key: "summary", label: "摘要" },
         { key: "sourceName", label: "來源" },
+        { key: "sourceStatus", label: "來源狀態" },
       ],
     },
     zones: {

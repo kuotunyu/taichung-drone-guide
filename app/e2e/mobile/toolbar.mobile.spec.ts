@@ -15,12 +15,12 @@ async function size(page: import("@playwright/test").Page, selector: string): Pr
   return [Math.round(b!.width), Math.round(b!.height)];
 }
 
-test("工具列與地圖上的主要控制項都 ≥44:搜尋框高、⋯、定位、圖層鈕、縮放 +/−", async ({ page }) => {
+test("工具列與地圖上的主要控制項都 ≥44:搜尋框、搜尋鈕、⋯、定位、圖層鈕、縮放 +/−", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
   expect((await size(page, "#mapSearchInput"))[1], "搜尋框高").toBeGreaterThanOrEqual(44);
-  for (const sel of [".map-toolbar__more > summary", "#gpsLocateButton", ".maplibregl-ctrl-zoom-in", ".maplibregl-ctrl-zoom-out"]) {
+  for (const sel of ["#mapSearchSubmit", ".map-toolbar__more > summary", "#gpsLocateButton", ".maplibregl-ctrl-zoom-in", ".maplibregl-ctrl-zoom-out"]) {
     const [w, h] = await size(page, sel);
     expect(w, sel + " 寬").toBeGreaterThanOrEqual(44);
     expect(h, sel + " 高").toBeGreaterThanOrEqual(44);
@@ -29,6 +29,7 @@ test("工具列與地圖上的主要控制項都 ≥44:搜尋框高、⋯、定�
   // 搜尋框字級 ≥16:iOS Safari 聚焦時才不會自動放大整頁(改前 17.1px,這條守住它)
   const fontSize = await page.locator("#mapSearchInput").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(fontSize).toBeGreaterThanOrEqual(16);
+  expect((await measureHorizontalOverflow(page)).wide).toEqual([]);
 });
 
 test("「⋯」:下拉搬進選單裡(不是藏掉)、有「教學標記等級」標籤;Escape 關閉且焦點回 summary", async ({ page }) => {

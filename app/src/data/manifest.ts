@@ -66,6 +66,7 @@ export function monthsBetween(isoDate: string, now: Date): number {
 }
 
 export interface StalenessState {
+  status: "current-cycle" | "overdue" | "invalid";
   monthsSinceEffective: number;
   cycleMonths: number;
   overdue: boolean;
@@ -77,6 +78,19 @@ export interface StalenessState {
  * 刻意不寫死任何日期:週期來自 manifest,現在時間由呼叫端注入(好測)。
  */
 export function assessStaleness(manifest: ZonesManifest, now: Date): StalenessState {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(manifest.effectiveAt);
+  const effectiveAt = match ? new Date(`${manifest.effectiveAt}T00:00:00Z`) : null;
+  const valid = effectiveAt !== null && !Number.isNaN(effectiveAt.getTime())
+    && effectiveAt.toISOString().slice(0, 10) === manifest.effectiveAt && !Number.isNaN(now.getTime());
+  if (!valid) {
+    return {
+      status: "invalid",
+      monthsSinceEffective: 0,
+      cycleMonths: manifest.updateCycleMonths,
+      overdue: false,
+      message: "市府公告生效日期無法判讀，無法提供更新週期提醒。請以官方公告頁為準。",
+    };
+  }
   const monthsSinceEffective = monthsBetween(manifest.effectiveAt, now);
   const cycleMonths = manifest.updateCycleMonths;
   const overdue = monthsSinceEffective >= cycleMonths;
@@ -85,7 +99,7 @@ export function assessStaleness(manifest: ZonesManifest, now: Date): StalenessSt
       "可能已有更新公告。請以官方公告頁為準。"
     : `本資料生效於 ${manifest.effectiveAt},在官方 ${cycleMonths} 個月更新週期內;` +
       "市府仍可能於週期之間發布增修公告。";
-  return { monthsSinceEffective, cycleMonths, overdue, message };
+  return { status: overdue ? "overdue" : "current-cycle", monthsSinceEffective, cycleMonths, overdue, message };
 }
 
 /** 頁面上顯示「哪一版、幾處」的統一寫法。所有文案都該走這裡,不要各自拼字串。 */

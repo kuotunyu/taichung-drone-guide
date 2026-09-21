@@ -11,6 +11,8 @@ import { describe, expect, it } from "vitest";
 import contentTextFixes from "../scripts/content-text-fixes.json";
 import { calculateRisk } from "../src/core/rules.ts";
 import { droneRules, quizQuestions } from "../src/data/content.ts";
+import { populateLandmarkSelect } from "../src/map/controllers/landmarkSelect.ts";
+import { createViewControls } from "../src/map/controllers/viewControls.ts";
 import { buildQuizForm } from "../src/sections/quiz.ts";
 import { buildRuleCards } from "../src/sections/ruleCards.ts";
 
@@ -130,5 +132,27 @@ describe("畫面上的入口(規則 20):/rules 的卡片、/quiz 的表單都用
     const html = buildQuizForm(quizQuestions);
     expect(html).toContain("為什麼飛行高度超過本站 120 公尺教學門檻，會增加風險提示？");
     expect(html).not.toContain("列為高風險");
+  });
+});
+
+describe("地圖教學入口文案", () => {
+  it("首頁提供可見搜尋送出按鈕，地標標籤說明是教學風險標記", () => {
+    const html = readFileSync(resolve(here, "../index.html"), "utf8");
+    expect(html).toContain('id="mapSearchSubmit"');
+    expect(html).toContain('type="submit"');
+    expect(html).toContain('aria-label="教學風險地標"');
+  });
+
+  it("動態教學控制帶可見用途標籤", () => {
+    document.body.innerHTML = '<div id="v"></div><div id="l"></div><button id="r"></button><select id="p"><option value="">選擇教學風險地標…</option></select>';
+    const level = document.getElementById("l")!;
+    createViewControls({
+      viewContainer: document.getElementById("v")!, levelContainer: level,
+      resetButton: document.getElementById("r")!, fitView: () => undefined,
+      applyLevel: () => undefined, onViewChosen: () => undefined, persist: () => undefined,
+    });
+    populateLandmarkSelect(document.getElementById("p") as HTMLSelectElement, [] as never, () => undefined);
+    expect(level.textContent).toContain("教學標記等級");
+    expect(document.querySelector("#p option")?.textContent).toContain("教學風險地標");
   });
 });

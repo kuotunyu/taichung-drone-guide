@@ -5,10 +5,14 @@ import type { DroneRule } from "../types.ts";
 
 function buildReference(reference: RuleReference | undefined): string {
   if (!reference) return '<p class="muted rule-reference">來源細節待核對</p>';
+  const label = reference.kind === "guidance" ? "官方安全指引" : "官方依據（法規）";
+  const scope = reference.applicability
+    ? `<br>適用說明：${escapeHtml(reference.applicability)}<br>內容摘要：${escapeHtml(reference.summary ?? "")}`
+    : "";
   return (
     '<p class="muted rule-reference">' +
-    `<a href="${escapeHtml(reference.url)}" target="_blank" rel="noopener">官方依據：${escapeHtml(reference.sourceTitle)}</a><br>` +
-    `核對日期：${escapeHtml(reference.checkedAt)}<br>定位：${escapeHtml(reference.locator)}</p>`
+    `<a href="${escapeHtml(reference.url)}" target="_blank" rel="noopener">${label}：${escapeHtml(reference.sourceTitle)}</a><br>` +
+    `核對日期：${escapeHtml(reference.checkedAt)}<br>定位：${escapeHtml(reference.locator)}${scope}</p>`
   );
 }
 

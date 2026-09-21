@@ -76,7 +76,7 @@ export function buildLevelFilterButtonsHtml(): string {
 export interface DataStatusInputs {
   zones: OfficialZoneCollection["metadata"];
   /** 資料是否可能落後(由 manifest 的更新週期與生效日推導,不寫死日期) */
-  staleness: { overdue: boolean; message: string };
+  staleness: { status?: "current-cycle" | "overdue" | "invalid" | "missing"; overdue: boolean; message: string };
   caa: { layerTitle: string; featureCount: number; fetchedAt: string } | null;
 }
 
@@ -91,9 +91,9 @@ export function buildDataStatusHtml(inputs: DataStatusInputs): string {
     : "";
   const caaNote = caa
     ? `<span class="data-status-line">另疊加${escapeHtml(caa.layerTitle)} ${numberText(caa.featureCount)} 處` +
-      `(資料取得於 ${escapeHtml(caa.fetchedAt.slice(0, 10))})。</span>`
+      `（CAA 資料取得日 ${escapeHtml(caa.fetchedAt.slice(0, 10))}）。</span>`
     : '<span class="data-status-line notice">民航局空域圖層未載入,本次查詢僅涵蓋市府公告範圍。</span>';
-  const stalenessHtml = staleness.overdue
+  const stalenessHtml = staleness.overdue || staleness.status === "missing" || staleness.status === "invalid"
     ? `<span class="data-status-line notice">${escapeHtml(staleness.message)}</span>`
     : "";
   // 側欄 foot 只有兩行的高度,所以先給一行摘要;完整句子(含聯合場域、本期異動、鮮度提示)
@@ -112,7 +112,8 @@ export function buildDataStatusHtml(inputs: DataStatusInputs): string {
     `<span class="map-sheet__status-line">${escapeHtml(summary)}</span>` +
     '<details class="map-sheet__status-more"><summary>詳細</summary>' +
     `<span class="data-status-line"><strong>${escapeHtml(statusLabel)}</strong> — ${escapeHtml(zones.announcementVersion)}` +
-    `(公告 ${escapeHtml(zones.announcedAt)},生效 ${escapeHtml(zones.effectiveAt)})` +
+    `（市府公告日 ${escapeHtml(zones.announcedAt)}；市府生效日 ${escapeHtml(zones.effectiveAt)}；` +
+    `網站資料建置日 ${escapeHtml(zones.generatedAt.slice(0, 10))}）` +
     `,共 ${numberText(zones.zoneCount)} 處 / ${numberText(zones.featureCount)} 個圖徵${groupedNote}${changeNote}。</span>` +
     caaNote +
     stalenessHtml +

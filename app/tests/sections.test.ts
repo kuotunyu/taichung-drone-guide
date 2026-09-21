@@ -101,7 +101,7 @@ const withoutRuleReferences = (html: string): string =>
   html.replaceAll(/<p class="muted rule-reference">.*?<\/p>/g, "");
 
 const withoutRuleSourceCells = (html: string): string =>
-  html.replaceAll(/<td role="cell" data-label="來源">.*?<\/td>/g, "");
+  html.replaceAll(/<td role="cell" data-label="來源(?:狀態)?">.*?<\/td>/g, "");
 
 /** W03:欄名改清楚表達「尚需另查」；資料值與布林邏輯維持 legacy。 */
 const withTeachingZoneLabel = (legacyHtml: string): string =>
@@ -440,7 +440,11 @@ describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () 
   it("rules 頁籤預設狀態", () => {
     const tableState: TableState = { search: "", sortKey: "category", sortDir: "asc", page: 1 };
     const page = computeTablePage(configs.rules, tableState);
-    expect(buildTableHead(configs.rules.columns, tableState)).toBe(fixture.initial.dataTableHead);
+    const expectedHead = fixture.initial.dataTableHead.replace(
+      "</tr>",
+      '<th><button type="button" data-sort-key="sourceStatus">來源狀態</button></th></tr>',
+    );
+    expect(buildTableHead(configs.rules.columns, tableState)).toBe(expectedHead);
     // W07 的逐項文字修正由同一份修正表正規化，資料表結構維持 legacy。
     expect(withoutRuleSourceCells(buildTableBody(page.rows, configs.rules.columns))).toBe(
       withoutRuleSourceCells(
@@ -456,19 +460,20 @@ describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () 
   it("rules 表格與 CSV 使用 sidecar 的已核對或待核對來源狀態", () => {
     const byId = new Map(configs.rules.rows.map((row) => [row.id, row]));
     expect(byId.get("rule-registration-250")?.sourceName).toBe("交通部民用航空局：遙控無人機註冊業務");
-    for (const id of ["rule-privacy", "rule-weather", "rule-emergency", "rule-record"]) {
-      expect(byId.get(id)?.sourceName, id).toBe("來源細節待核對");
-    }
+    expect(byId.get("rule-privacy")?.sourceName).toContain("AC 107-008");
+    expect(byId.get("rule-weather")?.sourceName).toContain("AC 107-008");
+    expect(byId.get("rule-emergency")?.sourceName).toContain("AC 107-008");
+    expect(byId.get("rule-record")?.sourceName).toContain("遙控無人機管理規則");
+    expect(byId.get("rule-privacy")?.sourceStatus).toBe("已核對：官方安全指引");
+    expect(byId.get("rule-record")?.sourceStatus).toBe("已核對：法規依據");
 
     const exported = buildTableExport("rules", configs.rules, {
       search: "",
       sortKey: "category",
       sortDir: "asc",
     });
-    expect(exported.rows.filter((row) => row.sourceName === "來源細節待核對")).toHaveLength(4);
-    expect(buildTableBody(configs.rules.rows, configs.rules.columns)).toContain(
-      '<td role="cell" data-label="來源">來源細節待核對</td>',
-    );
+    expect(exported.rows.filter((row) => row.sourceName === "來源細節待核對")).toHaveLength(0);
+    expect(buildTableBody(configs.rules.rows, configs.rules.columns)).toContain("AC 107-008");
   });
 
   it("zones 頁籤預設狀態(sortKey=riskLevel desc)", () => {

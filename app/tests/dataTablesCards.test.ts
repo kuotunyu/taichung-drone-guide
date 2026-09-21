@@ -26,13 +26,14 @@ describe("buildTableBody(卡片模式)", () => {
 
   it("傳 primary:只有 primary 的欄位在卡片正面,其餘收進 details", () => {
     const html = buildTableBody([rulesRow], configs.rules.columns, { primary: configs.rules.primary });
-    // rules 有 5 欄、primary 3 欄 → 正面 3 格 + 1 格 row-more
+    // rules 有 6 欄、primary 3 欄 → 正面 3 格 + 1 格 row-more
     expect(html.match(/<td /g)).toHaveLength(4);
     expect(html).toContain('class="row-more"');
-    expect(html).toContain("<summary>其他 2 欄</summary>");
+    expect(html).toContain("<summary>其他 3 欄</summary>");
     // 收起來的欄位仍然在 DOM 裡(搜尋得到、展開就看得到),不是被丟掉
     expect(html).toContain("<dt>分類</dt>");
     expect(html).toContain("<dt>來源</dt>");
+    expect(html).toContain("<dt>來源狀態</dt><dd>已核對：法規依據</dd>");
   });
 
   it("第一個 primary 欄是標題、風險欄是徽章,這兩格不印欄名", () => {
