@@ -4,13 +4,26 @@
 import { escapeHtml } from "../core/utils.ts";
 import type { QuizQuestion } from "../types.ts";
 
-export function buildQuizForm(questions: QuizQuestion[]): string {
+export function shuffledIndexes(length: number, rng = Math.random): number[] {
+  const indexes = Array.from({ length }, (_, i) => i);
+  for (let i = length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [indexes[i], indexes[j]] = [indexes[j]!, indexes[i]!];
+  }
+  return indexes;
+}
+
+export function buildQuizForm(
+  questions: QuizQuestion[],
+  orders?: Record<string, number[]>,
+): string {
   const questionsHtml = questions
     .map((question, index) => {
-      const optionsHtml = question.options
+      const optionIndexes = orders?.[question.id] ?? question.options.map((_, optionIndex) => optionIndex);
+      const optionsHtml = optionIndexes
         .map(
-          (option, optionIndex) =>
-            `<label><input type="radio" name="${escapeHtml(question.id)}" value="${optionIndex}"><span>${escapeHtml(option)}</span></label>`,
+          (optionIndex) =>
+            `<label><input type="radio" name="${escapeHtml(question.id)}" value="${optionIndex}"><span>${escapeHtml(question.options[optionIndex] ?? "")}</span></label>`,
         )
         .join("");
       return `<div class="quiz-question"><h3>${index + 1}. ${escapeHtml(question.question)}</h3><div class="quiz-options">${optionsHtml}</div></div>`;

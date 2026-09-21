@@ -8,6 +8,9 @@ const QUIZ_IDS = Array.from({ length: 10 }, (_, i) => `quiz-${String(i + 1).padS
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
 });
 
 test("漏答就不評分:訊息說還有幾題、跳到第一個沒答的題目並聚焦", async ({ page }) => {
@@ -24,6 +27,8 @@ test("漏答就不評分:訊息說還有幾題、跳到第一個沒答的題目�
   // 訊息本身有「…才會顯示分數」,所以比對的是分數那一行的格式,不是「分數」兩個字
   await expect(page.locator("#quizResult h3"), "沒答完不給分數").toHaveCount(0);
   await expect(page.locator("#quizResult")).not.toContainText(/分數：\d+ \/ 10/);
+  await expect(page.locator(`#quizForm input[name="${QUIZ_IDS[0]}"][value="0"]`)).toBeChecked();
+  await expect(page.locator(`#quizForm input[name="${QUIZ_IDS[1]}"][value="0"]`)).toBeChecked();
 
   // 焦點落在第三題的第一個選項
   const focusedName = await page.evaluate(() => document.activeElement?.getAttribute("name"));
@@ -41,6 +46,11 @@ test("漏答就不評分:訊息說還有幾題、跳到第一個沒答的題目�
   });
   expect(geometry, "焦點應該在某一題的選項裡").not.toBeNull();
   expect(geometry!.cardTop).toBeGreaterThanOrEqual(geometry!.headerBottom);
+
+  await page.locator("#quizResult").scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: "../docs/usability-review-2026-09-21-v2/implementation-evidence/W06-missing-390x844.png",
+  });
 });
 
 test("全部作答才給分數,分數格式不變", async ({ page }) => {

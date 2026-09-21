@@ -10,13 +10,17 @@ import {
   buildQuizMissingHtml,
   buildQuizResult,
   gradeQuiz,
+  shuffledIndexes,
 } from "../sections/quiz.ts";
 
 mountShell();
 loadFooterSources();
 
 function renderQuiz(): void {
-  setHtml("quizForm", buildQuizForm(quizQuestions));
+  const orders = Object.fromEntries(
+    quizQuestions.map((question) => [question.id, shuffledIndexes(question.options.length)]),
+  );
+  setHtml("quizForm", buildQuizForm(quizQuestions, orders));
 }
 
 function submitQuiz(event: SubmitEvent): void {

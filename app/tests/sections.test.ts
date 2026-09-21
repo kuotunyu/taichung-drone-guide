@@ -409,7 +409,7 @@ describe("scenarios(25 筆情境,3 種排序)", () => {
 });
 
 describe("quiz(表單 + 評分)", () => {
-  it("表單初始輸出與 legacy 一致", () => {
+  it("省略 orders 時表單初始輸出與 legacy 一致", () => {
     expect(buildQuizForm(quizQuestions)).toBe(withFixedTeachingCopy(fixture.initial.quizForm));
   });
 
