@@ -506,6 +506,7 @@ describe("insights(初始狀態,8 則洞察)", () => {
       lastRisk: null,
     });
     expect(insights).toHaveLength(8);
+    expectInsightsMatchLegacyExceptFirst(insights, fixture.initial.insightList);
     expect(insights[4]).toBe("目前 checklist 還有 17 個起飛前必要項目未完成。");
   });
 });
