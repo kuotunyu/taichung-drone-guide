@@ -199,7 +199,7 @@ export const droneRules: DroneRule[] = [
     "id": "rule-insurance",
     "title": "賠償責任與特定活動投保要求",
     "category": "保險",
-    "summary": "專業操作、活動拍攝或法人用途可能涉及保險與責任。",
+    "summary": "所有人可能負賠償責任；政府機關、學校或法人從事特定核准活動前另有投保要求。",
     "detail": "所有人可能負賠償責任；政府機關、學校或法人從事依法核准的操作限制活動前須投保。一般自然人目前非強制投保。",
     "riskLevel": "中",
     "sourceName": "交通部民用航空局：遙控無人機註冊與操作證篇",

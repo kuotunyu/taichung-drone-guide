@@ -101,6 +101,25 @@ test("教學場域 CSV 標明資料性質並保留搜尋篩選", async ({ page }
   expect(parseCsv(allText.trim())).toHaveLength(43);
 });
 
+test("法規表格與 CSV 對待核對來源使用同一狀態", async ({ page }) => {
+  await page.goto("/tables");
+  await page.getByRole("searchbox", { name: "搜尋目前資料表" }).fill("隱私");
+  await expect(page.locator("#dataTableBody")).toContainText("來源細節待核對");
+  await expect(page.locator("#dataTableBody")).not.toContainText("臺中市政府相關公告資料");
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "匯出 CSV" }).click();
+  const download = await downloadPromise;
+  const text = (await readFile(await download.path(), "utf8")).replace(/^\uFEFF/, "");
+  const rows = parseCsv(text.trim());
+  const records = rows.slice(1).map((row) =>
+    Object.fromEntries(rows[0]!.map((heading, index) => [heading, row[index]])),
+  );
+  const record = records.find((candidate) => candidate.標題 === "空拍也要注意隱私與肖像");
+  expect(record).toBeDefined();
+  expect(record!.來源).toBe("來源細節待核對");
+});
+
 test("排序:點欄位出現指示符,再點反轉順序", async ({ page }) => {
   await page.goto("/tables");
   await page.locator('[data-table-tab="zones"]').click();

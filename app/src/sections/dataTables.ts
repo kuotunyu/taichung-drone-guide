@@ -5,6 +5,7 @@ import type { TableKey, TableState } from "../core/store.ts";
 import type { DemoZone, DroneRule } from "../types.ts";
 import type { ScenarioRow } from "./scenarios.ts";
 import { metadata } from "../data/content.ts";
+import { ruleReferences } from "../data/ruleReferences.ts";
 
 export interface TableConfig<T extends Record<string, unknown>> {
   rows: T[];
@@ -37,9 +38,16 @@ export function buildTableConfigs(
   zones: DemoZone[],
   scenarioRows: ScenarioRow[],
 ): TableConfigs {
+  const sourceByRuleId = new Map(
+    ruleReferences.map((reference) => [reference.ruleId, reference.sourceTitle]),
+  );
+  const ruleRows = rules.map((rule) => ({
+    ...rule,
+    sourceName: sourceByRuleId.get(rule.id) ?? "來源細節待核對",
+  }));
   return {
     rules: {
-      rows: rules as unknown as AnyRow[],
+      rows: ruleRows as unknown as AnyRow[],
       notice: "法規提醒摘要,請查看官方依據。",
       searchFields: ["title", "category", "summary", "detail", "riskLevel", "sourceName"],
       primary: ["title", "riskLevel", "summary"],

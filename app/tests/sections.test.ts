@@ -38,6 +38,7 @@ import {
   buildPageInfoText,
   buildTableBody,
   buildTableConfigs,
+  buildTableExport,
   buildTableHead,
   computeTablePage,
 } from "../src/sections/dataTables.ts";
@@ -98,6 +99,9 @@ const withFixedTeachingCopy = (legacyHtml: string): string =>
 
 const withoutRuleReferences = (html: string): string =>
   html.replaceAll(/<p class="muted rule-reference">.*?<\/p>/g, "");
+
+const withoutRuleSourceCells = (html: string): string =>
+  html.replaceAll(/<td role="cell" data-label="來源">.*?<\/td>/g, "");
 
 /** W03:欄名改清楚表達「尚需另查」；資料值與布林邏輯維持 legacy。 */
 const withTeachingZoneLabel = (legacyHtml: string): string =>
@@ -438,13 +442,33 @@ describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () 
     const page = computeTablePage(configs.rules, tableState);
     expect(buildTableHead(configs.rules.columns, tableState)).toBe(fixture.initial.dataTableHead);
     // W07 的逐項文字修正由同一份修正表正規化，資料表結構維持 legacy。
-    expect(buildTableBody(page.rows, configs.rules.columns)).toBe(
-      withRowCellMarkup(
-        withFixedTeachingCopy(withFixedSourceName(fixture.initial.dataTableBody)),
-        configs.rules.columns,
+    expect(withoutRuleSourceCells(buildTableBody(page.rows, configs.rules.columns))).toBe(
+      withoutRuleSourceCells(
+        withRowCellMarkup(
+          withFixedTeachingCopy(withFixedSourceName(fixture.initial.dataTableBody)),
+          configs.rules.columns,
+        ),
       ),
     );
     expect(buildPageInfoText(page)).toBe(fixture.initial.pageInfo);
+  });
+
+  it("rules 表格與 CSV 使用 sidecar 的已核對或待核對來源狀態", () => {
+    const byId = new Map(configs.rules.rows.map((row) => [row.id, row]));
+    expect(byId.get("rule-registration-250")?.sourceName).toBe("交通部民用航空局：遙控無人機註冊業務");
+    for (const id of ["rule-privacy", "rule-weather", "rule-emergency", "rule-record"]) {
+      expect(byId.get(id)?.sourceName, id).toBe("來源細節待核對");
+    }
+
+    const exported = buildTableExport("rules", configs.rules, {
+      search: "",
+      sortKey: "category",
+      sortDir: "asc",
+    });
+    expect(exported.rows.filter((row) => row.sourceName === "來源細節待核對")).toHaveLength(4);
+    expect(buildTableBody(configs.rules.rows, configs.rules.columns)).toContain(
+      '<td role="cell" data-label="來源">來源細節待核對</td>',
+    );
   });
 
   it("zones 頁籤預設狀態(sortKey=riskLevel desc)", () => {

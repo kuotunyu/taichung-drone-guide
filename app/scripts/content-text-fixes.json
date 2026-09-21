@@ -95,6 +95,11 @@
       "reason": "專業用途本身不是一律強制投保的條件。", "evidence": "CAA 第99條之15；管理規則釋疑問題五，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2431&lang=1"
     },
     {
+      "collection": "droneRules", "id": "rule-insurance", "field": "summary",
+      "before": "專業操作、活動拍攝或法人用途可能涉及保險與責任。", "after": "所有人可能負賠償責任；政府機關、學校或法人從事特定核准活動前另有投保要求。",
+      "reason": "移除未獲來源支持的專業、拍攝或法人用途觸發語氣，改寫為普遍賠償責任與特定核准活動投保要求。", "evidence": "CAA 第99條之15；管理規則釋疑問題二、五、八，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2431&lang=1"
+    },
+    {
       "collection": "droneRules", "id": "rule-insurance", "field": "detail",
       "before": "保險不是降低現場危害的唯一手段，但能協助釐清事故責任與風險承擔。", "after": "所有人可能負賠償責任；政府機關、學校或法人從事依法核准的操作限制活動前須投保。一般自然人目前非強制投保。",
       "reason": "分開普遍賠償責任、特定活動投保要求與一般自然人狀態。", "evidence": "CAA 第99條之15；管理規則釋疑問題二、五、八，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2431&lang=1"
