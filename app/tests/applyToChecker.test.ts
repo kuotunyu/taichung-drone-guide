@@ -13,13 +13,15 @@ function mount() {
     '<div id="p"><button data-apply-map-district="西屯區">A</button>' +
     '<button data-apply-map-point="map-001">B</button>' +
     '<button data-apply-map-zone="中1">C</button>' +
-    '<button data-apply-map-zone="中999">D</button></div>';
+    '<button data-apply-map-zone="中999">D</button>' +
+    '<button data-apply-map-query>E</button></div>';
   const deps = {
     panel: document.getElementById("p")!,
     index,
     onDistrict: vi.fn(),
     onPoint: vi.fn(),
     onZone: vi.fn(),
+    onQuery: vi.fn(),
   };
   bindApplyToChecker(deps);
   return deps;
@@ -44,5 +46,14 @@ describe("bindApplyToChecker", () => {
     d.click();
     expect(deps.onZone).not.toHaveBeenCalled();
     expect(d.textContent).toBe("D");
+  });
+
+  it("點位查詢按鈕只觸發一次完整查詢帶入", () => {
+    const deps = mount();
+    const query = document.querySelector<HTMLElement>("[data-apply-map-query]")!;
+    query.click();
+    expect(deps.onQuery).toHaveBeenCalledTimes(1);
+    expect(query.textContent).toBe("已帶入檢查器");
+    expect(deps.onZone).not.toHaveBeenCalled();
   });
 });

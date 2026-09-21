@@ -5,7 +5,13 @@
 // 「本區禁止遙控無人機飛航活動」的「活動」命中 legacy 正規表示式。現在推測只當「建議確認」,
 // 不改變任何勾選框;這支測試守的就是「不勾」這件事。
 import { describe, expect, it, vi } from "vitest";
-import { buildZoneContext, suggestFrom, wireApplyToChecker, type PanelSource } from "../src/map/wiring/applyToChecker.ts";
+import {
+  buildPointContext,
+  buildZoneContext,
+  suggestFrom,
+  wireApplyToChecker,
+  type PanelSource,
+} from "../src/map/wiring/applyToChecker.ts";
 
 function setupDom(): HTMLElement {
   document.body.innerHTML = `
@@ -47,6 +53,11 @@ const YELLOW = {
   color: "黃區",
   severity: "altitude",
 };
+const RED = {
+  name: "臺中清泉崗機場禁止施放範圍",
+  color: "紅區",
+  severity: "prohibited",
+};
 
 const ZONES: Record<string, unknown> = { 中157: GAOMEI, 中303: DAJIA, "中509-1": EVENT_ZONE };
 const index = {
@@ -57,7 +68,7 @@ const index = {
       : undefined,
   ),
   zone: vi.fn((id: string) => ZONES[id]),
-  airspace: vi.fn((name: string) => (name === YELLOW.name ? YELLOW : undefined)),
+  airspace: vi.fn((name: string) => (name === YELLOW.name ? YELLOW : name === RED.name ? RED : undefined)),
 };
 
 const ZONE_SOURCE_URL = "https://traffic.taichung.gov.tw/example";
@@ -182,27 +193,15 @@ describe("buildZoneContext", () => {
       { kind: "airspace", id: YELLOW.name },
     ],
     queriedAt: "2026-09-10T06:23:00.000Z",
+    district: "大甲區",
   };
 
-  it("側欄是點座標查詢、而且帶入的就是其中一項:point,帶座標與**全部**命中", () => {
+  it("單張場域卡的帶入維持 selected-zone，不把查詢座標當成該卡的座標", () => {
     const context = buildZoneContext(DAJIA as never, DAJIA_CLICK, index as never, urls, NOW);
-    expect(context.precision).toBe("point");
-    expect(context.point).toEqual([120.626902, 24.339611]);
-    expect(context.entries.map((entry) => entry.label)).toEqual([
-      "中303 大甲淨水廠",
-      "臺中清泉崗機場200呎以上禁止施放範圍",
-    ]);
-    // 民航局那一項:徽章與連結跟側欄清單同一份
-    expect(context.entries[1]).toMatchObject({
-      source: "airspace",
-      restriction: "黃區",
-      badgeClass: "badge high",
-      sourceUrl: OFFICIAL_MAP_URL,
-      sourceLabel: "民航局即時狀態",
-    });
-    // 查詢時間是那次點擊的時間,不是帶入的時間
-    expect(context.capturedAt).toBe(DAJIA_CLICK.kind === "point" ? DAJIA_CLICK.queriedAt : "");
-    // 計畫 22(A08):記下帶入時填進表單的行政區,之後改到別區才知道這份限制對應的是舊地點
+    expect(context.precision).toBe("selected-zone");
+    expect(context.point).toBeUndefined();
+    expect(context.entries.map((entry) => entry.label)).toEqual(["中303 大甲淨水廠"]);
+    expect(context.capturedAt).toBe(NOW.toISOString());
     expect(context.district).toBe("大甲區");
   });
 
@@ -227,8 +226,58 @@ describe("buildZoneContext", () => {
   });
 });
 
+describe("buildPointContext", () => {
+  const urls = { zoneSourceUrl: ZONE_SOURCE_URL, officialMapUrl: OFFICIAL_MAP_URL };
+  const source = (hits: { kind: "zone" | "airspace"; id: string }[], district: string | null): PanelSource => ({
+    kind: "point",
+    point: [120.6217, 24.2647],
+    hits,
+    queriedAt: "2026-09-21T03:00:00.000Z",
+    district,
+  });
+
+  it("CAA-only: 使用同次查詢的座標、行政區、時間與紅區命中", () => {
+    const context = buildPointContext(source([{ kind: "airspace", id: RED.name }], "清水區"), index as never, urls);
+    expect(context).toMatchObject({
+      precision: "point",
+      point: [120.6217, 24.2647],
+      capturedAt: "2026-09-21T03:00:00.000Z",
+      district: "清水區",
+    });
+    expect(context?.entries.map((entry) => `${entry.source}:${entry.label}`)).toEqual([`airspace:${RED.name}`]);
+  });
+
+  it("mixed: 帶入全部來源，只依來源種類與 id 去重", () => {
+    const context = buildPointContext(
+      source(
+        [
+          { kind: "zone", id: "中303" },
+          { kind: "airspace", id: YELLOW.name },
+          { kind: "zone", id: "中303" },
+        ],
+        "大甲區",
+      ),
+      index as never,
+      urls,
+    );
+    expect(context?.entries.map((entry) => entry.source)).toEqual(["zone", "airspace"]);
+  });
+
+  it("市府only: 建立 point context", () => {
+    expect(buildPointContext(source([{ kind: "zone", id: "中303" }], "大甲區"), index as never, urls)?.entries).toHaveLength(1);
+  });
+
+  it.each([
+    ["selected-only", SELECTED],
+    ["界外", source([{ kind: "airspace", id: RED.name }], null)],
+    ["無資料", source([], "清水區")],
+  ])("%s: 不建立 point context", (_name, panelSource) => {
+    expect(buildPointContext(panelSource, index as never, urls)).toBeNull();
+  });
+});
+
 describe("wireApplyToChecker:依側欄來源決定精確度", () => {
-  it("點座標查詢之後按帶入:setOfficialContext 收到 point 與兩項", () => {
+  it("點座標查詢之後按 query-level 帶入:setOfficialContext 收到 point 與兩項", () => {
     const source: PanelSource = {
       kind: "point",
       point: [120.626902, 24.339611],
@@ -237,10 +286,11 @@ describe("wireApplyToChecker:依側欄來源決定精確度", () => {
         { kind: "airspace", id: YELLOW.name },
       ],
       queriedAt: "2026-09-10T06:23:00.000Z",
+      district: "大甲區",
     };
     const { panel, setOfficialContext } = mount({ getPanelSource: () => source });
-    panel.innerHTML = '<button data-apply-map-zone="中303">帶入</button>';
-    panel.querySelector<HTMLElement>("[data-apply-map-zone]")!.click();
+    panel.innerHTML = '<button data-apply-map-query>帶入</button>';
+    panel.querySelector<HTMLElement>("[data-apply-map-query]")!.click();
     const context = setOfficialContext.mock.calls[0]?.[0];
     expect(context.precision).toBe("point");
     expect(context.entries).toHaveLength(2);

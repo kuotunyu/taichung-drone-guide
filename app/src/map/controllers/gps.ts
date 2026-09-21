@@ -59,6 +59,7 @@ export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run
     deps.beforeRender?.();
     deps.resultElement.innerHTML = buildGpsResultHtml({
       point,
+      district: query.district?.properties.name ?? null,
       zoneMatches: query.zones,
       caaMatches: query.airspace,
       hasCaaLayer: hasCaa,

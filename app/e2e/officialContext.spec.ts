@@ -222,8 +222,7 @@ test("在中303 範圍內點地圖再帶入:「此查詢點命中 2 項公告」
     { layer: "caa-airspace-fill", min: 1 },
   ]);
   await expect(page.locator("#mapHitList details.hit")).toHaveCount(2);
-  // 側欄第一項是市府中303(禁止,嚴重度 0),點它的帶入鈕
-  await page.locator('#mapHitList details.hit[data-hit="zone:中303"] [data-apply-map-zone]').click();
+  await page.locator("#mapHitList [data-apply-map-query]").click();
 
   const official = page.locator("#riskResult .official-context");
   await expect(official.locator("h3")).toHaveText("此查詢點命中 2 項公告");
@@ -235,6 +234,28 @@ test("在中303 範圍內點地圖再帶入:「此查詢點命中 2 項公告」
   await expect(official).not.toContainText("已選場域資訊");
   await expect(page.locator("#heroOfficialState")).toHaveText("查詢點命中 2 項");
   await expect(page.locator("#riskResult")).not.toContainText(/可以飛|合法/);
+});
+
+test("CAA-only 點位可明確帶入完整查詢,不自動勾選環境條件", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await jumpAndClick(page, { lon: 120.6217, lat: 24.2647 }, 15, [
+    { layer: "caa-airspace-fill", min: 1 },
+    { layer: "districts-fill", min: 1 },
+  ]);
+  await expect(page.locator("#mapHitList details.hit")).toHaveCount(1);
+  await expect(page.locator("#mapHitList [data-apply-map-query]")).toHaveCount(1);
+  await page.locator("#mapHitList [data-apply-map-query]").click();
+
+  const official = page.locator("#riskResult .official-context");
+  await expect(official.locator("h3")).toHaveText("此查詢點命中 1 項公告");
+  await expect(official).toContainText("臺中清泉崗機場禁止施放範圍");
+  await expect(page.locator("#districtInput")).toHaveValue("清水區");
+  for (const id of ["crowdInput", "buildingInput", "roadInput", "airportInput"]) {
+    await expect(page.locator("#" + id), id).not.toBeChecked();
+  }
 });
 
 test("點座標查詢之後改用選單選別的場域再帶入:回到「已選場域資訊」,不沿用上一次的座標", async ({ page }) => {

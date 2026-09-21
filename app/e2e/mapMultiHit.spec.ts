@@ -40,6 +40,9 @@ test("點在重疊處:兩項都列出、紅區(面積小)排第一且展開,點�
   await expect(items.nth(1)).not.toHaveAttribute("open", "");
   // 計畫 19:head 的標題是地點(該點的行政區),項目名稱在清單裡
   await expect(page.locator("#mapSheetTitle")).toHaveText("清水區");
+  await expect(list.locator("[data-apply-map-query]")).toHaveCount(1);
+  await expect(list.locator("[data-apply-map-zone]")).toHaveCount(0);
+  await expect(list).not.toContainText("請在地圖上點選實際起降點");
   // 規則 2:結果本身任何情況都不得出現准駁用語。
   // 免責聲明搬進側欄 foot(全站一次),而那句話本身含「可以飛」「合法」——那是規則 2
   // 明定的唯一例外。所以掃描範圍是 #mapHitList,不是整個側欄;「foot 有且只有一份

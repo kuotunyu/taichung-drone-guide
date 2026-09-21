@@ -35,17 +35,19 @@ export interface PanelRendererDeps {
 export function createPanelRenderers(deps: PanelRendererDeps): SelectionRenderers {
   const listOptions = { caaUnavailable: !deps.hasCaaLayer };
 
-  function zoneItem(id: string, headDistrict?: string): HitListItem | null {
+  function zoneItem(id: string, headDistrict?: string, pointQuery = false): HitListItem | null {
     const zone = deps.index.zone(id);
     const meta = deps.index.zoneMeta(id);
     return zone && meta
-      ? buildZoneHitItem(zone, meta, deps.zoneSourceUrl, deps.officialMapUrl, { headDistrict })
+      ? buildZoneHitItem(zone, meta, deps.zoneSourceUrl, deps.officialMapUrl, { headDistrict, pointQuery })
       : null;
   }
-  function airspaceItem(name: string, headDistrict?: string): HitListItem | null {
+  function airspaceItem(name: string, headDistrict?: string, pointQuery = false): HitListItem | null {
     const airspace = deps.index.airspace(name);
     const meta = deps.index.airspaceMeta(name);
-    return airspace && meta ? buildAirspaceHitItem(airspace, meta, deps.officialMapUrl, { headDistrict }) : null;
+    return airspace && meta
+      ? buildAirspaceHitItem(airspace, meta, deps.officialMapUrl, { headDistrict, pointQuery })
+      : null;
   }
   function markerItem(id: string): HitListItem | null {
     const point = deps.index.point(id);
@@ -84,9 +86,9 @@ export function createPanelRenderers(deps: PanelRendererDeps): SelectionRenderer
         .map((hit) => {
           const item =
             hit.kind === "zone"
-              ? zoneItem(hit.id, headDistrict)
+              ? zoneItem(hit.id, headDistrict, hit.via === "geometry")
               : hit.kind === "airspace"
-                ? airspaceItem(hit.id, headDistrict)
+                ? airspaceItem(hit.id, headDistrict, hit.via === "geometry")
                 : markerItem(hit.id);
           // 計畫 21:幾何沒命中、畫面上卻點到的場域圖示——說清楚這不是精確比對
           if (item && hit.kind === "zone" && hit.via === "icon") item.bodyHtml = ICON_HIT_NOTE_HTML + item.bodyHtml;
@@ -105,7 +107,11 @@ export function createPanelRenderers(deps: PanelRendererDeps): SelectionRenderer
         kind: "content",
         title: district ?? fallback ?? "",
         subtitle: countPhrase(items.length),
-        body: buildHitListHtml(items, listOptions),
+        body: buildHitListHtml(items, {
+          ...listOptions,
+          applyPointQuery:
+            district !== null && hits.some((hit) => (hit.kind === "zone" || hit.kind === "airspace") && hit.via === "geometry"),
+        }),
       };
     },
     outside: () => ({ kind: "content", title: OUTSIDE_TITLE, subtitle: OUTSIDE_SUBTITLE, body: OUTSIDE_HTML }),

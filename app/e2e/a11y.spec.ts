@@ -127,7 +127,7 @@ test("點座標帶入後的多項命中清單無 critical/serious 違規(深淺�
     { layer: "official-zones-fill", min: 1 },
     { layer: "caa-airspace-fill", min: 1 },
   ]);
-  await page.locator('#mapHitList details.hit[data-hit="zone:中303"] [data-apply-map-zone]').click();
+  await page.locator('#mapHitList [data-apply-map-query]').click();
   await expect(page.locator("#riskResult .official-context__list li")).toHaveCount(2);
 
   expect(await seriousViolations(page), "淺色").toEqual([]);

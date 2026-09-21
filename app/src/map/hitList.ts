@@ -144,7 +144,7 @@ export function buildZoneHitItem(
   meta: HitMeta,
   zoneSourceUrl: string,
   officialMapUrl: string,
-  options: { headDistrict?: string } = {},
+  options: { headDistrict?: string; pointQuery?: boolean } = {},
 ): HitListItem {
   const seqLabel =
     properties.seqs.length > 1
@@ -169,7 +169,9 @@ export function buildZoneHitItem(
     (timingNote ? `<p class="hit__note">${escapeHtml(timingNote)}</p>` : "") +
     sourceDetails("官方原文", `<p>${escapeHtml(properties.restrictionText)}</p>`) +
     `<p class="hit__links">${link(zoneSourceUrl, ZONE_SOURCE_LINK_TEXT)} · ${link(officialMapUrl, OFFICIAL_MAP_LINK_TEXT)}</p>` +
-    `<button type="button" class="ghost-action" data-apply-map-zone="${escapeHtml(properties.id)}">帶入風險檢查器</button>`;
+    (options.pointQuery
+      ? ""
+      : `<button type="button" class="ghost-action" data-apply-map-zone="${escapeHtml(properties.id)}">帶入風險檢查器</button>`);
 
   return {
     kind: "zone",
@@ -188,7 +190,7 @@ export function buildAirspaceHitItem(
   properties: CaaAirspaceFeature["properties"],
   meta: HitMeta,
   officialMapUrl: string,
-  options: { headDistrict?: string } = {},
+  options: { headDistrict?: string; pointQuery?: boolean } = {},
 ): HitListItem {
   const authorities = [`主管機關:${properties.authority}`];
   if (properties.coordAuthority) authorities.push(`會商機關:${properties.coordAuthority}`);
@@ -207,7 +209,7 @@ export function buildAirspaceHitItem(
     altitudeNote +
     (properties.description ? sourceDetails("官方原文", `<p>${escapeHtml(properties.description)}</p>`) : "") +
     penaltyHtml +
-    '<p class="hit__note">請在地圖上點選實際起降點,比對該點全部重疊範圍。</p>' +
+    (options.pointQuery ? "" : '<p class="hit__note">請在地圖上點選實際起降點,比對該點全部重疊範圍。</p>') +
     `<p class="hit__links">${link(officialMapUrl, OFFICIAL_MAP_LINK_TEXT)}</p>`;
 
   return {
@@ -249,7 +251,7 @@ export function sortHitItems(items: HitListItem[]): HitListItem[] {
 
 export function buildHitListHtml(
   items: HitListItem[],
-  options: { caaUnavailable: boolean; emptyHtml?: string },
+  options: { caaUnavailable: boolean; emptyHtml?: string; applyPointQuery?: boolean },
 ): string {
   const notice = options.caaUnavailable ? CAA_UNAVAILABLE_NOTICE_HTML : "";
   if (items.length === 0) return notice + (options.emptyHtml ?? HIT_LIST_EMPTY_HTML);
@@ -268,6 +270,9 @@ export function buildHitListHtml(
           `<div class="hit__body">${item.bodyHtml}</div></details></li>`,
       )
       .join("") +
-    "</ol>"
+    "</ol>" +
+    (options.applyPointQuery
+      ? '<button type="button" class="ghost-action" data-apply-map-query>將此點位查詢帶入檢查器</button>'
+      : "")
   );
 }

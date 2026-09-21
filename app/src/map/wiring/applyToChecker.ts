@@ -35,6 +35,8 @@ export type PanelSource =
       /** 依側欄清單的排序(嚴重度 → 面積小者優先) */
       hits: { kind: "zone" | "airspace"; id: string }[];
       queriedAt: string;
+      /** 同一次點位查詢的實際行政區；界外或無法辨識時為 null */
+      district: string | null;
     }
   | { kind: "selected" };
 
@@ -94,37 +96,58 @@ function airspaceEntry(space: CaaAirspaceProperties, officialMapUrl: string): Of
   };
 }
 
-/**
- * 場域帶入時的官方限制。只有當「側欄是點座標查詢,而且被帶入的場域就在那次的幾何命中裡」
- * 才用 point 精確度並帶上全部命中;其他情況(選單、搜尋、點到圖示)一律是 selected-zone。
- */
+/** 單一場域卡的官方限制；它不代表已查詢實際起降點，固定是 selected-zone。 */
 export function buildZoneContext(
   zone: OfficialZoneProperties,
-  source: PanelSource,
-  index: MapDataIndex,
+  _source: PanelSource,
+  _index: MapDataIndex,
   urls: { zoneSourceUrl: string; officialMapUrl: string },
   now: Date = new Date(),
 ): OfficialContext {
   const capturedAt = now.toISOString();
-  if (source.kind === "point" && source.hits.some((hit) => hit.kind === "zone" && hit.id === zone.id)) {
-    const entries = source.hits
-      .map((hit) => {
-        if (hit.kind === "zone") {
-          const properties = index.zone(hit.id);
-          return properties ? zoneEntry(properties, urls.zoneSourceUrl) : null;
-        }
-        const properties = index.airspace(hit.id);
-        return properties ? airspaceEntry(properties, urls.officialMapUrl) : null;
-      })
-      .filter((entry): entry is OfficialContextEntry => entry !== null);
-    return { precision: "point", point: source.point, entries, capturedAt: source.queriedAt, district: zone.district };
-  }
   // district 與 onZone 填進表單的是同一個值(zone.district;schema 保證非空)
   return {
     precision: "selected-zone",
     entries: [zoneEntry(zone, urls.zoneSourceUrl)],
     capturedAt,
     district: zone.district,
+  };
+}
+
+/**
+ * 點位查詢的完整快照。只有市界內、行政區可辨識且至少一筆官方命中才能帶入；
+ * 查無資料不能製造空的官方 context。
+ */
+export function buildPointContext(
+  source: PanelSource,
+  index: MapDataIndex,
+  urls: { zoneSourceUrl: string; officialMapUrl: string },
+): OfficialContext | null {
+  if (source.kind !== "point" || !source.district) return null;
+  const seen = new Set<string>();
+  const entries = source.hits
+    .filter((hit) => {
+      const key = `${hit.kind}:${hit.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((hit) => {
+      if (hit.kind === "zone") {
+        const properties = index.zone(hit.id);
+        return properties ? zoneEntry(properties, urls.zoneSourceUrl) : null;
+      }
+      const properties = index.airspace(hit.id);
+      return properties ? airspaceEntry(properties, urls.officialMapUrl) : null;
+    })
+    .filter((entry): entry is OfficialContextEntry => entry !== null);
+  if (entries.length === 0) return null;
+  return {
+    precision: "point",
+    point: source.point,
+    entries,
+    capturedAt: source.queriedAt,
+    district: source.district,
   };
 }
 
@@ -158,6 +181,18 @@ export function wireApplyToChecker(deps: ApplyToCheckerDeps): void {
   bindApplyToChecker({
     panel: deps.panel,
     index: deps.index,
+    onQuery: () => {
+      const context = buildPointContext(deps.getPanelSource(), deps.index, {
+        zoneSourceUrl: deps.zoneSourceUrl,
+        officialMapUrl: deps.officialMapUrl,
+      });
+      if (!context) return;
+      deps.setOfficialContext(context);
+      deps.setDistrictSelectValue(context.district);
+      resetLocationFields();
+      deps.setSuggestions(null);
+      deps.onChanged();
+    },
     onDistrict: (name) => {
       // 行政區不是官方公告的限制範圍,不能留著上一個場域的 context。
       // 舊版帶入行政區時不碰勾選框,這裡照舊,只清掉上一次的建議。

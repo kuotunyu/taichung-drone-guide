@@ -8,6 +8,7 @@ export interface ApplyToCheckerDeps {
   onDistrict(name: string): void;
   onPoint(point: RiskPointProperties): void;
   onZone(zone: OfficialZoneProperties): void;
+  onQuery(): void;
 }
 
 const APPLIED_LABEL = "已帶入檢查器";
@@ -15,6 +16,13 @@ const APPLIED_LABEL = "已帶入檢查器";
 export function bindApplyToChecker(deps: ApplyToCheckerDeps): void {
   deps.panel.addEventListener("click", (event) => {
     const target = event.target as HTMLElement;
+
+    const queryButton = target.closest<HTMLElement>("[data-apply-map-query]");
+    if (queryButton) {
+      deps.onQuery();
+      queryButton.textContent = APPLIED_LABEL;
+      return;
+    }
 
     const districtButton = target.closest<HTMLElement>("[data-apply-map-district]");
     if (districtButton) {

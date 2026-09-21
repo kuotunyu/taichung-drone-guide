@@ -64,6 +64,24 @@ const DAJIA_POINT: OfficialContext = {
   district: "大甲區",
 };
 
+const QINGQUANGANG_POINT: OfficialContext = {
+  precision: "point",
+  point: [120.6217, 24.2647],
+  entries: [
+    {
+      source: "airspace",
+      label: "臺中清泉崗機場禁止施放範圍",
+      restriction: "紅區",
+      badgeClass: "badge danger",
+      sourceUrl: "https://drone.caa.gov.tw/",
+      sourceLabel: "民航局即時狀態",
+      timing: "always",
+    },
+  ],
+  capturedAt: "2026-09-21T03:00:00.000Z",
+  district: "清水區",
+};
+
 /** 分數 0 的有效輸入:U02 的重點就是「0 分也不能遮蔽禁止資訊」。 */
 const zeroRisk = calculateRisk({ district: "清水區", droneWeight: 249, altitude: 40 }, []);
 
@@ -107,6 +125,13 @@ describe("buildOfficialContextHtml:已選場域", () => {
 });
 
 describe("buildOfficialContextHtml:此查詢點命中(計畫 22)", () => {
+  it("CAA-only 也是有效的單項官方快照", () => {
+    const html = buildOfficialContextHtml(QINGQUANGANG_POINT);
+    expect(html).toContain("此查詢點命中 1 項公告");
+    expect(html).toContain("臺中清泉崗機場禁止施放範圍");
+    expect(html).toContain("查詢座標 24.26470, 120.62170");
+  });
+
   it("標題說出命中幾項,並列出全部——市府與民航局各自的徽章與來源", () => {
     const html = buildOfficialContextHtml(DAJIA_POINT);
     expect(html).toContain("此查詢點命中 2 項公告");

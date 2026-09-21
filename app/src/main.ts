@@ -156,7 +156,7 @@ let panelSource: PanelSource = { kind: "selected" };
 
 /** 點座標查詢的命中 → PanelSource。只收幾何命中:低 zoom 點到的場域圖示(via: "icon")
  *  座標不在範圍內,不能算進「此查詢點命中」。教學標記不是官方公告,也不收。 */
-function pointSource(point: [number, number], hits: ClickHit[]): PanelSource {
+function pointSource(point: [number, number], hits: ClickHit[], district: string | null): PanelSource {
   return {
     kind: "point",
     point,
@@ -164,6 +164,7 @@ function pointSource(point: [number, number], hits: ClickHit[]): PanelSource {
       .filter((hit) => (hit.kind === "zone" || hit.kind === "airspace") && hit.via === "geometry")
       .map((hit) => ({ kind: hit.kind as "zone" | "airspace", id: hit.id })),
     queriedAt: new Date().toISOString(),
+    district,
   };
 }
 
@@ -844,7 +845,7 @@ async function mountMap(data: MapData): Promise<void> {
     afterRender: () => sheet.updateScrollHints(),
     // GPS 結果清單也有「帶入」鈕:那是點座標查詢的第二個入口(規則 20)
     onResult: (point, query) => {
-      panelSource = pointSource(point, geometryHits(query, index));
+      panelSource = pointSource(point, geometryHits(query, index), query.district?.properties.name ?? null);
     },
   });
 
@@ -946,7 +947,7 @@ async function mountMap(data: MapData): Promise<void> {
       }
       coordinator.showHits(hits, district);
       // showHits 經過 setPanel 時會重設成 selected,所以要在它之後才設回 point
-      panelSource = pointSource(lngLat, hits);
+      panelSource = pointSource(lngLat, hits, district);
     },
     // 計畫 25 Task 2(02 文件 W02):市界外不再靜靜地什麼都不做;手機會因此自動半開
     onOutside: () => coordinator.showOutside(),

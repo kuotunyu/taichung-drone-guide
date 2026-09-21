@@ -257,6 +257,7 @@ export function buildGpsErrorHtml(message: string): string {
 
 export interface GpsResultInputs {
   point: [number, number];
+  district?: string | null;
   zoneMatches: OfficialZoneFeature[];
   caaMatches: CaaAirspaceFeature[];
   /** 民航局圖層是否成功載入。未載入時必須說出來,不能讓「沒命中」看起來像「已確認安全」 */
@@ -273,9 +274,11 @@ export function buildGpsResultHtml(inputs: GpsResultInputs): string {
   const { zoneMatches, caaMatches, hasCaaLayer } = inputs;
   const items = [
     ...zoneMatches.map((f) =>
-      buildZoneHitItem(f.properties, zoneHitMeta(f), inputs.zoneSourceUrl, inputs.officialMapUrl),
+      buildZoneHitItem(f.properties, zoneHitMeta(f), inputs.zoneSourceUrl, inputs.officialMapUrl, { pointQuery: true }),
     ),
-    ...caaMatches.map((f) => buildAirspaceHitItem(f.properties, airspaceHitMeta(f), inputs.officialMapUrl)),
+    ...caaMatches.map((f) =>
+      buildAirspaceHitItem(f.properties, airspaceHitMeta(f), inputs.officialMapUrl, { pointQuery: true }),
+    ),
   ];
   const zoneLine = zoneMatches.length
     ? `查詢座標落在 <strong>${zoneMatches.length}</strong> 處公告範圍內`
@@ -299,7 +302,11 @@ export function buildGpsResultHtml(inputs: GpsResultInputs): string {
     `<p class="gps-result__point">查詢座標:${escapeHtml(formatCoord(inputs.point))}</p>` +
     `<p class="gps-result__line"><strong>臺中市政府公告範圍</strong>:${zoneLine}</p>` +
     `<p class="gps-result__line"><strong>交通部民航局空域</strong>:${caaLine}</p>` +
-    buildHitListHtml(items, { caaUnavailable: !hasCaaLayer, emptyHtml: "" }) +
+    buildHitListHtml(items, {
+      caaUnavailable: !hasCaaLayer,
+      emptyHtml: "",
+      applyPointQuery: Boolean(inputs.district) && items.length > 0,
+    }) +
     linksHtml
   );
 }

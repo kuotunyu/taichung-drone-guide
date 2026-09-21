@@ -95,6 +95,24 @@ describe("createPanelRenderers", () => {
 });
 
 describe("hits(計畫 18)", () => {
+  it("圖示命中仍可帶入已選場域，但不能冒充點位查詢", () => {
+    const html = bodyOf(make().hits([
+      { kind: "zone", id: firstZone, severity: 0, specificity: 1, via: "icon" },
+    ], firstDistrict));
+    expect(html).toContain("點到的是場域圖示");
+    expect(html).toContain("data-apply-map-zone");
+    expect(html).not.toContain("data-apply-map-query");
+  });
+
+  it("混合圖示與幾何命中保留場域入口及完整查詢入口", () => {
+    const html = bodyOf(make().hits([
+      { kind: "zone", id: firstZone, severity: 0, specificity: 1, via: "icon" },
+      { kind: "airspace", id: firstAirspace, severity: 0, specificity: 2, via: "geometry" },
+    ], firstDistrict));
+    expect(html).toContain("data-apply-map-zone");
+    expect(html).toContain("data-apply-map-query");
+  });
+
   it("命中陣列 → 標題是第一項名稱、副標是行政區、body 是清單;查不到的命中略過", () => {
     const r = make();
     const content = r.hits(
