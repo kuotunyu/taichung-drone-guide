@@ -36,7 +36,7 @@ import { createViewControls } from "./map/controllers/viewControls.ts";
 import { createTerrainController } from "./map/controllers/terrain.ts";
 import { populateLandmarkSelect } from "./map/controllers/landmarkSelect.ts";
 import { createViewportPersistence, restoreCamera } from "./map/controllers/viewport.ts";
-import { createSearchController } from "./map/controllers/search.ts";
+import { createSearchController, installSearchStartupGuard } from "./map/controllers/search.ts";
 import { createGpsController } from "./map/controllers/gps.ts";
 import { createDataStatusController } from "./map/controllers/dataStatus.ts";
 import { loadValidatedGeoJson } from "./data/loader.ts";
@@ -170,6 +170,7 @@ function pointSource(point: [number, number], hits: ClickHit[], district: string
 
 /** 由 mountMap 設定。manifest 可能晚於地圖到達,資料橫幅的鮮度提示必須能事後補繪。 */
 let refreshMapDataStatus: (() => void) | null = null;
+let searchStartupGuard: ReturnType<typeof installSearchStartupGuard> | null = null;
 
 function officialZoneCountValue(): number {
   return zonesManifest ? zonesManifest.zoneCount : 0;
@@ -190,6 +191,11 @@ const tableConfigs = buildTableConfigs(droneRules, demoZones, scenarioRows);
 
 function init(): void {
   perfMark("init:start");
+  searchStartupGuard = installSearchStartupGuard({
+    form: byId<HTMLFormElement>("mapSearchForm"),
+    input: byId<HTMLInputElement>("mapSearchInput"),
+    results: byId("mapSearchResults"),
+  });
   // 計畫 26 Task 1:跨過斷點時首頁那張表要換一種標記(卡片 ↔ 表格),與 /tables 同一套(規則 20)
   if (typeof window.matchMedia === "function") {
     window.matchMedia(MOBILE_QUERY).addEventListener?.("change", () => renderZoneAnalysisSection());
@@ -231,6 +237,7 @@ function init(): void {
     .then((data) => mountMap(data))
     .catch((error: unknown) => {
       console.error("地圖初始化失敗", error);
+      searchStartupGuard?.fail();
       setHtml("mapHitList", '<p class="notice">地圖載入失敗,請重新整理頁面。其他功能不受影響。</p>');
     });
 }
@@ -761,12 +768,15 @@ async function mountMap(data: MapData): Promise<void> {
   });
 
   // ---- 地點搜尋(A10:本地 29 區+10 地標優先,找不到才 fallback Nominatim)----
-  createSearchController({
+  searchStartupGuard?.ready();
+  searchStartupGuard = null;
+  const searchController = createSearchController({
     form: byId<HTMLFormElement>("mapSearchForm"),
     input: byId<HTMLInputElement>("mapSearchInput"),
     results: byId("mapSearchResults"),
     districtFeatures: districtCollection.features,
     officialZones: zoneCollection.features,
+    onSearchStart: cancelViewNavigation,
     onResult: (result) => {
       if (result.source === "official-zone" && result.zoneId) {
         selectOfficialZone(result.zoneId);
@@ -793,6 +803,7 @@ async function mountMap(data: MapData): Promise<void> {
       });
     },
   });
+  map.on("remove", () => searchController.destroy());
 
   // ---- 帶入風險檢查器(行政區 + 風險標記 + 官方場域共用面板,依 data-attribute 分流)----
   wireApplyToChecker({

@@ -347,3 +347,11 @@ merge 的圓形展開與聯合幾何重編號,以及交付檔與 manifest 的 ha
 - 內政部國土測繪中心:鄉鎮市區界線(TWD97 經緯度,政府資料開放授權第 1 版)
 - 底圖:[OpenFreeMap](https://openfreemap.org/) / [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 - 地圖引擎:[MapLibre GL JS](https://maplibre.org/)
+
+## 外部地點搜尋的發布條件
+
+Nominatim 公開服務的每秒最多 1 次是整個應用所有使用者合計，不是每個瀏覽器各 1 次。前端序列排程與 1100ms 起始間隔只限制同一頁面，不能保證正式站的總流量合規。發布前須重新確認政策、實際流量與供應商適用性，選擇合適供應商，或由既有可控服務實施全應用限速與快取。本次未新增後端。保留可辨識的 Referer 與 OpenStreetMap 署名，且只在使用者提交或重試時搜尋，不做 autocomplete。
+
+搜尋供應商設定在 `public/search-provider.json`，格式為 `{ "url": "https://供應商/search" }`；供應商須相容 Nominatim 的查詢參數與 `jsonv2` 結果。託管端可獨立更新此檔，無須重新編譯 bundle。每次外部提交都以 `no-store` 重新讀取，且 service worker 不預快取；HTTPS 跨來源供應商須允許瀏覽器 CORS。設定缺失、停用或無效時只停用外部搜尋，本地搜尋仍可使用。
+
+成功的外部結果只保留於頁面記憶體，最多 50 筆、每筆 5 分鐘，key 包含供應商與查詢；取消與失敗不快取。每次請求的 10 秒期限包含排隊、讀取設定與解析回應。CI 的外部搜尋一律 route/mock，不呼叫公開 API。

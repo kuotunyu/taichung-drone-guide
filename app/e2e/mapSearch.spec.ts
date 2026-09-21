@@ -103,6 +103,30 @@ test("Nominatim 也查無:顯示找不到", async ({ page }) => {
   await expect(page.locator("#mapSearchResults")).toContainText("找不到臺中市內的相符地點");
 });
 
+test("Escape before a delayed response keeps the dismissed search empty", async ({ page }) => {
+  await installMapMocks(page);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let started = false;
+  let delivered = false;
+  await page.route("https://nominatim.openstreetmap.org/**", async (route) => {
+    started = true;
+    await gate;
+    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    delivered = true;
+  });
+  await page.goto("/");
+  await waitForAppReady(page);
+  await search(page, "筏子溪迎賓水岸廊道");
+  await expect.poll(() => started).toBe(true);
+  await page.locator("#mapSearchInput").press("Escape");
+  await expect(page.locator("#mapSearchResults")).toBeEmpty();
+  release();
+  await expect.poll(() => delivered).toBe(true);
+  await expect(page.locator("#mapSearchResults")).toBeEmpty();
+  await expect(page.locator("#mapSearchInput")).toBeFocused();
+});
+
 test("Nominatim 503:保留關鍵字與官方場域選單,顯示服務失敗而非查無", async ({ page }) => {
   await installMapMocks(page);
   installNominatimMock(page, { controlledNetworkFailure: true }, 503);
@@ -116,4 +140,25 @@ test("Nominatim 503:保留關鍵字與官方場域選單,顯示服務失敗而�
   await expect(page.locator("#mapSearchResults")).not.toContainText("找不到臺中市內");
   await expect(page.locator("#mapSearchInput")).toHaveValue("受控503地址");
   await expect(page.locator("#mapZoneSelect")).toBeAttached();
+});
+
+test("service failure offers explicit retry which recovers without public API traffic", async ({ page }) => {
+  await installMapMocks(page);
+  let calls = 0;
+  await page.route("https://nominatim.openstreetmap.org/**", (route) => {
+    calls += 1;
+    return route.fulfill(calls === 1
+      ? { status: 503, body: "unavailable" }
+      : { status: 200, contentType: "application/json", body: JSON.stringify([
+          { display_name: "秋紅谷景觀生態公園", lon: "120.6405", lat: "24.1651" },
+        ]) });
+  });
+  await page.goto("/");
+  await waitForAppReady(page);
+  await search(page, "秋紅谷");
+  const results = page.locator("#mapSearchResults");
+  await expect(results).toContainText("地址搜尋服務暫時無法使用");
+  await results.getByRole("button", { name: "重試搜尋" }).click();
+  await expect(results).toContainText("秋紅谷景觀生態公園");
+  expect(calls).toBe(2);
 });

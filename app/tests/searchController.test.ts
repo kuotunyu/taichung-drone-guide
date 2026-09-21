@@ -1,26 +1,80 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/map/search.ts", () => ({ searchPlaceOutcome: vi.fn() }));
 import { searchPlaceOutcome, type SearchOutcome } from "../src/map/search.ts";
-import { createSearchController } from "../src/map/controllers/search.ts";
+import { createSearchController, installSearchStartupGuard } from "../src/map/controllers/search.ts";
 
-function mount() {
+const cleanups: (() => void)[] = [];
+afterEach(() => {
+  cleanups.splice(0).forEach((destroy) => destroy());
+  vi.resetAllMocks();
+});
+
+function mount(onSearchStart = vi.fn()) {
   document.body.innerHTML =
     '<form id="f"><input id="i"><button type="submit">搜尋</button></form><div id="r"></div>';
   const onResult = vi.fn();
-  createSearchController({
+  const controller = createSearchController({
     form: document.getElementById("f") as HTMLFormElement,
     input: document.getElementById("i") as HTMLInputElement,
     results: document.getElementById("r")!,
     districtFeatures: [] as never,
     officialZones: [],
+    onSearchStart,
     onResult,
   });
-  return { onResult, results: document.getElementById("r")! };
+  cleanups.push(() => controller.destroy());
+  return { controller, onResult, onSearchStart, results: document.getElementById("r")! };
 }
 
 const one = { name: "清泉崗機場", lon: 120.62, lat: 24.26, source: "landmark" as const };
 const two = { name: "大雅區", lon: 120.64, lat: 24.23, source: "district" as const };
+
+describe("installSearchStartupGuard", () => {
+  function startupMount() {
+    document.body.innerHTML =
+      '<form id="f"><input id="i"><button type="submit">搜尋</button></form><div id="r" aria-live="polite"></div>';
+    return {
+      form: document.getElementById("f") as HTMLFormElement,
+      input: document.getElementById("i") as HTMLInputElement,
+      results: document.getElementById("r")!,
+    };
+  }
+
+  it("blocks native submit while loading and preserves the typed query", () => {
+    const elements = startupMount();
+    const guard = installSearchStartupGuard(elements);
+    elements.input.value = "高美";
+    const event = new Event("submit", { bubbles: true, cancelable: true });
+    expect(elements.form.dispatchEvent(event)).toBe(false);
+    expect(elements.input.value).toBe("高美");
+    expect(elements.results.textContent).toContain("地圖資料載入中");
+    guard.destroy();
+  });
+
+  it("keeps blocking with a clear failure status when map data fails", () => {
+    const elements = startupMount();
+    const guard = installSearchStartupGuard(elements);
+    guard.fail();
+    const event = new Event("submit", { bubbles: true, cancelable: true });
+    expect(elements.form.dispatchEvent(event)).toBe(false);
+    expect(elements.results.textContent).toContain("地圖資料載入失敗");
+    guard.destroy();
+  });
+
+  it("ready removes the temporary owner without replaying the queued query", () => {
+    const elements = startupMount();
+    const listener = vi.fn((event: Event) => event.preventDefault());
+    elements.form.addEventListener("submit", listener);
+    const guard = installSearchStartupGuard(elements);
+    elements.input.value = "高美";
+    guard.ready();
+    expect(elements.results.innerHTML).toBe("");
+    elements.form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(elements.input.value).toBe("高美");
+  });
+});
 
 describe("createSearchController", () => {
   it("單一結果:直接回呼並顯示確認文字", async () => {
@@ -69,7 +123,12 @@ describe("createSearchController", () => {
     mount();
     (document.getElementById("i") as HTMLInputElement).value = "中303";
     (document.getElementById("f") as HTMLFormElement).requestSubmit();
-    await vi.waitFor(() => expect(searchPlaceOutcome).toHaveBeenCalledWith("中303", [], []));
+    await vi.waitFor(() => expect(searchPlaceOutcome).toHaveBeenCalledWith(
+      "中303",
+      [],
+      [],
+      { signal: expect.any(AbortSignal) },
+    ));
   });
 
   it("服務失敗:保留輸入並顯示可重試說明", async () => {
@@ -184,4 +243,78 @@ describe("下拉的收合(計畫 18:結果浮在搜尋框下方,要能關)", () 
     expect(results.textContent).toContain("大雅區");
     expect(results.textContent).not.toContain("暫時無法使用");
   });
+});
+
+describe("pending search invalidation", () => {
+  it("notifies search start synchronously while an external result is still pending", () => {
+    vi.mocked(searchPlaceOutcome).mockReturnValueOnce(new Promise(() => {}));
+    const onSearchStart = vi.fn();
+    mount(onSearchStart);
+    (document.getElementById("i") as HTMLInputElement).value = "delayed external address";
+    (document.getElementById("f") as HTMLFormElement).requestSubmit();
+    expect(onSearchStart).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["Escape", "outside", "blank", "edit", "destroy"])(
+    "%s aborts and late responses cannot restore UI or move focus",
+    async (action) => {
+      let resolve!: (outcome: SearchOutcome) => void;
+      vi.mocked(searchPlaceOutcome).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+      const { results, onResult, controller } = mount();
+      const input = document.getElementById("i") as HTMLInputElement;
+      input.value = "A";
+      input.focus();
+      (document.getElementById("f") as HTMLFormElement).requestSubmit();
+      const signal = vi.mocked(searchPlaceOutcome).mock.calls[0]![3]!.signal!;
+
+      if (action === "Escape") input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      if (action === "outside") document.body.click();
+      if (action === "blank" || action === "edit") {
+        input.value = action === "blank" ? " " : "B";
+        input.dispatchEvent(new Event("input"));
+      }
+      if (action === "destroy") controller.destroy();
+
+      expect(signal.aborted).toBe(true);
+      resolve({ status: "ok", results: [one] });
+      await Promise.resolve();
+      expect(results.innerHTML).toBe("");
+      expect(onResult).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(input);
+    },
+  );
+
+  it("blank submit never calls search and typing never autocompletes", () => {
+    mount();
+    const input = document.getElementById("i") as HTMLInputElement;
+    input.value = " ";
+    (document.getElementById("f") as HTMLFormElement).requestSubmit();
+    input.value = "typed";
+    input.dispatchEvent(new Event("input"));
+    expect(searchPlaceOutcome).not.toHaveBeenCalled();
+  });
+
+  it("unavailable offers an explicit retry that can recover", async () => {
+    vi.mocked(searchPlaceOutcome)
+      .mockResolvedValueOnce({ status: "unavailable" })
+      .mockResolvedValueOnce({ status: "ok", results: [one] });
+    const { results, onResult } = mount();
+    (document.getElementById("i") as HTMLInputElement).value = "unknown";
+    (document.getElementById("f") as HTMLFormElement).requestSubmit();
+    await vi.waitFor(() => expect(results.textContent).toContain("地址搜尋服務暫時無法使用"));
+    results.querySelector<HTMLButtonElement>("[data-search-retry]")!.click();
+    await vi.waitFor(() => expect(onResult).toHaveBeenCalledWith(one));
+  });
+});
+
+it("destroy removes listeners and is safe to call twice", () => {
+  const { controller, results } = mount();
+  controller.destroy();
+  controller.destroy();
+  results.textContent = "detached owner";
+  document.body.click();
+  expect(results.textContent).toBe("detached owner");
+  (document.getElementById("i") as HTMLInputElement).value = "query";
+  document.getElementById("f")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  expect(searchPlaceOutcome).not.toHaveBeenCalled();
 });

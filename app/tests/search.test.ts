@@ -25,6 +25,17 @@ afterEach(() => {
   global.fetch = originalFetch;
 });
 
+function providerFetch(response: { ok: boolean; status?: number; json?: () => unknown | Promise<unknown> }) {
+  const external = vi.fn().mockResolvedValue(response);
+  global.fetch = vi.fn((url: string, init?: RequestInit) => {
+    if (String(url).includes("search-provider.json")) {
+      return Promise.resolve({ ok: true, json: async () => ({ url: "https://nominatim.openstreetmap.org/search" }) });
+    }
+    return external(url, init);
+  }) as unknown as typeof fetch;
+  return external;
+}
+
 describe("searchLocal", () => {
   it.each(["逢甲夜市", "東海大學", "清泉崗"])("驗收案例:「%s」精確命中本地地標,不需打 API", (query) => {
     const results = searchLocal(query, districts);
@@ -101,10 +112,10 @@ describe("searchNominatim", () => {
   it(
     "成功時解析 display_name/lon/lat",
     async () => {
-      global.fetch = vi.fn().mockResolvedValue({
+      providerFetch({
         ok: true,
         json: async () => [{ display_name: "某地標, 臺中市, 台灣", lon: "120.7", lat: "24.2" }],
-      }) as unknown as typeof fetch;
+      });
       const results = await searchNominatim("某地標");
       expect(results).toEqual([{ name: "某地標, 臺中市, 台灣", source: "nominatim", lon: 120.7, lat: 24.2 }]);
     },
@@ -114,7 +125,7 @@ describe("searchNominatim", () => {
   it(
     "HTTP 錯誤時拋錯(由 searchPlace 吸收,不外洩給呼叫端)",
     async () => {
-      global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503 }) as unknown as typeof fetch;
+      providerFetch({ ok: false, status: 503 });
       await expect(searchNominatim("x")).rejects.toThrow(/503/);
     },
     10000,
@@ -123,8 +134,7 @@ describe("searchNominatim", () => {
   it(
     "查詢字串正確帶上 countrycodes=tw 與台中 viewbox(避免搜到同名外縣市地點)",
     async () => {
-      const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => [] });
-      global.fetch = fetchMock as unknown as typeof fetch;
+      const fetchMock = providerFetch({ ok: true, json: async () => [] });
       await searchNominatim("測試");
       const calledUrl = new URL(fetchMock.mock.calls[0]![0] as string);
       expect(calledUrl.searchParams.get("countrycodes")).toBe("tw");
@@ -138,14 +148,14 @@ describe("searchNominatim", () => {
   it(
     "排除非有限經緯度",
     async () => {
-      global.fetch = vi.fn().mockResolvedValue({
+      providerFetch({
         ok: true,
         json: async () => [
           { display_name: "有效", lon: "120.7", lat: "24.2" },
           { display_name: "無效經度", lon: "NaN", lat: "24.2" },
           { display_name: "無效緯度", lon: "120.7", lat: "Infinity" },
         ],
-      }) as unknown as typeof fetch;
+      });
       await expect(searchNominatim("有限值測試")).resolves.toEqual([
         { name: "有效", source: "nominatim", lon: 120.7, lat: 24.2 },
       ]);
@@ -166,10 +176,10 @@ describe("searchPlace(本地優先,找不到才 fallback API)", () => {
   it(
     "本地找不到時呼叫 Nominatim,並排除臺中市界外結果",
     async () => {
-      global.fetch = vi.fn().mockResolvedValue({
+      providerFetch({
         ok: true,
         json: async () => [{ display_name: "遠方某地", lon: "121.0", lat: "25.0" }],
-      }) as unknown as typeof fetch;
+      });
       const results = await searchPlace("這個地名本地清單絕對沒有xyz", districts, zones);
       expect(results).toEqual([]);
     },
@@ -179,14 +189,14 @@ describe("searchPlace(本地優先,找不到才 fallback API)", () => {
   it(
     "只保留實際落在臺中市界內的外部結果",
     async () => {
-      global.fetch = vi.fn().mockResolvedValue({
+      providerFetch({
         ok: true,
         json: async () => [
           { display_name: "臺中市內", lon: "120.6849", lat: "24.1367" },
           { display_name: "bbox 內但市界外", lon: "120.41", lat: "24.49" },
           { display_name: "臺東長濱", lon: "121.451", lat: "23.315" },
         ],
-      }) as unknown as typeof fetch;
+      });
       const results = await searchPlace("外部邊界測試", districts, zones);
       expect(results).toEqual([{ name: "臺中市內", source: "nominatim", lon: 120.6849, lat: 24.1367 }]);
     },
@@ -196,7 +206,8 @@ describe("searchPlace(本地優先,找不到才 fallback API)", () => {
   it(
     "Nominatim 失敗時不拋錯,回傳空陣列",
     async () => {
-      global.fetch = vi.fn().mockRejectedValue(new Error("network down")) as unknown as typeof fetch;
+      const external = providerFetch({ ok: true, json: async () => [] });
+      external.mockRejectedValue(new Error("network down"));
       await expect(searchPlace("找不到的地名xyz", districts)).resolves.toEqual([]);
     },
     10000,
@@ -205,7 +216,7 @@ describe("searchPlace(本地優先,找不到才 fallback API)", () => {
 
 describe("searchPlaceOutcome", () => {
   it("503 是搜尋服務失敗", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+    providerFetch({ ok: false, status: 503 });
     try {
       expect(await searchPlaceOutcome("外部地址XYZ", districts, [])).toEqual({ status: "unavailable" });
     } finally {
@@ -216,7 +227,7 @@ describe("searchPlaceOutcome", () => {
   it.each([["非陣列 JSON", { unexpected: true }], ["完全無效的陣列 schema", [{ display_name: 42, lon: null, lat: {} }]]])(
     "%s 是搜尋服務失敗",
     async (_label, payload) => {
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => payload }));
+      providerFetch({ ok: true, json: async () => payload });
       try {
         expect(await searchPlaceOutcome("外部格式XYZ", districts, [])).toEqual({ status: "unavailable" });
       } finally {
@@ -226,10 +237,10 @@ describe("searchPlaceOutcome", () => {
   );
 
   it("有效陣列內的無效項目會丟棄,全部在市界外仍是查無", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => [
+    providerFetch({ ok: true, json: async () => [
       { display_name: "無效", lon: "NaN", lat: "24.2" },
       { display_name: "市界外", lon: "121.0", lat: "25.0" },
-    ] }));
+    ] });
     try {
       expect(await searchPlaceOutcome("外部邊界XYZ", districts, [])).toEqual({ status: "empty" });
     } finally {
@@ -237,21 +248,103 @@ describe("searchPlaceOutcome", () => {
     }
   });
 
-  it("8 秒逾時會中止請求並回傳服務失敗", async () => {
+  it("10 秒逾時會中止請求並回傳服務失敗", async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
       init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
     }));
-    vi.stubGlobal("fetch", fetchMock);
+    global.fetch = vi.fn((url: string, init?: RequestInit) => {
+      if (String(url).includes("search-provider.json")) {
+        return Promise.resolve({ ok: true, json: async () => ({ url: "https://nominatim.openstreetmap.org/search" }) });
+      }
+      return fetchMock(url, init);
+    }) as unknown as typeof fetch;
     try {
       const outcome = searchPlaceOutcome("逾時地址XYZ", districts, []);
       await vi.advanceTimersByTimeAsync(1_100);
-      await vi.advanceTimersByTimeAsync(8_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       await expect(outcome).resolves.toEqual({ status: "unavailable" });
       expect((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.signal?.aborted).toBe(true);
     } finally {
       vi.unstubAllGlobals();
       vi.useRealTimers();
     }
+  });
+});
+
+describe("external search lifecycle", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("cancels while queued without starting the cancelled provider request", async () => {
+    vi.useFakeTimers();
+    let finishFirst!: (value: unknown) => void;
+    const external = vi.fn()
+      .mockReturnValueOnce(new Promise((resolve) => { finishFirst = resolve; }))
+      .mockResolvedValue({ ok: true, json: async () => [] });
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      if (String(url).includes("search-provider.json")) {
+        return Promise.resolve({ ok: true, json: async () => ({ url: "https://provider.example/search" }) });
+      }
+      return external(url, init);
+    }));
+
+    const first = searchNominatim("queue-first");
+    await vi.advanceTimersByTimeAsync(0);
+    const controller = new AbortController();
+    const cancelled = searchNominatim("queue-cancelled", { signal: controller.signal });
+    const third = searchNominatim("queue-third");
+    controller.abort();
+    await expect(cancelled).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(external).toHaveBeenCalledTimes(1);
+    finishFirst({ ok: true, json: async () => [] });
+    await first;
+    await vi.advanceTimersByTimeAsync(1_100);
+    await third;
+    expect(external).toHaveBeenCalledTimes(2);
+    expect(new URL(external.mock.calls[1]![0]).searchParams.get("q")).toBe("queue-third");
+  });
+
+  it("reads runtime provider configuration on every submit and scopes cache by provider", async () => {
+    vi.useFakeTimers();
+    let endpoint = "https://first.example/search";
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("search-provider.json")) return { ok: true, json: async () => ({ url: endpoint }) };
+      calls.push(String(url));
+      return { ok: true, json: async () => [] };
+    }));
+
+    await searchNominatim("runtime-provider");
+    await searchNominatim("runtime-provider");
+    expect(calls).toHaveLength(1);
+    endpoint = "https://second.example/search";
+    const switched = searchNominatim("runtime-provider");
+    await vi.advanceTimersByTimeAsync(1_100);
+    await switched;
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain("second.example");
+  });
+
+  it("does not cache provider failures", async () => {
+    vi.useFakeTimers();
+    const external = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({ ok: true, json: async () => [] });
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      if (String(url).includes("search-provider.json")) {
+        return Promise.resolve({ ok: true, json: async () => ({ url: "https://failure-cache.example/search" }) });
+      }
+      return external(url, init);
+    }));
+
+    await expect(searchNominatim("failure-cache")).rejects.toThrow(/503/);
+    const retry = searchNominatim("failure-cache");
+    await vi.advanceTimersByTimeAsync(1_100);
+    await expect(retry).resolves.toEqual([]);
+    expect(external).toHaveBeenCalledTimes(2);
   });
 });

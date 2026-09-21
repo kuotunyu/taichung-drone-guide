@@ -360,7 +360,10 @@ export function buildSearchResultsHtml(query: string, results: SearchResult[]): 
 }
 
 export function buildSearchUnavailableHtml(): string {
-  return '<p class="muted">地址搜尋服務暫時無法使用,可重試或改用官方場域清單。</p>';
+  return (
+    '<p class="muted">地址搜尋服務暫時無法使用,可重試或改用官方場域清單。</p>' +
+    '<button type="button" class="ghost-action" data-search-retry>重試搜尋</button>'
+  );
 }
 
 export function buildViewButtonsHtml(): string {

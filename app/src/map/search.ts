@@ -42,7 +42,13 @@ function districtCenter(bounds: LngLatBounds): [number, number] {
 export type SearchOutcome =
   | { status: "ok"; results: SearchResult[] }
   | { status: "empty" }
-  | { status: "unavailable" };
+  | { status: "unavailable" }
+  | { status: "cancelled" };
+
+export interface SearchOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
 
 function normalizeSearchText(value: string): string {
   return value.trim().normalize("NFKC").replaceAll("台", "臺").toLowerCase();
@@ -94,56 +100,97 @@ export function searchLocal(
   return [...officialHits, ...landmarkHits, ...districtHits];
 }
 
-const NOMINATIM_ENDPOINT = "https://nominatim.openstreetmap.org/search";
 // 臺中市概略 bbox(見 schema.ts TAICHUNG_BBOX),用 viewbox+bounded 讓查無關鍵字時
 // 優先回傳臺中在地結果,而不是同名的外縣市/外國地點。
 const TAICHUNG_VIEWBOX = "120.4,24.5,121.5,23.9"; // left,top,right,bottom(lon,lat)
 
-let lastRequestAt = 0;
-/**
- * Nominatim usage policy 要求最多每秒 1 次請求,且瀏覽器端 fetch 無法自訂 User-Agent
- * (瀏覽器會強制覆蓋這個 header,這是 Fetch 規範的安全限制,不是我們沒做);改以瀏覽器
- * 自動附上的 Referer 讓 Nominatim 端可辨識來源,並嚴格遵守請求頻率上限作為補償。
- */
-async function throttle(): Promise<void> {
-  const elapsed = Date.now() - lastRequestAt;
-  const minInterval = 1100;
-  if (elapsed < minInterval) {
-    await new Promise((resolve) => setTimeout(resolve, minInterval - elapsed));
-  }
-  lastRequestAt = Date.now();
+const MIN_REQUEST_INTERVAL_MS = 1_100;
+const CACHE_TTL_MS = 5 * 60_000;
+const CACHE_LIMIT = 50;
+let queue: Promise<void> = Promise.resolve();
+let lastRequestAt = -Infinity;
+const cache = new Map<string, { expiresAt: number; results: SearchResult[] }>();
+
+function waitForSlot(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = (): void => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const now = Date.now();
+    const delay = now < lastRequestAt ? 0 : Math.max(0, MIN_REQUEST_INTERVAL_MS - (now - lastRequestAt));
+    const timer = setTimeout(finish, delay);
+    signal.addEventListener("abort", finish, { once: true });
+    if (signal.aborted) finish();
+  });
 }
 
-export async function searchNominatim(query: string): Promise<SearchResult[]> {
+export async function searchNominatim(query: string, options: SearchOptions = {}): Promise<SearchResult[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  await throttle();
-  const url = new URL(NOMINATIM_ENDPOINT);
-  url.searchParams.set("q", trimmed);
-  url.searchParams.set("format", "jsonv2");
-  url.searchParams.set("limit", "5");
-  url.searchParams.set("countrycodes", "tw");
-  url.searchParams.set("viewbox", TAICHUNG_VIEWBOX);
-  url.searchParams.set("bounded", "1");
-
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8_000);
-  try {
-    const response = await fetch(url.toString(), { signal: controller.signal });
+  const cancel = (): void => controller.abort();
+  options.signal?.addEventListener("abort", cancel, { once: true });
+  if (options.signal?.aborted) controller.abort();
+  const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? 10_000);
+
+  const stopped = new Promise<never>((_resolve, reject) => {
+    controller.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+  });
+
+  async function run(): Promise<SearchResult[]> {
+    if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+    const configResponse = await fetch(`${import.meta.env.BASE_URL}search-provider.json`, {
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (!configResponse.ok) throw new Error(`搜尋供應商設定讀取失敗(HTTP ${configResponse.status})`);
+    const config = await configResponse.json() as { url?: unknown };
+    if (typeof config.url !== "string" || !config.url) throw new Error("搜尋供應商未設定");
+    const url = new URL(config.url, window.location.href);
+    if (url.protocol !== "https:" && url.origin !== window.location.origin) throw new Error("搜尋供應商網址無效");
+    url.searchParams.set("q", trimmed);
+    url.searchParams.set("format", "jsonv2");
+    url.searchParams.set("limit", "5");
+    url.searchParams.set("countrycodes", "tw");
+    url.searchParams.set("viewbox", TAICHUNG_VIEWBOX);
+    url.searchParams.set("bounded", "1");
+    const key = url.toString();
+
+    for (const [entry, value] of cache) if (value.expiresAt <= Date.now()) cache.delete(entry);
+    const cached = cache.get(key);
+    if (cached) return cached.results.map((result) => ({ ...result }));
+    const now = Date.now();
+    if (now >= lastRequestAt && now - lastRequestAt < MIN_REQUEST_INTERVAL_MS) await waitForSlot(controller.signal);
+    if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+    lastRequestAt = Date.now();
+    const response = await fetch(key, { signal: controller.signal });
     if (!response.ok) throw new Error(`Nominatim 查詢失敗(HTTP ${response.status})`);
     const data: unknown = await response.json();
     if (!Array.isArray(data)) throw new Error("Nominatim 回應格式錯誤");
     if (data.length > 0 && !data.some(isValidNominatimItem)) throw new Error("Nominatim 回應格式錯誤");
-    return data
-      .filter(isValidNominatimItem)
-      .map((item) => ({
-        name: item.display_name,
-        source: "nominatim" as const,
-        lon: Number(item.lon),
-        lat: Number(item.lat),
-      }));
+    if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+    const results = data.filter(isValidNominatimItem).map((item) => ({
+      name: item.display_name,
+      source: "nominatim" as const,
+      lon: Number(item.lon),
+      lat: Number(item.lat),
+    }));
+    if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+    cache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, results });
+    return results.map((result) => ({ ...result }));
+  }
+
+  const predecessor = queue;
+  const work = predecessor.then(run);
+  const result = Promise.race([work, stopped]);
+  queue = predecessor.then(() => result, () => result).then(() => {}, () => {});
+  try {
+    return await result;
   } finally {
     clearTimeout(timeoutId);
+    options.signal?.removeEventListener("abort", cancel);
   }
 }
 
@@ -167,15 +214,20 @@ export async function searchPlaceOutcome(
   query: string,
   districts: DistrictFeature[],
   zones: OfficialZoneFeature[] = [],
+  options: SearchOptions = {},
 ): Promise<SearchOutcome> {
+  if (options.signal?.aborted) return { status: "cancelled" };
   if (!query.trim()) return { status: "empty" };
   const local = searchLocal(query, districts, zones);
   if (local.length > 0) return { status: "ok", results: local };
   try {
-    const external = await searchNominatim(query);
+    const external = await searchNominatim(query, options);
     const results = external.filter((result) => findMatchingFeatures([result.lon, result.lat], districts).length > 0);
     return results.length > 0 ? { status: "ok", results } : { status: "empty" };
-  } catch {
+  } catch (error) {
+    if (options.signal?.aborted || (error instanceof DOMException && error.name === "AbortError" && options.signal?.aborted)) {
+      return { status: "cancelled" };
+    }
     return { status: "unavailable" };
   }
 }
@@ -185,7 +237,8 @@ export async function searchPlace(
   query: string,
   districts: DistrictFeature[],
   zones: OfficialZoneFeature[] = [],
+  options: SearchOptions = {},
 ): Promise<SearchResult[]> {
-  const outcome = await searchPlaceOutcome(query, districts, zones);
+  const outcome = await searchPlaceOutcome(query, districts, zones, options);
   return outcome.status === "ok" ? outcome.results : [];
 }
