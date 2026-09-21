@@ -4,10 +4,18 @@
 import { getStorage, setStorage } from "./utils.ts";
 import type { DemoZone, OfficialContext, RiskInput, RiskResult } from "../types.ts";
 import type { RiskSuggestion } from "../sections/riskChecker.ts";
+import {
+  CHECKLIST_META_KEY,
+  clearChecklistSessionMeta,
+  loadChecklistSessionMeta,
+  saveChecklistSessionMeta,
+  type ChecklistSessionMeta,
+} from "./checklistSession.ts";
 
 export const STORAGE_KEYS = {
   theme: "taichung-drone-theme",
   checklist: "taichung-drone-checklist",
+  checklistMeta: CHECKLIST_META_KEY,
   map: "taichung-drone-map",
 } as const;
 
@@ -47,6 +55,7 @@ export interface AppState {
    */
   restoredDraftAt: string | null;
   checkedItems: Set<string>;
+  checklistMeta: ChecklistSessionMeta | null;
   /** 目前套用行政區/類型/風險篩選後的場域清單,供「匯出目前篩選 CSV」使用。 */
   filteredZones: DemoZone[];
   activeTable: TableKey;
@@ -63,6 +72,7 @@ export function createInitialState(): AppState {
     locationStale: false,
     restoredDraftAt: null,
     checkedItems: new Set(getStorage<string[]>(STORAGE_KEYS.checklist, [])),
+    checklistMeta: loadChecklistSessionMeta(),
     filteredZones: [],
     activeTable: "rules",
     table: {
@@ -73,8 +83,22 @@ export function createInitialState(): AppState {
   };
 }
 
-export function saveChecklist(state: AppState): void {
+export function saveChecklist(state: AppState, now = new Date()): void {
   setStorage(STORAGE_KEYS.checklist, Array.from(state.checkedItems));
+  const iso = now.toISOString();
+  state.checklistMeta = {
+    schemaVersion: 1,
+    startedAt: state.checklistMeta?.startedAt ?? iso,
+    updatedAt: iso,
+  };
+  saveChecklistSessionMeta(state.checklistMeta);
+}
+
+export function clearChecklist(state: AppState): void {
+  state.checkedItems = new Set();
+  state.checklistMeta = null;
+  setStorage(STORAGE_KEYS.checklist, []);
+  clearChecklistSessionMeta();
 }
 
 export function loadTheme(): "light" | "dark" {

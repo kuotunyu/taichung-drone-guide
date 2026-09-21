@@ -2,17 +2,18 @@
 // 驗證狀態初始化與持久化契約。STORAGE_KEYS 的字面值被使用者既存資料依賴——
 // key 一旦漂移,使用者已存的勾選/主題會靜默遺失,故整組釘死。
 import { beforeEach, describe, expect, it } from "vitest";
-import { createInitialState, loadTheme, saveChecklist, saveTheme, STORAGE_KEYS } from "../src/core/store.ts";
+import { clearChecklist, createInitialState, loadTheme, saveChecklist, saveTheme, STORAGE_KEYS } from "../src/core/store.ts";
 
 beforeEach(() => {
   localStorage.clear();
 });
 
 describe("STORAGE_KEYS 契約", () => {
-  it("三把 key 的字面值釘死", () => {
+  it("既有 key 保持不變並新增 checklist metadata key", () => {
     expect(STORAGE_KEYS).toEqual({
       theme: "taichung-drone-theme",
       checklist: "taichung-drone-checklist",
+      checklistMeta: "taichung-drone-checklist-meta",
       map: "taichung-drone-map",
     });
   });
@@ -37,6 +38,7 @@ describe("createInitialState", () => {
   it("從 localStorage 還原既有勾選", () => {
     localStorage.setItem(STORAGE_KEYS.checklist, JSON.stringify(["check-001", "check-002"]));
     expect(createInitialState().checkedItems).toEqual(new Set(["check-001", "check-002"]));
+    expect(createInitialState().checklistMeta).toBeNull();
   });
 
   it("勾選資料損毀(非合法 JSON)時落回空集合,不拋錯", () => {
@@ -53,6 +55,30 @@ describe("saveChecklist / 主題持久化", () => {
     saveChecklist(state);
     expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.checklist)!)).toEqual(["check-003"]);
     expect(createInitialState().checkedItems).toEqual(new Set(["check-003"]));
+  });
+
+  it("儲存勾選時同步保存真實 session metadata", () => {
+    const state = createInitialState();
+    state.checkedItems.add("check-003");
+    const now = new Date("2026-09-21T02:03:04.000Z");
+    saveChecklist(state, now);
+    expect(state.checklistMeta).toEqual({
+      schemaVersion: 1,
+      startedAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+    });
+    expect(createInitialState().checklistMeta).toEqual(state.checklistMeta);
+  });
+
+  it("開始新檢查會清除勾選與 metadata", () => {
+    const state = createInitialState();
+    state.checkedItems.add("check-003");
+    saveChecklist(state, new Date("2026-09-21T02:03:04.000Z"));
+    clearChecklist(state);
+    expect(state.checkedItems.size).toBe(0);
+    expect(state.checklistMeta).toBeNull();
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.checklist)!)).toEqual([]);
+    expect(localStorage.getItem(STORAGE_KEYS.checklistMeta)).toBeNull();
   });
 
   it("主題預設 light", () => {

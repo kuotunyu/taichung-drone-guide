@@ -2,6 +2,7 @@
 import { escapeHtml, groupBy } from "../core/utils.ts";
 import type { CsvColumn } from "../core/utils.ts";
 import type { ChecklistItem } from "../types.ts";
+import type { ChecklistSessionMeta } from "../core/checklistSession.ts";
 
 export function buildChecklistGroups(items: ChecklistItem[], checkedIds: Set<string>): string {
   const groups = groupBy(items, "category");
@@ -55,11 +56,14 @@ export const CHECKLIST_EXPORT_COLUMNS: CsvColumn[] = [
   { key: "required", label: "必要" },
   { key: "checked", label: "狀態" },
   { key: "riskIfMissing", label: "未完成風險" },
+  { key: "startedAt", label: "開始時間" },
+  { key: "updatedAt", label: "更新時間" },
 ];
 
 export function buildChecklistExportRows(
   items: ChecklistItem[],
   checkedIds: Set<string>,
+  meta: ChecklistSessionMeta | null = null,
 ): Record<string, string>[] {
   return items.map((item) => ({
     category: item.category,
@@ -67,5 +71,7 @@ export function buildChecklistExportRows(
     required: item.required ? "是" : "否",
     checked: checkedIds.has(item.id) ? "已完成" : "未完成",
     riskIfMissing: item.riskIfMissing,
+    startedAt: meta ? new Date(meta.startedAt).toLocaleString("zh-TW") : "未記錄",
+    updatedAt: meta ? new Date(meta.updatedAt).toLocaleString("zh-TW") : "未記錄",
   }));
 }

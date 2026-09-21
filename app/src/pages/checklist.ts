@@ -3,7 +3,8 @@
 // 完成,所以不需要再等 DOMContentLoaded。
 import { loadFooterSources, mountShell } from "../shell.ts";
 import { byId, downloadCsv, setHtml, setText } from "../core/dom.ts";
-import { createInitialState, saveChecklist, type AppState } from "../core/store.ts";
+import { clearChecklist, createInitialState, saveChecklist, type AppState } from "../core/store.ts";
+import { isPreviousDay } from "../core/checklistSession.ts";
 import { checklistItems } from "../data/content.ts";
 import {
   CHECKLIST_EXPORT_COLUMNS,
@@ -28,6 +29,17 @@ function renderSummary(): void {
   setText("checklistPercentText", summary.percentText);
   setText("checklistWarning", summary.warningText);
   renderGauge("checklistGauge", summary.percent, "完成率");
+  if (!state.checklistMeta) {
+    setText(
+      "checklistSessionTime",
+      state.checkedItems.size ? "已恢復先前勾選,未記錄檢查時間" : "尚未開始檢查",
+    );
+    return;
+  }
+  const started = new Date(state.checklistMeta.startedAt).toLocaleString("zh-TW");
+  const updated = new Date(state.checklistMeta.updatedAt).toLocaleString("zh-TW");
+  const previousDay = isPreviousDay(state.checklistMeta.updatedAt) ? " 這是先前日期的檢查紀錄." : "";
+  setText("checklistSessionTime", `開始: ${started}; 更新: ${updated}.${previousDay}`);
 }
 
 byId("checklistGroups").addEventListener("change", (event) => {
@@ -42,16 +54,27 @@ byId("checklistGroups").addEventListener("change", (event) => {
 });
 
 byId("resetChecklist").addEventListener("click", () => {
-  state.checkedItems = new Set();
-  saveChecklist(state);
+  (byId("resetChecklistConfirm") as HTMLElement).hidden = false;
+  byId("cancelResetChecklist").focus();
+});
+
+byId("cancelResetChecklist").addEventListener("click", () => {
+  (byId("resetChecklistConfirm") as HTMLElement).hidden = true;
+  byId("resetChecklist").focus();
+});
+
+byId("confirmResetChecklist").addEventListener("click", () => {
+  clearChecklist(state);
+  (byId("resetChecklistConfirm") as HTMLElement).hidden = true;
   renderChecklist();
   renderSummary();
+  byId("resetChecklist").focus();
 });
 
 byId("exportChecklist").addEventListener("click", () => {
   downloadCsv(
     "taichung-drone-checklist.csv",
-    buildChecklistExportRows(checklistItems, state.checkedItems),
+    buildChecklistExportRows(checklistItems, state.checkedItems, state.checklistMeta),
     CHECKLIST_EXPORT_COLUMNS,
   );
 });

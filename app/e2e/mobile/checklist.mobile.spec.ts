@@ -92,5 +92,16 @@ test("勾選之後完成率與必要項目數會更新(密度改動不影響既�
   await expect(page.locator("#checklistWarning")).not.toHaveText(warningBefore);
 
   await page.locator("#resetChecklist").tap();
+  await page.locator("#confirmResetChecklist").tap();
   await expect(percent).toHaveText("0% 完成");
+});
+
+test("新檢查確認區在手機可取消並保留勾選", async ({ page }) => {
+  await page.goto("/checklist");
+  const first = page.locator(".checklist-item").first();
+  await first.tap();
+  await page.locator("#resetChecklist").tap();
+  await expect(page.locator("#resetChecklistConfirm")).toBeVisible();
+  await page.locator("#cancelResetChecklist").tap();
+  await expect(first.locator("input")).toBeChecked();
 });

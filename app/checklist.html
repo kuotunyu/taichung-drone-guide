@@ -42,12 +42,19 @@
       <section class="section-shell" id="checklist">
         <div class="section-heading">
           <h2>飛行前 checklist</h2>
-          <p>勾選狀態會保存在 localStorage，可重設或匯出 CSV。</p>
+          <p>此瀏覽器會保存勾選狀態,可開始新的檢查或匯出 CSV。</p>
         </div>
         <div class="panel-grid">
           <div class="inline-actions">
-            <button type="button" class="ghost-action" id="resetChecklist">重設 checklist</button>
+            <button type="button" class="ghost-action" id="resetChecklist">開始新的檢查</button>
             <button type="button" class="ghost-action" id="exportChecklist">匯出 checklist CSV</button>
+          </div>
+          <div class="card" id="resetChecklistConfirm" hidden>
+            <p>開始新的檢查會清除本頁全部勾選.</p>
+            <div class="inline-actions">
+              <button type="button" class="ghost-action" id="cancelResetChecklist">取消</button>
+              <button type="button" class="primary-action" id="confirmResetChecklist">確認開始</button>
+            </div>
           </div>
           <div class="card checklist-summary">
             <div id="checklistGauge"></div>
@@ -55,6 +62,10 @@
               <h3 id="checklistPercentText">0% 完成</h3>
               <p id="checklistWarning">必要項目尚未完成。</p>
             </div>
+          </div>
+          <div class="card">
+            <p id="checklistSessionTime">尚未開始檢查</p>
+            <p>勾選只代表自我檢查紀錄,換地點或換日期應重新確認.</p>
           </div>
           <div class="checklist-groups" id="checklistGroups"></div>
         </div>
