@@ -11,6 +11,7 @@ import { buildDataStatusHtml } from "../panel.ts";
 
 export interface DataStatusDeps {
   element: HTMLElement;
+  sheetNotice: HTMLElement;
   zones: OfficialZoneCollection["metadata"];
   caa: CaaAirspaceCollection | null;
   /** 每次繪製都重新取:manifest 可能在 initMap 之後才到 */
@@ -20,10 +21,13 @@ export interface DataStatusDeps {
 
 export interface DataStatusController {
   refresh(): void;
+  setBasemapDegraded(value: boolean): void;
 }
 
 export function createDataStatusController(deps: DataStatusDeps): DataStatusController {
   const now = deps.now ?? (() => new Date());
+  const basemapNotice = "底圖暫時無法載入(可能是網路或 OpenFreeMap 服務問題);GPS 查詢與場域下拉不受影響,底圖恢復後會自動出現。";
+  let basemapDegraded = false;
 
   function refresh(): void {
     const manifest = deps.getManifest();
@@ -38,8 +42,22 @@ export function createDataStatusController(deps: DataStatusDeps): DataStatusCont
           }
         : null,
     });
+    if (basemapDegraded) {
+      const notice = document.createElement("span");
+      notice.className = "data-status-line";
+      notice.dataset.basemapNotice = "";
+      notice.textContent = basemapNotice;
+      deps.element.append(notice);
+    }
+    deps.sheetNotice.textContent = basemapDegraded ? basemapNotice : "";
+    deps.sheetNotice.hidden = !basemapDegraded;
+  }
+
+  function setBasemapDegraded(value: boolean): void {
+    basemapDegraded = value;
+    refresh();
   }
 
   refresh();
-  return { refresh };
+  return { refresh, setBasemapDegraded };
 }

@@ -30,14 +30,16 @@ const manifest = {
 
 function mount(getManifest: () => ZonesManifest | null, caaLayer: unknown = caa, now = new Date("2026-09-05T00:00:00Z")) {
   const element = document.createElement("div");
+  const sheetNotice = document.createElement("div");
   const controller = createDataStatusController({
     element,
+    sheetNotice,
     zones: zonesMeta,
     caa: caaLayer as never,
     getManifest,
     now: () => now,
   });
-  return { element, controller };
+  return { element, sheetNotice, controller };
 }
 
 describe("createDataStatusController", () => {
@@ -70,5 +72,30 @@ describe("createDataStatusController", () => {
   it("民航局圖層缺席時明說未載入", () => {
     const { element } = mount(() => manifest, null);
     expect(element.textContent).toContain("民航局空域圖層未載入");
+  });
+
+  it("底圖降級狀態同步兩處通知,重新繪製不重複,恢復後清除", () => {
+    const { element, sheetNotice, controller } = mount(() => manifest);
+
+    controller.setBasemapDegraded(true);
+    expect(element.querySelectorAll("[data-basemap-notice]")).toHaveLength(1);
+    expect(sheetNotice.hidden).toBe(false);
+    controller.refresh();
+    expect(element.querySelectorAll("[data-basemap-notice]")).toHaveLength(1);
+
+    controller.setBasemapDegraded(false);
+    expect(element.querySelector("[data-basemap-notice]")).toBeNull();
+    expect(sheetNotice.hidden).toBe(true);
+    expect(element.textContent).not.toContain("底圖暫時無法載入");
+  });
+
+  it("底圖恢復後仍保留民航局未載入警示", () => {
+    const { element, controller } = mount(() => manifest, null);
+
+    controller.setBasemapDegraded(true);
+    controller.setBasemapDegraded(false);
+
+    expect(element.textContent).toContain("民航局空域圖層未載入");
+    expect(element.textContent).not.toContain("底圖暫時無法載入");
   });
 });

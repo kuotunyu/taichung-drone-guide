@@ -2,6 +2,7 @@
 // 而且面板要明說底圖沒載到(docs/ROADMAP.md 第 6 節規則 5:不能靜默)。
 // 接手時整個地圖區都排在 style.load 之後,底圖掛掉就什麼都不會初始化(R2-P2-4)。
 import { expect, test } from "@playwright/test";
+import { MINIMAL_STYLE } from "./helpers/mocks.ts";
 
 test.describe.configure({ timeout: 120_000 });
 test.use({ geolocation: { longitude: 120.64059, latitude: 24.16261 }, permissions: ["geolocation"] });
@@ -50,3 +51,57 @@ test.describe("375×812", () => {
     await expect(notice).not.toContainText(/可以飛|合法/);
   });
 });
+
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "mobile", width: 390, height: 844 },
+] as const) {
+  test.describe(`${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test(`底圖樣式逾時後晚到:通知會隨 ${viewport.name} 恢復狀態清除`, async ({ page }) => {
+      let releaseStyle!: () => void;
+      const styleRelease = new Promise<void>((resolve) => {
+        releaseStyle = resolve;
+      });
+
+      await page.route("https://tiles.openfreemap.org/**", async (route) => {
+        if (route.request().url().includes("/fonts/")) {
+          return route.fulfill({ status: 200, contentType: "application/x-protobuf", body: Buffer.alloc(0) });
+        }
+        await styleRelease;
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(MINIMAL_STYLE) });
+      });
+      await page.route("https://s3.amazonaws.com/**", (route) => route.abort());
+      await page.goto("/");
+      await page.waitForSelector("#mapViewFilter [data-map-view]", { state: "attached", timeout: 15_000 });
+
+      const banner = page.locator("#mapDataStatus");
+      const sheetNotice = page.locator("#mapSheetNotice");
+      await expect(banner).not.toContainText("底圖暫時無法載入");
+      await page.screenshot({
+        path: `../docs/usability-review-2026-09-21-v2/implementation-evidence/W09-${viewport.name}-timeout-before.png`,
+        fullPage: false,
+      });
+
+      await expect(sheetNotice).toContainText("底圖暫時無法載入", { timeout: 15_000 });
+      await expect(sheetNotice).toBeVisible();
+      await expect(banner.locator("[data-basemap-notice]")).toHaveCount(1);
+      await page.screenshot({
+        path: `../docs/usability-review-2026-09-21-v2/implementation-evidence/W09-${viewport.name}-timeout-after.png`,
+        fullPage: false,
+      });
+
+      releaseStyle();
+      await page.waitForSelector("#mapLayerToggles input", { state: "attached", timeout: 15_000 });
+      await expect(sheetNotice).toBeHidden();
+      await expect(sheetNotice).toHaveText("");
+      await expect(banner).not.toContainText("底圖暫時無法載入");
+      await expect(banner.locator("[data-basemap-notice]")).toHaveCount(0);
+      await page.screenshot({
+        path: `../docs/usability-review-2026-09-21-v2/implementation-evidence/W09-${viewport.name}-recovered.png`,
+        fullPage: false,
+      });
+    });
+  });
+}

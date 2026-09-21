@@ -553,6 +553,7 @@ async function mountMap(data: MapData): Promise<void> {
 
   const dataStatus = createDataStatusController({
     element: byId("mapDataStatus"),
+    sheetNotice: byId("mapSheetNotice"),
     zones: zoneCollection.metadata,
     caa: caaCollection,
     getManifest: () => zonesManifest,
@@ -826,16 +827,9 @@ async function mountMap(data: MapData): Promise<void> {
   if (await style.timedOut) {
     // 第 6 節規則 5:不能靜默。底圖不是資料——GPS 判定與場域面板都還能用,要講清楚,
     // 不能讓使用者以為整個工具壞了,也不能讓空白地圖被讀成「這裡沒有限制」。
-    const basemapNotice = "底圖暫時無法載入(可能是網路或 OpenFreeMap 服務問題);GPS 查詢與場域下拉不受影響,底圖恢復後會自動出現。";
-    byId("mapDataStatus").insertAdjacentHTML("beforeend", `<span class="data-status-line">${basemapNotice}</span>`);
-    // 手機抽屜收成一行時 foot 看不到:同一句也寫進 body 頂端的通知槽(所有寬度),底圖真的到了再收掉(計畫 23)
-    const sheetNotice = byId("mapSheetNotice");
-    sheetNotice.textContent = basemapNotice;
-    sheetNotice.hidden = false;
-    void style.ready.then(() => {
-      sheetNotice.hidden = true;
-    });
+    dataStatus.setBasemapDegraded(true);
     await style.ready; // 真的到了再補 B 段;永遠不到就停在這裡,A 段已經可用
+    dataStatus.setBasemapDegraded(false);
   }
   perfMark("map:style-loaded");
   repaintMapLayers = addAllMapLayers(map, palette, {
