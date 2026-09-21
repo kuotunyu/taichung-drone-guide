@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { calculateRisk } from "../src/core/rules.ts";
 import {
+  buildConditionLevelText,
   buildInvalidRiskResult,
   buildOfficialContextHtml,
   buildRiskResult,
@@ -179,6 +180,12 @@ describe("buildRiskResult:有 context 時官方限制排在分數之前", () => 
     expect(html).toContain("禁止飛航");
     expect(html.indexOf("official-context")).toBeLessThan(html.indexOf("score-ring"));
     expect(html).toMatch(/^<section class="official-context"/);
+    expect(html).toContain("輸入條件提示分數");
+    expect(html).toContain("輸入條件提示等級:低");
+    expect(html).not.toContain("低風險");
+    expect(html).toContain('<span class="badge">輸入條件提示等級:低</span>');
+    expect(html).toContain("請先處理上方公告及適用條件");
+    expect(html.indexOf("官方限制")).toBeLessThan(html.indexOf("輸入條件提示分數"));
   });
 
   it("點座標的多項命中同樣排在分數之前", () => {
@@ -198,6 +205,13 @@ describe("buildRiskResult:有 context 時官方限制排在分數之前", () => 
     expect(html).toContain("請先修正上面標示的欄位");
     expect(html).not.toMatch(/可以飛|合法/);
     expect(buildInvalidRiskResult(null)).not.toContain("official-context");
+  });
+});
+
+describe("buildConditionLevelText", () => {
+  it("明確標示為輸入條件提示等級", () => {
+    expect(buildConditionLevelText("低")).toBe("輸入條件提示等級:低");
+    expect(buildConditionLevelText("中")).toBe("輸入條件提示等級:中");
   });
 });
 

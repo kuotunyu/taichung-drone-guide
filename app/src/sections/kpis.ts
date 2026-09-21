@@ -51,7 +51,7 @@ export function computeKpiCards(inputs: KpiInputs): KpiCard[] {
     { label: "飛行前檢查項目數", value: inputs.checklistCount },
     { label: "高風險情境數", value: highScenarios.length },
     { label: "需要官方查詢的情境數", value: officialScenarios.length },
-    { label: "使用者目前風險分數", value: riskScore },
+    { label: "輸入條件提示分數", value: riskScore },
   ];
 }
 

@@ -18,7 +18,7 @@ test("填寫任務條件送出後產生風險結果,hero 分數同步", async ({
 
   const scoreText = await page.locator("#riskResult .score-ring strong").innerText();
   expect(Number(scoreText)).toBeGreaterThan(0);
-  await expect(page.locator("#riskResult .badge").first()).toContainText("風險");
+  await expect(page.locator("#riskResult .badge").first()).toContainText("輸入條件提示等級:");
   await expect(page.locator("#riskResult")).toContainText("謹慎建議");
   await expect(page.locator("#riskResult")).toContainText("風險來源");
 

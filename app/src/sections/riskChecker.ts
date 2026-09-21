@@ -257,7 +257,11 @@ export function buildInvalidRiskResult(context?: OfficialContext | null): string
   return buildOfficialContextHtml(context) + RISK_INVALID_RESULT_HTML;
 }
 
-/** 第二個參數是後加的:不傳時輸出與 legacy 逐位元相同(sections.test.ts 的保真比對靠這點)。 */
+export function buildConditionLevelText(label: string): string {
+  return `輸入條件提示等級:${label}`;
+}
+
+/** 第二個參數是後加的:不傳 / 傳 null / 傳 undefined 必須保持同一種無官方 context 呈現。 */
 export function buildRiskResult(risk: RiskResult | null, officialContext?: OfficialContext | null): string {
   const official = buildOfficialContextHtml(officialContext);
   if (!risk) return official + EMPTY_RESULT_HTML;
@@ -284,11 +288,17 @@ export function buildRiskResult(risk: RiskResult | null, officialContext?: Offic
       ? '<details class="demo-zones"><summary>同區教學案例(不描述目前選定的場域)</summary>' +
         `<ul class="reason-list">${matchedItems}</ul></details>`
       : "<h3>相關 demo 場域提示</h3><ul class=\"reason-list\">" + matchedItems + "</ul>";
+  const conditionLevelClass = officialContext ? "badge" : badgeClass(risk.level.label);
+  const officialFirstNotice = officialContext
+    ? '<p class="notice">請先處理上方公告及適用條件</p>'
+    : "";
 
   return (
     official +
+    "<h3>輸入條件提示分數</h3>" +
     `<div class="score-ring" style="--score-deg:${risk.score * 3.6}deg"><strong>${risk.score}</strong></div>` +
-    `<p><span class="${badgeClass(risk.level.label)}">${risk.level.label}風險</span></p>` +
+    `<p><span class="${conditionLevelClass}">${escapeHtml(buildConditionLevelText(risk.level.label))}</span></p>` +
+    officialFirstNotice +
     '<h3>謹慎建議</h3><ul class="reason-list">' +
     risk.recommendations.map((item) => `<li>${escapeHtml(item)}</li>`).join("") +
     '</ul><h3>風險來源</h3><ul class="reason-list">' +

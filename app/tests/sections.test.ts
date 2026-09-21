@@ -243,7 +243,7 @@ describe("kpis(初始 + 風險送出後)", () => {
       scenarios: scenarioRows,
       lastRisk: null,
     });
-    expect(cards[5]).toEqual({ label: "使用者目前風險分數", value: NOT_EVALUATED });
+    expect(cards[5]).toEqual({ label: "輸入條件提示分數", value: NOT_EVALUATED });
     expect(heroRiskScore(null)).toBe(NOT_EVALUATED);
   });
 
@@ -271,11 +271,17 @@ describe("kpis(初始 + 風險送出後)", () => {
       scenarios: scenarioRows,
       lastRisk: risk,
     });
-    // 算過之後這一張卡仍與 legacy 逐位元相同——計畫 21 只改「未評估」那一格
-    expectKpiMatchesLegacyExceptOfficialCard(cards, fixture.afterRiskSubmit.kpiGrid);
+    // W02 明確把教學計分改標為「輸入條件提示分數」;只豁免這張並逐項斷言新語意。
+    expectKpiMatchesLegacyExceptOfficialCard(cards, fixture.afterRiskSubmit.kpiGrid, [5]);
+    expect(cards[5]).toEqual({ label: "輸入條件提示分數", value: risk.score });
     expect(String(heroRiskScore(risk))).toBe(fixture.afterRiskSubmit.heroRiskScore);
     expect(heroOfficialState(risk)).toBe(fixture.afterRiskSubmit.heroOfficialState);
-    expect(buildRiskResult(risk)).toBe(fixture.afterRiskSubmit.riskResult);
+    const renderedRisk = buildRiskResult(risk);
+    expect(renderedRisk).toContain("輸入條件提示分數");
+    expect(renderedRisk).toContain("輸入條件提示等級:");
+    expect(renderedRisk).not.toContain(`${risk.level.label}風險`);
+    expect(renderedRisk).toContain(`<strong>${risk.score}</strong>`);
+    expect(renderedRisk).toContain("風險來源");
 
     const insights = computeInsights({
       zones: demoZones,

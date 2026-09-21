@@ -51,7 +51,8 @@ async function expectDajia121(page: Page): Promise<void> {
   await expect(page.locator("#weightInput")).toHaveValue("249");
   await expect(page.locator("#altitudeInput")).toHaveValue("121");
   await expect(page.locator("#riskResult .score-ring strong")).toHaveText("30");
-  await expect(page.locator("#riskResult .badge").filter({ hasText: "風險" })).toHaveText("中風險");
+  await expect(page.locator("#riskResult .score-ring + p .badge")).toHaveText("輸入條件提示等級:中");
+  await expect(page.locator("#riskResult .score-ring + p .badge")).toHaveClass("badge");
   const official = page.locator("#riskResult .official-context");
   await expect(official).toContainText("中303 大甲淨水廠");
   await expect(official).toContainText("官方限制(已選場域資訊)");

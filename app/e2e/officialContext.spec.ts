@@ -66,7 +66,11 @@ test("手動勾人群讓分數上升、再取消讓分數掉到 0:禁止飛航�
   await page.locator("#riskForm button.primary-action").click();
 
   await expect(page.locator("#riskResult .score-ring strong")).toHaveText("0");
-  await expect(page.locator("#riskResult")).toContainText("低風險");
+  await expect(page.locator("#riskResult")).toContainText("輸入條件提示分數");
+  await expect(page.locator("#riskResult")).toContainText("輸入條件提示等級:低");
+  await expect(page.locator("#riskResult")).not.toContainText("低風險");
+  await expect(page.locator("#riskResult .score-ring + p .badge")).toHaveClass("badge");
+  await expect(page.locator("#riskResult")).toContainText("請先處理上方公告及適用條件");
   // 分數掉到 0,公告不動
   await expect(page.locator("#riskResult .official-context")).toContainText("中157 高美重要濕地");
   await expect(page.locator("#riskResult .official-context .badge")).toHaveText("禁止飛航");
