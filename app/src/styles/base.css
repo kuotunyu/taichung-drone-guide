@@ -582,6 +582,22 @@ summary {
   gap: 20px;
 }
 
+/* 測驗頁採單欄閱讀流；避免沿用風險檢查器的全站雙欄 panel-grid。 */
+.quiz-layout {
+  display: grid;
+  width: min(100%, 860px);
+  margin-inline: auto;
+  gap: 20px;
+}
+
+.quiz-layout > .inline-actions {
+  margin-top: 0;
+}
+
+.quiz-result {
+  scroll-margin-top: calc(var(--header-h) + 8px);
+}
+
 .quiz-question {
   padding-bottom: 18px;
   border-bottom: 1px solid var(--line);

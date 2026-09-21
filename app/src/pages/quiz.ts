@@ -41,6 +41,7 @@ function submitQuiz(event: SubmitEvent): void {
     return;
   }
   setHtml("quizResult", buildQuizResult(gradeQuiz(quizQuestions, answers)));
+  revealResult();
 }
 
 /** 捲到某一題並把焦點放在它的第一個選項。與風險檢查器的 revealRiskResult 同一套做法:
@@ -52,10 +53,18 @@ function revealQuestion(questionId: string): void {
   input?.focus({ preventScroll: true });
 }
 
+/** 完整評分後把結果帶進視窗並聚焦，讓鍵盤與讀屏使用者直接接續讀取結果。 */
+function revealResult(): void {
+  const result = byId("quizResult");
+  result.scrollIntoView({ block: "start", behavior: "auto" });
+  result.focus({ preventScroll: true });
+}
+
 byId("quizForm").addEventListener("submit", submitQuiz);
 byId("resetQuiz").addEventListener("click", () => {
   renderQuiz();
   setHtml("quizResult", QUIZ_EMPTY_RESULT_HTML);
+  revealQuestion(quizQuestions[0]!.id);
 });
 
 renderQuiz();

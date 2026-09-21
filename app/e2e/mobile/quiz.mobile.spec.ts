@@ -62,6 +62,8 @@ test("全部作答才給分數,分數格式不變", async ({ page }) => {
   await page.locator('#quizForm button[type="submit"]').click();
   await expect(page.locator("#quizResult h3")).toHaveText(/分數：\d+ \/ 10（\d+%）/);
   await expect(page.locator("#quizResult")).not.toContainText("沒有作答");
+  await expect(page.locator("#quizResult")).toBeFocused();
+  await expect(page.locator("#quizResult")).toBeInViewport();
 });
 
 test("補答之後再送出就給分數(漏答訊息不會卡住流程)", async ({ page }) => {
