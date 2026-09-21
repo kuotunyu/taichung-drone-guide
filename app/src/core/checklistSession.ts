@@ -57,6 +57,18 @@ export function clearChecklistSessionMeta(storage: ChecklistMetaStorage | null =
   }
 }
 
+export function touchChecklistSessionMeta(
+  current: ChecklistSessionMeta | null,
+  now = new Date(),
+): ChecklistSessionMeta {
+  const iso = now.toISOString();
+  return {
+    schemaVersion: 1,
+    startedAt: current?.startedAt ?? iso,
+    updatedAt: iso,
+  };
+}
+
 export function isPreviousDay(iso: string, now = new Date()): boolean {
   const then = new Date(iso);
   return (

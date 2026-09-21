@@ -9,6 +9,7 @@ import {
   clearChecklistSessionMeta,
   loadChecklistSessionMeta,
   saveChecklistSessionMeta,
+  touchChecklistSessionMeta,
   type ChecklistSessionMeta,
 } from "./checklistSession.ts";
 
@@ -56,6 +57,8 @@ export interface AppState {
   restoredDraftAt: string | null;
   checkedItems: Set<string>;
   checklistMeta: ChecklistSessionMeta | null;
+  /** 舊 checkedItems 存在但沒有 metadata；改動勾選時仍不可補寫今日時間。 */
+  checklistTimeUnknown: boolean;
   /** 目前套用行政區/類型/風險篩選後的場域清單,供「匯出目前篩選 CSV」使用。 */
   filteredZones: DemoZone[];
   activeTable: TableKey;
@@ -63,6 +66,8 @@ export interface AppState {
 }
 
 export function createInitialState(): AppState {
+  const checkedItems = new Set(getStorage<string[]>(STORAGE_KEYS.checklist, []));
+  const checklistMeta = loadChecklistSessionMeta();
   return {
     lastRisk: null,
     officialContext: null,
@@ -71,8 +76,9 @@ export function createInitialState(): AppState {
     riskStale: false,
     locationStale: false,
     restoredDraftAt: null,
-    checkedItems: new Set(getStorage<string[]>(STORAGE_KEYS.checklist, [])),
-    checklistMeta: loadChecklistSessionMeta(),
+    checkedItems,
+    checklistMeta,
+    checklistTimeUnknown: checkedItems.size > 0 && checklistMeta === null,
     filteredZones: [],
     activeTable: "rules",
     table: {
@@ -85,18 +91,15 @@ export function createInitialState(): AppState {
 
 export function saveChecklist(state: AppState, now = new Date()): void {
   setStorage(STORAGE_KEYS.checklist, Array.from(state.checkedItems));
-  const iso = now.toISOString();
-  state.checklistMeta = {
-    schemaVersion: 1,
-    startedAt: state.checklistMeta?.startedAt ?? iso,
-    updatedAt: iso,
-  };
+  if (state.checklistTimeUnknown) return;
+  state.checklistMeta = touchChecklistSessionMeta(state.checklistMeta, now);
   saveChecklistSessionMeta(state.checklistMeta);
 }
 
 export function clearChecklist(state: AppState): void {
   state.checkedItems = new Set();
   state.checklistMeta = null;
+  state.checklistTimeUnknown = false;
   setStorage(STORAGE_KEYS.checklist, []);
   clearChecklistSessionMeta();
 }

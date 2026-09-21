@@ -39,6 +39,19 @@ describe("createInitialState", () => {
     localStorage.setItem(STORAGE_KEYS.checklist, JSON.stringify(["check-001", "check-002"]));
     expect(createInitialState().checkedItems).toEqual(new Set(["check-001", "check-002"]));
     expect(createInitialState().checklistMeta).toBeNull();
+    expect(createInitialState().checklistTimeUnknown).toBe(true);
+  });
+
+  it("舊勾選沒有 metadata 時,改動後仍保持時間未知", () => {
+    localStorage.setItem(STORAGE_KEYS.checklist, JSON.stringify(["check-001", "check-002"]));
+    const state = createInitialState();
+    state.checkedItems.delete("check-002");
+    saveChecklist(state, new Date("2026-09-21T02:03:04.000Z"));
+    expect(state.checklistMeta).toBeNull();
+    expect(localStorage.getItem(STORAGE_KEYS.checklistMeta)).toBeNull();
+    const reloaded = createInitialState();
+    expect(reloaded.checkedItems).toEqual(new Set(["check-001"]));
+    expect(reloaded.checklistTimeUnknown).toBe(true);
   });
 
   it("勾選資料損毀(非合法 JSON)時落回空集合,不拋錯", () => {
@@ -79,6 +92,10 @@ describe("saveChecklist / 主題持久化", () => {
     expect(state.checklistMeta).toBeNull();
     expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.checklist)!)).toEqual([]);
     expect(localStorage.getItem(STORAGE_KEYS.checklistMeta)).toBeNull();
+    expect(state.checklistTimeUnknown).toBe(false);
+    state.checkedItems.add("check-004");
+    saveChecklist(state, new Date("2026-09-22T02:03:04.000Z"));
+    expect(state.checklistMeta?.startedAt).toBe("2026-09-22T02:03:04.000Z");
   });
 
   it("主題預設 light", () => {

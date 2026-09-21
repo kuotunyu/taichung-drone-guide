@@ -32,13 +32,13 @@ function renderSummary(): void {
   if (!state.checklistMeta) {
     setText(
       "checklistSessionTime",
-      state.checkedItems.size ? "已恢復先前勾選,未記錄檢查時間" : "尚未開始檢查",
+      state.checklistTimeUnknown ? "已恢復先前勾選,未記錄檢查時間" : "尚未開始檢查",
     );
     return;
   }
   const started = new Date(state.checklistMeta.startedAt).toLocaleString("zh-TW");
   const updated = new Date(state.checklistMeta.updatedAt).toLocaleString("zh-TW");
-  const previousDay = isPreviousDay(state.checklistMeta.updatedAt) ? " 這是先前日期的檢查紀錄." : "";
+  const previousDay = isPreviousDay(state.checklistMeta.startedAt) ? " 這是先前日期的檢查紀錄." : "";
   setText("checklistSessionTime", `開始: ${started}; 更新: ${updated}.${previousDay}`);
 }
 
