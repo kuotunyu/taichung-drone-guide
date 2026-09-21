@@ -75,6 +75,10 @@ test("舊勾選沒有 metadata 時保留勾選並明示時間未知", async ({ p
   await expect(page.locator('#checklistGroups input[data-check-id="check-001"]')).toBeChecked();
   await expect(page.locator("#checklistSessionTime")).toHaveText("已恢復先前勾選,未記錄檢查時間");
   await page.locator('#checklistGroups input[data-check-id="check-002"]').uncheck();
+  await page.locator('#checklistGroups input[data-check-id="check-001"]').uncheck();
+  await expect(page.locator("#checklistSessionTime")).toHaveText("尚未開始檢查");
+  await page.locator('#checklistGroups input[data-check-id="check-001"]').check();
+  await expect(page.locator("#checklistSessionTime")).toHaveText("已恢復先前勾選,未記錄檢查時間");
   await page.reload();
   await expect(page.locator('#checklistGroups input[data-check-id="check-001"]')).toBeChecked();
   await expect(page.locator('#checklistGroups input[data-check-id="check-002"]')).not.toBeChecked();

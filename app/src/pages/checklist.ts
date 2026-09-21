@@ -32,7 +32,9 @@ function renderSummary(): void {
   if (!state.checklistMeta) {
     setText(
       "checklistSessionTime",
-      state.checklistTimeUnknown ? "已恢復先前勾選,未記錄檢查時間" : "尚未開始檢查",
+      state.checklistTimeUnknown && state.checkedItems.size > 0
+        ? "已恢復先前勾選,未記錄檢查時間"
+        : "尚未開始檢查",
     );
     return;
   }

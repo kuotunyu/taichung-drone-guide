@@ -54,6 +54,20 @@ describe("createInitialState", () => {
     expect(reloaded.checklistTimeUnknown).toBe(true);
   });
 
+  it("舊勾選清到零仍保留 unknown provenance,稍後重勾不建立時間", () => {
+    localStorage.setItem(STORAGE_KEYS.checklist, JSON.stringify(["check-001"]));
+    const state = createInitialState();
+    state.checkedItems.clear();
+    saveChecklist(state, new Date("2026-09-21T02:03:04.000Z"));
+    expect(state.checklistTimeUnknown).toBe(true);
+    expect(state.checklistMeta).toBeNull();
+
+    state.checkedItems.add("check-002");
+    saveChecklist(state, new Date("2026-09-21T03:04:05.000Z"));
+    expect(state.checklistMeta).toBeNull();
+    expect(createInitialState().checklistTimeUnknown).toBe(true);
+  });
+
   it("勾選資料損毀(非合法 JSON)時落回空集合,不拋錯", () => {
     localStorage.setItem(STORAGE_KEYS.checklist, "{oops");
     expect(() => createInitialState()).not.toThrow();
