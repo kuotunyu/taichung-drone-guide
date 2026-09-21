@@ -2709,3 +2709,32 @@ td {
     font-weight: 700;
   }
 }
+
+/* I02：操作限制獨立於教學分數，維持醒目但不冒充官方禁止公告。 */
+.operation-reminders {
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.operation-reminders h3 {
+  margin-top: 0;
+}
+
+.operation-reminders__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-right: 0.5rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-weight: 800;
+}
+
+.operation-reminders li > span:not(.operation-reminders__icon) {
+  display: block;
+  margin-block: 0.35rem;
+}

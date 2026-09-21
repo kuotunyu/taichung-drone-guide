@@ -11,6 +11,7 @@ import { buildAllSources, mountShell, renderFooterSources } from "./shell.ts";
 
 import { byId, downloadCsv, fillSelect, setHtml } from "./core/dom.ts";
 import { calculateRisk } from "./core/rules.ts";
+import { getOperationReminders } from "./core/operationReminders.ts";
 import { unique } from "./core/utils.ts";
 import { itemsForPhase } from "./core/checklistPhase.ts";
 import { createInitialState, type AppState } from "./core/store.ts";
@@ -287,7 +288,8 @@ function renderKpisSection(): void {
 
 // ---- 風險檢查器 ----
 function renderRiskResultSection(): void {
-  setHtml("riskResult", buildRiskResult(state.lastRisk, state.officialContext));
+  const reminders = state.lastRiskInput ? getOperationReminders(state.lastRiskInput) : [];
+  setHtml("riskResult", buildRiskResult(state.lastRisk, state.officialContext, reminders));
   // 整個重畫會洗掉過期標記與「已恢復」;照目前的狀態補回去,任何重畫的入口都不會讓它們悄悄消失
   applyResultNotices();
 }

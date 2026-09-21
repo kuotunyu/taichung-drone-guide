@@ -9,6 +9,22 @@ import { installMapMocks } from "./helpers/mocks.ts";
 
 const STALE_TEXT = "條件已變更,請重新計算。下方仍是上一次的結果。";
 
+test("夜間欄位修改未重算時，提醒與分數維持上一次快照；重算後一起更新", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await page.locator("#riskForm button.primary-action").click();
+  await expect(page.locator("#riskResult .operation-reminders")).toHaveCount(0);
+
+  await page.locator("#nightInput").check();
+  await expect(page.locator("#riskResult .result-stale")).toBeVisible();
+  await expect(page.locator("#riskResult .score-ring strong")).toHaveText("0");
+  await expect(page.locator("#riskResult .operation-reminders")).toHaveCount(0);
+
+  await page.locator("#riskForm button.primary-action").click();
+  await expect(page.locator("#riskResult .score-ring strong")).toHaveText("20");
+  await expect(page.locator("#riskResult .operation-reminders")).toContainText("夜間操作原則受限制");
+});
+
 test("有結果之後改重量:提示待重新計算、分數環去色、KPI 與洞察不再說「目前」;重新產生後恢復", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");

@@ -2,7 +2,7 @@
 // 表單綁定在 bindEvents()(同步於 DOMContentLoaded),故本 spec 刻意「不等地圖就緒」——
 // 順便證明核心教學功能不依賴地圖初始化完成。
 import { expect, test } from "@playwright/test";
-import { installMapMocks } from "./helpers/mocks.ts";
+import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
 
 test("填寫任務條件送出後產生風險結果,hero 分數同步", async ({ page }) => {
   await installMapMocks(page);
@@ -144,4 +144,28 @@ test("桌機:沒有錯誤時,隱藏的欄位錯誤不佔任何高度", async ({ 
   expect(metrics.errorHeight, "隱藏時不佔高度").toBe(0);
   // 剩下的 3–4px 是 <input> 與 <select> 的邊框 / 內距差,不是幽靈 margin
   expect(Math.abs(metrics.weightLabelHeight - metrics.selectLabelHeight)).toBeLessThanOrEqual(5);
+});
+test("249g、40m、夜間仍是 20 分，但操作限制提醒先於教學分數", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  await page.locator("#mapZoneSelect").selectOption("中303");
+  await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
+  await page.locator("#nightInput").check();
+  await page.locator("#riskForm button.primary-action").click();
+
+  await expect(page.locator("#riskResult .score-ring strong")).toHaveText("20");
+  const reminders = page.locator("#riskResult .operation-reminders");
+  await expect(reminders).toContainText("夜間操作原則受限制");
+  await expect(reminders).toContainText("請先核對下列操作限制與適用例外；此分數僅整理輸入條件");
+  await expect(page.locator("#riskResult")).not.toContainText("風險較低");
+  const order = await page.locator("#riskResult").evaluate((result) => ({
+    official: Array.from(result.children).findIndex((node) => node.classList.contains("official-context")),
+    reminder: Array.from(result.children).findIndex((node) => node.classList.contains("operation-reminders")),
+    score: Array.from(result.children).findIndex(
+      (node) => node.matches("h3") && node.textContent === "輸入條件提示分數",
+    ),
+  }));
+  expect(order.official).toBeLessThan(order.reminder);
+  expect(order.reminder).toBeLessThan(order.score);
 });

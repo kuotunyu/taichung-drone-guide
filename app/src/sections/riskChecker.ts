@@ -3,6 +3,7 @@ import { badgeClass, escapeHtml } from "../core/utils.ts";
 import type { OfficialContext, OfficialContextEntry, RiskInput, RiskResult } from "../types.ts";
 import type { TaskDraftForm } from "../core/taskDraft.ts";
 import { CONDITIONAL_TIMING_NOTE, EVENT_TIMING_NOTE } from "../core/restrictionCopy.ts";
+import type { OperationReminder } from "../core/operationReminders.ts";
 
 export function readRiskInput(): RiskInput {
   return {
@@ -263,9 +264,34 @@ export function buildConditionLevelText(label: string): string {
 }
 
 /** 第二個參數是後加的:不傳 / 傳 null / 傳 undefined 必須保持同一種無官方 context 呈現。 */
-export function buildRiskResult(risk: RiskResult | null, officialContext?: OfficialContext | null): string {
+function buildOperationRemindersHtml(reminders: OperationReminder[]): string {
+  if (reminders.length === 0) return "";
+  return (
+    '<section class="operation-reminders" aria-labelledby="operationRemindersTitle">' +
+    '<h3 id="operationRemindersTitle">操作限制提醒</h3>' +
+    '<p class="notice">請先核對下列操作限制與適用例外；此分數僅整理輸入條件</p>' +
+    '<ul class="reason-list">' +
+    reminders
+      .map(
+        (item) =>
+          `<li><span class="operation-reminders__icon" aria-hidden="true">!</span><strong>${escapeHtml(item.title)}</strong>` +
+          `<span>${escapeHtml(item.detail)}</span> ` +
+          `<a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener">民航局操作規範</a></li>`,
+      )
+      .join("") +
+    "</ul></section>"
+  );
+}
+
+/** 第三個參數預設空陣列，保留既有呼叫與 legacy 結構相容性。 */
+export function buildRiskResult(
+  risk: RiskResult | null,
+  officialContext?: OfficialContext | null,
+  operationReminders: OperationReminder[] = [],
+): string {
   const official = buildOfficialContextHtml(officialContext);
   if (!risk) return official + EMPTY_RESULT_HTML;
+  const reminders = buildOperationRemindersHtml(operationReminders);
 
   const flags = [
     { label: "官方圖資", value: risk.flags.officialCheck ? "需進一步查詢官方資料" : "仍建議查詢" },
@@ -293,15 +319,24 @@ export function buildRiskResult(risk: RiskResult | null, officialContext?: Offic
   const officialFirstNotice = officialContext
     ? '<p class="notice">請先處理上方公告及適用條件</p>'
     : "";
+  const contextualAdvice = operationReminders.length
+    ? "請先核對上方操作限制與適用例外；此分數僅整理輸入條件。"
+    : officialContext
+      ? "請先核對上方官方限制與適用條件；此分數僅整理輸入條件。"
+      : null;
+  const recommendations = contextualAdvice
+    ? Array.from(new Set([contextualAdvice, ...risk.recommendations.slice(1)]))
+    : risk.recommendations;
 
   return (
     official +
+    reminders +
     "<h3>輸入條件提示分數</h3>" +
     `<div class="score-ring" style="--score-deg:${risk.score * 3.6}deg"><strong>${risk.score}</strong></div>` +
     `<p><span class="${conditionLevelClass}">${escapeHtml(buildConditionLevelText(risk.level.label))}</span></p>` +
     officialFirstNotice +
     '<h3>謹慎建議</h3><ul class="reason-list">' +
-    risk.recommendations.map((item) => `<li>${escapeHtml(item)}</li>`).join("") +
+    recommendations.map((item) => `<li>${escapeHtml(item)}</li>`).join("") +
     '</ul><h3>風險來源</h3><ul class="reason-list">' +
     risk.reasons
       .map((item) => `<li><strong>+${item.points}</strong> ${escapeHtml(item.reason)}</li>`)
