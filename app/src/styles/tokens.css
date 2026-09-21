@@ -1,11 +1,7 @@
-/* 由 scripts/consolidate-legacy-css.mjs 自 legacy css/style.css 的 3 組 :root 區塊
- * (line 1 / line 1255 / line 2554,以及對應的 dark 變體)程式化合併產生。
- * line 1 與 line 1255 定義同名變數,原始檔案靠 CSS cascade(後蓋前)生效——
- * 本檔已將「生效值」攤平合併,視覺輸出零回歸,但消除了重複宣告與死碼。
- *
- * ⚠️ 不要重跑 scripts/consolidate-legacy-css.mjs:該腳本自稱已封存且會「整檔覆寫」
- * src/styles/base.css,重跑會抹掉後續所有設計調整(見該檔開頭警語)。
- * 本檔自 2026-09-05 起亦含手工維護的圖例色塊,不再是純機械產出。
+/* A4 時從 legacy/css/style.css 的 :root 區塊合併而來。
+ * 本檔自 2026-09-05 起含手工維護的圖例色塊，不再由腳本生成。
+ * 舊 consolidate-legacy-css.mjs 已於 2026-09-20 移除；歷史實作保存在 Git，
+ * 勿重新生成並覆蓋後續設計。詳見 docs/history/2026-09-20-file-cleanup.md。
  */
 
 :root {

@@ -1,12 +1,12 @@
 # 臺中無人機飛行指南與風險檢查工具(舊版 / LEGACY)
 
-> ⚠️ **這份 README 描述的是舊版純前端站(根目錄的 `index.html` / `css/` / `js/`)。**
-> 目前實際維護與交付的版本在 [`app/`](app/README.md),資料 pipeline 在 [`pipeline/`](pipeline/)。
+> ⚠️ **這份 README 描述的是舊版純前端站(本 `legacy/` 目錄的 `index.html` / `css/` / `js/`)。**
+> 目前實際維護與交付的版本在 [`app/`](../app/README.md),資料 pipeline 在 [`pipeline/`](../pipeline/)。
 > 舊版保留作為歷史對照與保真測試的比對基準,**不再更新資料**——它裡面的處數、公告版次
 > 與地圖都停留在接手前的狀態。
 >
-> - 想開網站:看 [`如何開啟網站.md`](如何開啟網站.md)
-> - 想了解目前的架構與資料來源:看 [`app/README.md`](app/README.md)
+> - 想開網站:看 [`如何開啟網站.md`](../如何開啟網站.md)
+> - 想了解目前的架構與資料來源:看 [`app/README.md`](../app/README.md)
 > - 想知道資料是不是最新的:`cd pipeline && python check_freshness.py --all`
 
 這是一個純前端專題專案，主題為「臺中無人機飛行指南與風險檢查工具」。它的目的不是鼓勵飛行或替使用者判定合法性，而是把飛行前常見的法規提醒、場域風險、重量級距、checklist、情境評估與安全知識整理成一個可互動的教學 dashboard。

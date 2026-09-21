@@ -34,9 +34,9 @@
 **先讀哪一份**:
 
 - 只想看網站 → 上面那個網址
-- 要接手開發 → `docs/ROADMAP.md`(第 0 節三十秒版本、第 7 節接手健檢)
+- 要接手開發 → [專案總覽](docs/ROADMAP.md)，再看 [維護手冊](docs/MAINTENANCE.md)(環境、規則、驗證、備份)
 - 官方換公告要更新資料 → `docs/RUNBOOK-資料換期.md`
-- 想知道做過什麼、現況如何 → `docs/ACCEPTANCE.md`(第一節就是專案現況)
+- 想知道現況 → [專案總覽](docs/ROADMAP.md)；想查驗收證據 → [驗收索引](docs/ACCEPTANCE.md)(歷史全文另行封存)
 - 前端的技術細節 → `app/README.md`
 
 ## `legacy/` 是什麼,為什麼不刪
