@@ -92,7 +92,7 @@ import { featureBbox } from "./core/geo.ts";
 import { buildGpsPromptHtml, buildLegendHtml, buildSearchLocatedTitle, SEARCH_NEXT_STEP } from "./map/panel.ts";
 import { createMapSheet, MOBILE_QUERY } from "./map/sheet.ts";
 import { isNarrowViewport } from "./core/breakpoints.ts";
-import { createToolbarLayout } from "./map/controllers/toolbarLayout.ts";
+import { createToolbarLayout, TOOLBAR_COMPACT_QUERY } from "./map/controllers/toolbarLayout.ts";
 import { bindDetailsEscape } from "./map/controllers/moreMenu.ts";
 import { createPanelGroup, detailsPanel, type PanelGroupPanel } from "./map/controllers/panelGroup.ts";
 import { POINT_NO_HIT_SUBTITLE, SHEET_EMPTY_HTML } from "./map/hitList.ts";
@@ -660,6 +660,10 @@ async function mountMap(data: MapData): Promise<void> {
     viewNavigation?.abort();
     viewNavigation = null;
   };
+  const supersedeViewNavigation = (): void => {
+    cancelViewNavigation();
+    map.stop();
+  };
   map.on("movestart", (event) => {
     if (!("sheetLayout" in event && event.sheetLayout === true)) cancelViewNavigation();
   });
@@ -776,7 +780,7 @@ async function mountMap(data: MapData): Promise<void> {
     results: byId("mapSearchResults"),
     districtFeatures: districtCollection.features,
     officialZones: zoneCollection.features,
-    onSearchStart: cancelViewNavigation,
+    onSearchStart: supersedeViewNavigation,
     onResult: (result) => {
       if (result.source === "official-zone" && result.zoneId) {
         selectOfficialZone(result.zoneId);
@@ -842,7 +846,7 @@ async function mountMap(data: MapData): Promise<void> {
     setMarker: (point) => setGpsMarkerPoint(map, point),
     // 按下去的當下就有回應:手機抽屜寫「定位中…」並半開;結果或錯誤到了會把它換掉(計畫 23)
     onLocateStart: () => {
-      cancelViewNavigation();
+      supersedeViewNavigation();
       panelSource = { kind: "selected" };
       sheet.showGps();
       byId("gpsResult").innerHTML = '<p class="muted">定位中…</p>';
@@ -865,7 +869,7 @@ async function mountMap(data: MapData): Promise<void> {
   // 不是 display: none:#mapZoneSelect 是 514 處官方場域唯一的鍵盤 / 清單入口,
   // 藏掉等於手機使用者完全沒有辦法瀏覽場域(WCAG 2.1.1,見 toolbarLayout.ts 註解)。
   if (typeof window.matchMedia === "function") {
-    createToolbarLayout(window.matchMedia(MOBILE_QUERY), {
+    createToolbarLayout(window.matchMedia(TOOLBAR_COMPACT_QUERY), {
       anchor: document.querySelector(".map-toolbar__more")!,
       menuAnchor: byId("mapViewFilter"),
       items: [byId("mapPointSelect"), byId("mapZoneSelect"), byId("mapLevelFilter")],

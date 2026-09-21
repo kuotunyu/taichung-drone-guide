@@ -191,24 +191,12 @@ html {
      (工具列的 61%),一個空的輸入框佔掉六成——那正是使用者要我們消滅的無效空白,
      而且把右邊的下拉與篩選鈕推到 1,300px 外。1440 實測 490px,在上限之內不受影響,
      所以這條只在 >=1600px 生效。下拉是 width: 100%,會跟著一起收。 */
-  /* 下限 224px。placeholder「搜尋地標、行政區或地址」實測 198.44px + 左右內距 16px
-     = 214.44px,再留約 10px(4.5%)給不同機器的中文字型差異——這台機器的量測值
-     不是別人機器的保證。第一次寫 214 就是把 198.44 四捨五入成 198 再加 16,測試立刻
-     紅在「需要 198.44 > 可用 198」,差 0.44px(ROADMAP §5 計畫 19 記過同一種錯)。
-     原本是 160px,於是 1180 / 1024 / 900 三個寬度下提示文字被切成「搜尋地標、行政區或」
-     ——使用者 2026-09-08 在正式站截圖回報(他的瀏覽器縮放 150%,實際 CSS 寬度落在
-     1200-1280 這個臨界區間)。「地址」被切掉的後果不只是難看:使用者不會知道這個框
-     可以直接查地址。實測拉到 214 之後 1440/1280/820/375 完全不受影響,1180/1024/900
-     從截斷變完整,工具列在每個寬度都仍是 40px 單列、零水平溢出;代價是場域下拉在
-     1024 從 109 縮到 96px(它自己的下限),而它在那個寬度本來就已經在截字。 */
+  /* 下限同時容納完整 placeholder、16px 輸入內距、6px 間距與 52px 可見搜尋鈕。 */
   min-width: 282px;
   max-width: 618px;
   gap: 6px;
 }
-/* base.css 的 `input, select { min-height: 48px }` 是內文表單的尺度,元素選擇器一定贏
-   stage.css 的 height: 30px——min-height 會把 height 撐開。2026-09-07 實測搜尋框與兩個
-   下拉都是 48px,在 40px 的 bar 裡上下各凸 4px,使用者問「為什麼特別出來」。
-   同一類問題第五次(ROADMAP §6 規則 18)。 */
+/* 覆寫內文表單的 48px min-height；搜尋框在 52px 工具列內保持 44px 觸控高度。 */
 .map-toolbar__search input {
   width: auto;
   min-width: 0;
@@ -369,9 +357,9 @@ html {
   line-height: 1;
   white-space: nowrap;
 }
-#mapLevelFilter {
+.map-toolbar .map-filter-group--level {
   position: relative;
-  padding-top: 12px;
+  padding-top: 16px;
 }
 .map-toolbar .map-filter-group button,
 .map-toolbar__menu button {
@@ -841,6 +829,28 @@ html {
 @media (max-width: 1180px) {
   .map-stage {
     --sheet-w: 320px;
+  }
+}
+
+/* 工具列可用寬度還要扣掉桌機側欄；常見 1366px 筆電寬度以下收起低頻教學控制，不改變 820px 抽屜斷點。 */
+@media (max-width: 1366px) {
+  .map-toolbar__menu select {
+    width: 100%;
+    max-width: none;
+    flex: 1 1 auto;
+  }
+  .map-toolbar__menu .map-filter-group > .map-filter-group__label {
+    position: static;
+    display: block;
+    flex: 0 0 100%;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  .map-toolbar__menu .map-filter-group--level {
+    position: static;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-top: 0;
   }
 }
 

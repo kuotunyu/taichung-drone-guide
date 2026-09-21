@@ -9,6 +9,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
 import { jumpAndClick } from "./helpers/mapClick.ts";
+import { selectToolbarZone } from "./helpers/toolbar.ts";
 
 // 這個檔的每一條都要把首頁(含地圖)完整載入至少兩次,再加上帶入與送出——比其他 spec 固有地重。
 // 2026-09-10 前兩次跑(4 個 spec 一次、全套一次)都是同一種紅法:同機另有專案的 Playwright 與一個持續吃兩顆核心的 vite 在跑,
@@ -20,7 +21,7 @@ const RESTORED = /^已恢復本次任務\(更新於 \d{2}:\d{2}\)。$/;
 
 /** 選單帶入中303,把高度改成 121 送出:30 分中風險(121 m 單項 +30,Task 2 起帶入不再自動勾人群) */
 async function dajia121(page: Page): Promise<void> {
-  await page.locator("#mapZoneSelect").selectOption("中303");
+  await selectToolbarZone(page, "中303");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
   await expect(page.locator("#districtInput")).toHaveValue("大甲區");
   await page.locator("#altitudeInput").fill("121");
@@ -146,7 +147,7 @@ test("改了重量沒送出就離開:回來時重量是改過的、分數是上�
   await page.goto("/");
   await waitForAppReady(page);
 
-  await page.locator("#mapZoneSelect").selectOption("中303");
+  await selectToolbarZone(page, "中303");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
   await expect(page.locator("#riskResult .score-ring strong")).toHaveText("0");
   await page.locator("#weightInput").fill("2500");
@@ -176,7 +177,7 @@ test("改了行政區就離開:回來時官方限制仍在,「地點已變更」
   await page.goto("/");
   await waitForAppReady(page);
 
-  await page.locator("#mapZoneSelect").selectOption("中303");
+  await selectToolbarZone(page, "中303");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
   await page.locator("#districtInput").selectOption("西屯區");
   await expect(page.locator("#riskResult .official-context__stale")).toBeVisible();

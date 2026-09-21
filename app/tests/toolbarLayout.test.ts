@@ -1,6 +1,6 @@
 // 窄螢幕時工具列的下拉與等級篩選要搬進「⋯」選單,不是被藏掉(規格 §8)。
 import { describe, expect, it, vi } from "vitest";
-import { createToolbarLayout } from "../src/map/controllers/toolbarLayout.ts";
+import { createToolbarLayout, TOOLBAR_COMPACT_QUERY } from "../src/map/controllers/toolbarLayout.ts";
 
 function mount() {
   document.body.innerHTML = `
@@ -34,6 +34,9 @@ function fakeMql(matches: boolean) {
 }
 
 describe("createToolbarLayout", () => {
+  it("工具列收納斷點獨立於 820px 手機抽屜斷點", () => {
+    expect(TOOLBAR_COMPACT_QUERY).toBe("(max-width: 1366px)");
+  });
   it("寬螢幕:三個元素留在工具列、插在「⋯」之前", () => {
     const { items, anchor, menuAnchor, ids } = mount();
     createToolbarLayout(fakeMql(false), { anchor, menuAnchor, items });

@@ -16,6 +16,9 @@ export interface ToolbarLayoutDeps {
   items: readonly Element[];
 }
 
+/** 只控制地圖工具列收納；手機抽屜與導覽仍共用 820px 的 MOBILE_QUERY。 */
+export const TOOLBAR_COMPACT_QUERY = "(max-width: 1366px)";
+
 /** 立即套用一次,並在斷點變化時重排。回傳目前是否為窄螢幕(給測試與呼叫端確認)。 */
 export function createToolbarLayout(
   mql: { matches: boolean; addEventListener?(type: "change", handler: () => void): void },

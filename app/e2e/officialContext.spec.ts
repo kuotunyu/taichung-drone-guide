@@ -7,10 +7,11 @@
 import { expect, test } from "@playwright/test";
 import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
 import { jumpAndClick } from "./helpers/mapClick.ts";
+import { selectToolbarPoint, selectToolbarZone } from "./helpers/toolbar.ts";
 
 /** 選場域 → 確認側欄徽章 → 帶入。回傳帶入前側欄顯示的徽章文字。 */
 async function applyGaomei(page: import("@playwright/test").Page): Promise<void> {
-  await page.locator("#mapZoneSelect").selectOption("中157");
+  await selectToolbarZone(page, "中157");
   await expect(page.locator("#mapHitList")).toContainText("高美重要濕地");
   await expect(page.locator("#mapHitList .badge").first()).toHaveText("禁止飛航");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
@@ -180,8 +181,7 @@ test("帶入教學標記不會產生官方限制(demo 資料不能冒充公告)"
   await waitForAppReady(page);
 
   // 地標下拉走的是 data-apply-map-point 那條分流
-  const select = page.locator("#mapPointSelect");
-  await select.selectOption({ index: 1 });
+  await selectToolbarPoint(page, { index: 1 });
   await page.locator("#mapDetailPanel [data-apply-map-point]").first().click();
 
   await expect(page.locator("#riskResult .official-context")).toHaveCount(0);
@@ -198,7 +198,7 @@ test("選單帶入 中303:「已選場域資訊」,只有 1 項,並給出去點�
   await page.goto("/");
   await waitForAppReady(page);
 
-  await page.locator("#mapZoneSelect").selectOption("中303");
+  await selectToolbarZone(page, "中303");
   await expect(page.locator("#mapHitList")).toContainText("大甲淨水廠");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
 
@@ -265,7 +265,7 @@ test("點座標查詢之後改用選單選別的場域再帶入:回到「已選�
 
   await jumpAndClick(page, DAJIA, 15, [{ layer: "official-zones-fill", min: 1 }]);
   await expect(page.locator("#mapHitList details.hit")).toHaveCount(2);
-  await page.locator("#mapZoneSelect").selectOption("中157");
+  await selectToolbarZone(page, "中157");
   await expect(page.locator("#mapHitList")).toContainText("高美重要濕地");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
 
@@ -279,7 +279,7 @@ test("演習期間的場域:說「時段狀態待確認」,不寫成已解除也
   await page.goto("/");
   await waitForAppReady(page);
 
-  await page.locator("#mapZoneSelect").selectOption("中509-1");
+  await selectToolbarZone(page, "中509-1");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
 
   const official = page.locator("#riskResult .official-context");
@@ -293,7 +293,7 @@ test("帶入 中303:不勾人群、分數 0;鎮瀾宮只在收合的「同區教
   await page.goto("/");
   await waitForAppReady(page);
 
-  await page.locator("#mapZoneSelect").selectOption("中303");
+  await selectToolbarZone(page, "中303");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
 
   // 2026-09-10 改前:人群被自動勾起、25 分中風險
@@ -317,7 +317,7 @@ test("帶入名稱有線索的場域:「建議確認」但不勾;使用者自己
   await page.goto("/");
   await waitForAppReady(page);
 
-  await page.locator("#mapZoneSelect").selectOption("高鐵-臺中");
+  await selectToolbarZone(page, "高鐵-臺中");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
 
   const roadLabel = page.locator("label", { has: page.locator("#roadInput") });
@@ -343,7 +343,7 @@ test("帶入後表單的列不被右側結果撐開(桌機並排版面)", async 
   await page.goto("/");
   await waitForAppReady(page);
 
-  await page.locator("#mapZoneSelect").selectOption("中303");
+  await selectToolbarZone(page, "中303");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
   await expect(page.locator("#riskResult .official-context")).toBeVisible();
 

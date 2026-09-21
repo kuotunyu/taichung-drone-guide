@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
 import { jumpAndClick } from "./helpers/mapClick.ts";
 import { seriousViolations } from "./helpers/axe.ts";
+import { selectToolbarZone } from "./helpers/toolbar.ts";
 
 // axe 對整頁跑完 wcag2a/2aa/21a/21aa 全部規則,單獨跑約 6 秒(計畫 20 之前首頁有 12 個
 // 區塊含資料表數百列,現在是 7 個區塊,資料表在 /tables);
@@ -105,7 +106,7 @@ test("帶入官方場域後的結果區無 critical/serious 違規(深淺兩色)
   await page.goto("/");
   await waitForAppReady(page);
 
-  await page.locator("#mapZoneSelect").selectOption("中157");
+  await selectToolbarZone(page, "中157");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
   await expect(page.locator("#riskResult .official-context")).toBeVisible();
 
@@ -141,7 +142,7 @@ test("演習期間「時段狀態待確認」註記無 critical/serious 違規(�
   await page.goto("/");
   await waitForAppReady(page);
 
-  await page.locator("#mapZoneSelect").selectOption("中509-1");
+  await selectToolbarZone(page, "中509-1");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
   await expect(page.locator("#riskResult .official-context__timing")).toBeVisible();
 
@@ -157,7 +158,7 @@ test("帶入後的「建議確認」與同區教學案例收合區塊無 critica
   await page.goto("/");
   await waitForAppReady(page);
 
-  await page.locator("#mapZoneSelect").selectOption("高鐵-臺中");
+  await selectToolbarZone(page, "高鐵-臺中");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
   await expect(page.locator(".field-suggestion")).toBeVisible();
   await expect(page.locator("#riskSuggestionNote")).toBeVisible();
@@ -175,7 +176,7 @@ test("結果過期與地點過期的提示無 critical/serious 違規(深淺兩�
   await page.goto("/");
   await waitForAppReady(page);
 
-  await page.locator("#mapZoneSelect").selectOption("中157");
+  await selectToolbarZone(page, "中157");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
   await page.locator("#districtInput").selectOption("西屯區");
   await expect(page.locator("#riskResult .result-stale")).toBeVisible();
@@ -193,7 +194,7 @@ test("從其他頁面回來後的「已恢復本次任務」無 critical/serious
   await page.goto("/");
   await waitForAppReady(page);
 
-  await page.locator("#mapZoneSelect").selectOption("中157");
+  await selectToolbarZone(page, "中157");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
   await page.locator(".quick-nav a", { hasText: "法規" }).click();
   await expect(page).toHaveURL(/\/rules$/);

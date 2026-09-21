@@ -3,6 +3,7 @@
 // 接手時整個地圖區都排在 style.load 之後,底圖掛掉就什麼都不會初始化(R2-P2-4)。
 import { expect, test } from "@playwright/test";
 import { MINIMAL_STYLE } from "./helpers/mocks.ts";
+import { selectToolbarZone } from "./helpers/toolbar.ts";
 
 test.describe.configure({ timeout: 120_000 });
 test.use({ geolocation: { longitude: 120.64059, latitude: 24.16261 }, permissions: ["geolocation"] });
@@ -21,7 +22,7 @@ test("底圖抓不到:面板明說,GPS 與場域下拉仍可查", async ({ page 
   await expect(page.locator("#gpsResult")).toContainText("臺中國家歌劇院", { timeout: 15_000 });
 
   // 場域下拉照常開面板
-  await page.locator("#mapZoneSelect").selectOption("中1");
+  await selectToolbarZone(page, "中1");
   await expect(page.locator("#mapDetailPanel")).toContainText("臺中國家歌劇院");
 
   // 規則 5:8 秒逾時之後要明說底圖沒載到

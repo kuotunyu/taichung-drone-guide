@@ -4,6 +4,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
+import { selectToolbarZone } from "./helpers/toolbar.ts";
 
 test("側欄三段式:head / body / foot 是 #mapDetailPanel 的直接子節點,圖例與開關在浮窗裡", async ({ page }) => {
   await installMapMocks(page);
@@ -25,7 +26,7 @@ test("選了場域之後 head / foot 仍在,資料狀態一行摘要含版次", 
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
-  await page.selectOption("#mapZoneSelect", "中1");
+  await selectToolbarZone(page, "中1");
   // 計畫 19:head 標題是地點,名稱在清單裡(中1 的 district 是西屯區,對交付資料查證過)
   await expect(page.locator("#mapSheetTitle")).toHaveText("西屯區");
   await expect(page.locator("#mapHitList")).toContainText("臺中國家歌劇院");
@@ -108,7 +109,7 @@ test("側欄:黃區的長內容不重疊,foot 永遠在視窗內", async ({ page
     return opt instanceof HTMLOptionElement ? opt.value : null;
   });
   expect(value, "找不到民航局黃區那筆場域").not.toBeNull();
-  await page.selectOption("#mapZoneSelect", value as string);
+  await selectToolbarZone(page, value as string);
   await expect(page.locator("#mapHitList")).toContainText("龍井區");
   const result = await page.evaluate(() => {
     const body = document.getElementById("mapHitList")!;

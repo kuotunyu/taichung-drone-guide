@@ -85,32 +85,59 @@ test("812×375 橫向:縮放鈕收起,ⓘ 在工具列與抽屜之間、點得�
 // 計畫 23 Task 7:署名要等 style 載完才有字,出現時 MapLibre 右下角容器長大、左上角移動,Lighthouse 算成版面位移
 // (CLS 0.006 → 0.051,layout-shifts 稽核指名這個容器)。平常用看不出來——容器透明、縮放鈕沒動——所以要有一條守著(規則 19)。
 test("署名出現時舞台內沒有版面位移(CLS)", async ({ page }) => {
-  await page.addInitScript(() => {
-    const w = window as unknown as { __stageShift: number };
+  await installMapMocks(page);
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("https://tiles.openfreemap.org/**", async (route) => {
+    if (route.request().url().includes("/fonts/")) {
+      return route.fulfill({ status: 200, contentType: "application/x-protobuf", body: Buffer.alloc(0) });
+    }
+    await gate;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(MINIMAL_STYLE) });
+  });
+  await page.goto("/");
+  await page.locator("#map canvas").waitFor();
+  const attrib = page.locator(ATTRIB);
+  await expect(attrib).not.toHaveClass(/maplibregl-compact-show/);
+  // 先完成舞台與 CSS 初始化,再單獨量 style 到齊、署名出現的轉換。
+  // buffered:true + addInitScript 會混入整頁開機位移,無法歸因到署名。
+  await expect(page.locator(".map-stage")).toHaveCSS("position", "relative");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    const w = window as unknown as { __stageShift: number; __finishStageShift: () => number };
     w.__stageShift = 0;
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as unknown as {
+    const accumulate = (entries: PerformanceEntry[]) => {
+      for (const entry of entries as unknown as {
         value: number;
         hadRecentInput: boolean;
         sources?: { node?: Node | null }[];
       }[]) {
         if (entry.hadRecentInput) continue;
         const inStage = (entry.sources ?? []).some((source) => {
-          // 文字節點沒有 closest,取它的父元素
           const el = source.node instanceof Element ? source.node : source.node?.parentElement;
           return Boolean(el?.closest(".map-stage"));
         });
         if (inStage) w.__stageShift += entry.value;
       }
-    }).observe({ type: "layout-shift", buffered: true });
+    };
+    const observer = new PerformanceObserver((list) => accumulate(list.getEntries()));
+    observer.observe({ type: "layout-shift", buffered: false });
+    w.__finishStageShift = () => {
+      accumulate(observer.takeRecords());
+      observer.disconnect();
+      return w.__stageShift;
+    };
   });
-  await installMapMocks(page);
-  await page.goto("/");
-  await expect(page.locator(ATTRIB)).toHaveClass(/maplibregl-compact-show/);
+  release();
+  await expect(attrib).toHaveClass(/maplibregl-compact-show/);
+  await expect(attrib.locator(".maplibregl-ctrl-attrib-inner")).toContainText("OpenStreetMap");
   await waitForAppReady(page);
-  await page.waitForTimeout(500);
-  const shift = await page.evaluate(() => (window as unknown as { __stageShift: number }).__stageShift);
-  expect(shift, "舞台內的 layout shift 總和").toBeLessThan(0.001);
+  const shift = await page.evaluate(async () => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    return (window as unknown as { __finishStageShift: () => number }).__finishStageShift();
+  });
+  expect(shift, "署名載入轉換的舞台內 layout shift 總和").toBeLessThan(0.001);
 });
 
 // 計畫 25 Task 3(W00 新發現):底圖樣式載入完成前先點一下地圖(手機上很常見),舊版的 collapse()

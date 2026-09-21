@@ -107,8 +107,10 @@ test("GPS start cancels a pending preset before permission settles", async ({ pa
     const map = (window as unknown as { __taichungMap: LibreMap }).__taichungMap;
     return { center: map.getCenter().toArray(), zoom: map.getZoom() };
   });
-  await page.evaluate(() => document.querySelector<HTMLButtonElement>('[data-map-view="mountain"]')!.click());
-  await page.locator("#gpsLocateButton").click();
+  await page.evaluate(() => {
+    document.querySelector<HTMLButtonElement>('[data-map-view="mountain"]')!.click();
+    document.querySelector<HTMLButtonElement>("#gpsLocateButton")!.click();
+  });
   await expect(page.locator("#gpsResult")).toContainText("定位中");
   await page.waitForFunction(() => document.querySelector("#mapDetailPanel")!.getAnimations().length === 0);
   const after = await page.evaluate(async () => {
@@ -119,6 +121,39 @@ test("GPS start cancels a pending preset before permission settles", async ({ pa
   expect(after.moving).toBe(false);
   expect(after.center).toEqual(before.center);
   expect(after.zoom).toBeCloseTo(before.zoom, 6);
+});
+
+test("GPS start stops an active preset at the cancellation camera", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: { getCurrentPosition: () => undefined },
+    });
+  });
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+  await expectViewCamera(page, "all");
+  await page.locator("#mapSheetToggle").click();
+  await page.locator("#mapDetailPanel").evaluate(async element => { await Promise.all(element.getAnimations().map(animation => animation.finished)); });
+  await page.evaluate(() => document.querySelector<HTMLButtonElement>('[data-map-view="mountain"]')!.click());
+  await page.waitForFunction(() => (window as unknown as { __taichungMap: LibreMap }).__taichungMap.isMoving());
+  const atCancellation = await page.evaluate(() => {
+    const map = (window as unknown as { __taichungMap: LibreMap }).__taichungMap;
+    document.querySelector<HTMLButtonElement>("#gpsLocateButton")!.click();
+    return { center: map.getCenter().toArray(), zoom: map.getZoom() };
+  });
+  await expect(page.locator("#gpsResult")).toContainText("定位中");
+  await page.waitForFunction(() => document.querySelector("#mapDetailPanel")!.getAnimations().length === 0);
+  const after = await page.evaluate(async () => {
+    const map = (window as unknown as { __taichungMap: LibreMap }).__taichungMap;
+    for (let index = 0; index < 4; index++) await new Promise(requestAnimationFrame);
+    return { center: map.getCenter().toArray(), zoom: map.getZoom(), moving: map.isMoving() };
+  });
+  expect(after.moving).toBe(false);
+  expect(after.center).toEqual(atCancellation.center);
+  expect(after.zoom).toBeCloseTo(atCancellation.zoom, 6);
 });
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {

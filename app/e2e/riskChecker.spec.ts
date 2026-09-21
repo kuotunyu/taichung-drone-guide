@@ -3,6 +3,7 @@
 // 順便證明核心教學功能不依賴地圖初始化完成。
 import { expect, test } from "@playwright/test";
 import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
+import { selectToolbarZone } from "./helpers/toolbar.ts";
 
 test("填寫任務條件送出後產生風險結果,hero 分數同步", async ({ page }) => {
   await installMapMocks(page);
@@ -149,7 +150,7 @@ test("249g、40m、夜間仍是 20 分，但操作限制提醒先於教學分數
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
-  await page.locator("#mapZoneSelect").selectOption("中303");
+  await selectToolbarZone(page, "中303");
   await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
   await page.locator("#nightInput").check();
   await page.locator("#riskForm button.primary-action").click();
