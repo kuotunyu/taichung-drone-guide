@@ -3,6 +3,7 @@ import { countBy, escapeHtml, toEntries, type ChartEntry } from "../core/utils.t
 import { riskRank, valueDesc } from "../core/sortHelpers.ts";
 import type { ChecklistItem, DemoZone, DroneRule, RiskResult } from "../types.ts";
 import type { ScenarioRow } from "./scenarios.ts";
+import { itemsForPhase } from "../core/checklistPhase.ts";
 
 function topEntry(entries: ChartEntry[]): ChartEntry {
   return entries.slice().sort(valueDesc)[0] ?? { label: "", value: 0 };
@@ -22,7 +23,7 @@ export interface InsightInputs {
 }
 
 export function computeInsights(inputs: InsightInputs): string[] {
-  const missingRequired = inputs.checklistItems.filter(
+  const missingRequired = itemsForPhase(inputs.checklistItems, "preflight").filter(
     (item) => item.required && !inputs.checkedIds.has(item.id),
   );
   const topZoneType = topEntry(
@@ -49,7 +50,7 @@ export function computeInsights(inputs: InsightInputs): string[] {
     `高風險 demo 場域最多的類型是「${topZoneType.label || "無"}」，共 ${topZoneType.value || 0} 筆。`,
     `demo 場域數量最多的行政區是「${topDistrict.label || "無"}」，共 ${topDistrict.value || 0} 筆。`,
     `高風險情境最常出現在「${highPurpose.label || "無"}」用途。`,
-    `目前 checklist 還有 ${missingRequired.length} 個必要項目未完成。`,
+    `目前 checklist 還有 ${missingRequired.length} 個起飛前必要項目未完成。`,
     `法規提醒最常出現的分類是「${topRuleCategory.label || "無"}」。`,
     `demo 場域中有 ${officialRatio}% 被標記為需要官方查詢。`,
     currentRisk,

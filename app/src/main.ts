@@ -12,6 +12,7 @@ import { buildAllSources, mountShell, renderFooterSources } from "./shell.ts";
 import { byId, downloadCsv, fillSelect, setHtml } from "./core/dom.ts";
 import { calculateRisk } from "./core/rules.ts";
 import { unique } from "./core/utils.ts";
+import { itemsForPhase } from "./core/checklistPhase.ts";
 import { createInitialState, type AppState } from "./core/store.ts";
 import {
   checklistItems,
@@ -261,7 +262,7 @@ function renderAll(): void {
 // 三個 id 掛在對應的 KPI 卡上(計畫 18:地圖標題塊的五個數字方塊併進來):
 // 部署驗證第 11 項讀 #zoneCount、smoke 讀 #checklistCount 與 #heroRiskScore。
 // computeKpiCards 的順序:0 法規提醒 / 1 官方禁限區 / 2 檢查項目 / 3 高風險情境 /
-// 4 需官方查詢情境 / 5 使用者風險分數。
+// 4 需官方查詢情境 / 5 輸入條件提示分數。
 const KPI_CARD_IDS: Record<number, string> = { 1: "zoneCount", 2: "checklistCount", 5: "heroRiskScore" };
 
 function renderKpisSection(): void {
@@ -269,7 +270,7 @@ function renderKpisSection(): void {
     rulesCount: droneRules.length,
     officialZoneCount: officialZoneCountValue(),
     officialZoneLabel: officialZoneCountLabel(),
-    checklistCount: checklistItems.length,
+    checklistCount: itemsForPhase(checklistItems, "preflight").length,
     scenarios: scenarioRows,
     lastRisk: state.lastRisk,
     riskStale: state.riskStale,

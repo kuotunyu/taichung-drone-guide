@@ -4,7 +4,7 @@ import type { OfficialContext, RiskResult } from "../types.ts";
 import type { ScenarioRow } from "./scenarios.ts";
 
 /**
- * 計畫 21(U03):還沒算過風險時,「使用者目前風險分數」顯示這個字串而不是 0。
+ * 計畫 21(U03):還沒算過風險時,「輸入條件提示分數」顯示這個字串而不是 0。
  * legacy 顯示 0,而 0 在同一張卡上與「真的算出 0 分」長得一模一樣——把「未知」
  * 呈現成「最安全」。這是評估 U03 指出的問題的一部分,不是版面偏好。
  */
@@ -12,7 +12,7 @@ export const NOT_EVALUATED = "尚未評估";
 
 /**
  * 計畫 22(A08):有結果,但表單已經改過、還沒重新計算。那個分數不是「目前」的分數——
- * 卡片標題寫的是「使用者目前風險分數」,繼續印舊分數就是把舊結果當成目前的結果。
+ * 卡片標題寫的是「輸入條件提示分數」,繼續印舊分數就是把舊結果當成目前的結果。
  */
 export const RISK_STALE = "待重新計算";
 
@@ -21,7 +21,7 @@ export const OFFICIAL_LOCATION_STALE = "待重新查詢";
 
 export interface KpiCard {
   label: string;
-  /** 大多數是數字;只有「使用者目前風險分數」在未評估時是 NOT_EVALUATED。 */
+  /** 大多數是數字;只有「輸入條件提示分數」在未評估時是 NOT_EVALUATED。 */
   value: number | string;
 }
 
@@ -48,7 +48,7 @@ export function computeKpiCards(inputs: KpiInputs): KpiCard[] {
   return [
     { label: "法規提醒數", value: inputs.rulesCount },
     { label: inputs.officialZoneLabel, value: inputs.officialZoneCount },
-    { label: "飛行前檢查項目數", value: inputs.checklistCount },
+    { label: "起飛前檢查項目數", value: inputs.checklistCount },
     { label: "高風險情境數", value: highScenarios.length },
     { label: "需要官方查詢的情境數", value: officialScenarios.length },
     { label: "輸入條件提示分數", value: riskScore },

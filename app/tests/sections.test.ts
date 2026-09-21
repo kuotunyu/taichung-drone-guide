@@ -2,6 +2,7 @@
 // 每個 section 模組的輸出,對相同輸入必須與舊站瀏覽器渲染結果逐位元一致。
 import { describe, expect, it } from "vitest";
 import { calculateRisk } from "../src/core/rules.ts";
+import { itemsForPhase } from "../src/core/checklistPhase.ts";
 import {
   checklistItems,
   droneRules,
@@ -22,6 +23,8 @@ import {
   topRiskZones,
 } from "../src/sections/zoneAnalysis.ts";
 import {
+  CHECKLIST_EXPORT_COLUMNS,
+  buildChecklistExportRows,
   buildChecklistGroups,
   computeChecklistSummary,
 } from "../src/sections/checklist.ts";
@@ -148,7 +151,7 @@ function expectKpiMatchesLegacyExceptOfficialCard(
   });
 }
 
-/** 洞察第 1 則引用官方版次,已改為 manifest 驅動;其餘 7 則仍與 legacy 逐字相同。 */
+/** 洞察第 1 則由 manifest 驅動;第 5 則依 W10 只計起飛前必要項目。 */
 function expectInsightsMatchLegacyExceptFirst(insights: string[], legacyHtml: string): void {
   const rendered = buildInsightCards(insights).split("</article>").filter(Boolean);
   const legacy = legacyHtml.split("</article>").filter(Boolean);
@@ -157,7 +160,7 @@ function expectInsightsMatchLegacyExceptFirst(insights: string[], legacyHtml: st
     if (index === 0) {
       expect(card).toContain("517");
       expect(card).not.toContain("515");
-    } else {
+    } else if (index !== 4) {
       expect(card).toBe(legacy[index]);
     }
   });
@@ -209,18 +212,20 @@ describe("static content(sourceCount/checklistCount/zoneCount/sourceList)", () =
 
 describe("kpis(初始 + 風險送出後)", () => {
   it("初始狀態:無 lastRisk", () => {
+    const preflight = itemsForPhase(checklistItems, "preflight");
     const cards = computeKpiCards({
       rulesCount: droneRules.length,
       officialZoneCount: 517,
       officialZoneLabel: "2026.07 官方禁限區",
-      checklistCount: checklistItems.length,
+      checklistCount: preflight.length,
       scenarios: scenarioRows,
       lastRisk: null,
     });
     // 官方禁限區那張卡的標籤與數值改由 manifest 驅動(legacy 寫死「2026.06 / 515」),
     // 其餘 5 張仍必須與 legacy 逐字相同。
     // 第 6 張卡(index 5)計畫 21 起與 legacy 不同,理由見下方;其餘 4 張仍逐字相同。
-    expectKpiMatchesLegacyExceptOfficialCard(cards, fixture.initial.kpiGrid, [5]);
+    expectKpiMatchesLegacyExceptOfficialCard(cards, fixture.initial.kpiGrid, [2, 5]);
+    expect(cards[2]).toEqual({ label: "起飛前檢查項目數", value: 26 });
     expect(heroOfficialState(null)).toBe(fixture.initial.heroOfficialState);
   });
 
@@ -252,6 +257,7 @@ describe("kpis(初始 + 風險送出後)", () => {
   });
 
   it("風險送出後(case-02 驗收案例)", () => {
+    const preflight = itemsForPhase(checklistItems, "preflight");
     const risk = calculateRisk(
       {
         district: "西屯區",
@@ -271,12 +277,13 @@ describe("kpis(初始 + 風險送出後)", () => {
       rulesCount: droneRules.length,
       officialZoneCount: 517,
       officialZoneLabel: "2026.07 官方禁限區",
-      checklistCount: checklistItems.length,
+      checklistCount: preflight.length,
       scenarios: scenarioRows,
       lastRisk: risk,
     });
     // W02 明確把教學計分改標為「輸入條件提示分數」;只豁免這張並逐項斷言新語意。
-    expectKpiMatchesLegacyExceptOfficialCard(cards, fixture.afterRiskSubmit.kpiGrid, [5]);
+    expectKpiMatchesLegacyExceptOfficialCard(cards, fixture.afterRiskSubmit.kpiGrid, [2, 5]);
+    expect(cards[2]).toEqual({ label: "起飛前檢查項目數", value: 26 });
     expect(cards[5]).toEqual({ label: "輸入條件提示分數", value: risk.score });
     expect(String(heroRiskScore(risk))).toBe(fixture.afterRiskSubmit.heroRiskScore);
     expect(heroOfficialState(risk)).toBe(fixture.afterRiskSubmit.heroOfficialState);
@@ -297,6 +304,7 @@ describe("kpis(初始 + 風險送出後)", () => {
       lastRisk: risk,
     });
     expectInsightsMatchLegacyExceptFirst(insights, fixture.afterRiskSubmit.insightList);
+    expect(insights[4]).toBe("目前 checklist 還有 17 個起飛前必要項目未完成。");
   });
 });
 
@@ -366,6 +374,19 @@ describe("checklist(分組 + 摘要 + 勾選)", () => {
     const summary = computeChecklistSummary(checklistItems, checkedIds);
     expect(summary.percentText).toBe(fixture.checklistRestoredFromStorage.checklistPercentText);
     expect(summary.warningText).toBe(fixture.checklistRestoredFromStorage.checklistWarning);
+  });
+
+  it("CSV 保留全部項目並標明飛行階段與 W05 時間欄", () => {
+    const rows = buildChecklistExportRows(checklistItems, new Set());
+    const columnLabels = CHECKLIST_EXPORT_COLUMNS.map((column) =>
+      typeof column === "string" ? column : (column.label ?? column.key),
+    );
+    expect(rows).toHaveLength(34);
+    expect(columnLabels).toContain("飛行階段");
+    expect(columnLabels).toEqual(expect.arrayContaining(["開始時間", "更新時間"]));
+    expect(rows.filter((row) => row.phase === "起飛前")).toHaveLength(26);
+    expect(rows.filter((row) => row.phase === "飛行中")).toHaveLength(4);
+    expect(rows.filter((row) => row.phase === "飛行後")).toHaveLength(4);
   });
 });
 
@@ -474,7 +495,7 @@ describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () 
 });
 
 describe("insights(初始狀態,8 則洞察)", () => {
-  it("與 legacy 一致", () => {
+  it("必要項目洞察只計算起飛前階段", () => {
     const insights = computeInsights({
       zones: demoZones,
       scenarios: scenarioRows,
@@ -485,7 +506,7 @@ describe("insights(初始狀態,8 則洞察)", () => {
       lastRisk: null,
     });
     expect(insights).toHaveLength(8);
-    expectInsightsMatchLegacyExceptFirst(insights, fixture.initial.insightList);
+    expect(insights[4]).toBe("目前 checklist 還有 17 個起飛前必要項目未完成。");
   });
 });
 

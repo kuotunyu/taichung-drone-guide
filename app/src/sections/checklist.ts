@@ -3,6 +3,7 @@ import { escapeHtml, groupBy } from "../core/utils.ts";
 import type { CsvColumn } from "../core/utils.ts";
 import type { ChecklistItem } from "../types.ts";
 import type { ChecklistSessionMeta } from "../core/checklistSession.ts";
+import { CHECKLIST_PHASE_LABELS, getChecklistPhase } from "../core/checklistPhase.ts";
 
 export function buildChecklistGroups(items: ChecklistItem[], checkedIds: Set<string>): string {
   const groups = groupBy(items, "category");
@@ -51,6 +52,7 @@ export function computeChecklistSummary(
 }
 
 export const CHECKLIST_EXPORT_COLUMNS: CsvColumn[] = [
+  { key: "phase", label: "飛行階段" },
   { key: "category", label: "分類" },
   { key: "item", label: "項目" },
   { key: "required", label: "必要" },
@@ -66,6 +68,7 @@ export function buildChecklistExportRows(
   meta: ChecklistSessionMeta | null = null,
 ): Record<string, string>[] {
   return items.map((item) => ({
+    phase: CHECKLIST_PHASE_LABELS[getChecklistPhase(item)],
     category: item.category,
     item: item.item,
     required: item.required ? "是" : "否",

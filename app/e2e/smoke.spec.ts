@@ -20,7 +20,7 @@ test("外部底圖全 mock 下,shell 完整渲染且零 console error", async ({
     return (await response.json()) as { zoneCount: number; featureCount: number; announcementVersion: string };
   });
   await expect(page.locator("#zoneCount")).toHaveText(String(manifest.zoneCount));
-  await expect(page.locator("#checklistCount")).toHaveText("34");
+  await expect(page.locator("#checklistCount")).toHaveText("26");
   await expect(page.locator("#sourceCount")).not.toHaveText("0");
 
   // 官方資料鮮度橫幅:數字必須與 manifest 一致,且明說民航局圖層的狀態

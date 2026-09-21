@@ -1,6 +1,8 @@
-// 飛行前檢查清單:勾選 → 完成率儀表更新 → 跨 reload 持久(localStorage)→ 重設歸零。
-// 3% = round(1/34×100),依賴「34 個檢查項目」的資料事實(smoke spec 同步守著這個數字)。
+// checklist:勾選 → 起飛前完成率更新 → 跨 reload 持久(localStorage)→ 重設歸零。
+// 起飛前 4% = round(1/26×100);CSV 與總任務進度仍保留全部 34 項。
 import { expect, test } from "@playwright/test";
+import { checklistItems } from "../src/data/content.ts";
+import { itemsForPhase } from "../src/core/checklistPhase.ts";
 
 function parseCsv(csv: string): string[][] {
   const rows: string[][] = [];
@@ -39,17 +41,17 @@ test("勾選更新時間、跨 reload 持久,新檢查可取消後確認", async
   await page.goto("/checklist");
 
   await expect(page.locator("#checklistPercentText")).toHaveText("0% 完成");
-  await expect(page.locator("#checklistWarning")).toHaveText(/尚有 \d+ 個必要項目未完成。/);
+  await expect(page.locator("#checklistWarning")).toHaveText("起飛前必要 0/17; 全項 0/26。");
 
   const firstItem = page.locator('#checklistGroups input[data-check-id="check-001"]');
   await firstItem.check();
-  await expect(page.locator("#checklistPercentText")).toHaveText("3% 完成");
+  await expect(page.locator("#checklistPercentText")).toHaveText("4% 完成");
   await expect(page.locator("#checklistSessionTime")).toContainText("開始:");
   await expect(page.locator("#checklistSessionTime")).toContainText("更新:");
 
   await page.reload();
   await expect(page.locator('#checklistGroups input[data-check-id="check-001"]')).toBeChecked();
-  await expect(page.locator("#checklistPercentText")).toHaveText("3% 完成");
+  await expect(page.locator("#checklistPercentText")).toHaveText("4% 完成");
 
   await page.locator("#resetChecklist").click();
   await expect(page.locator("#resetChecklistConfirm")).toBeVisible();
@@ -131,9 +133,41 @@ test("CSV 實際下載並解析開始與更新時間欄", async ({ page }) => {
   const rows = parseCsv(csv.slice(1));
   expect(rows[0]).toContain("開始時間");
   expect(rows[0]).toContain("更新時間");
+  expect(rows[0]).toContain("飛行階段");
   expect(rows).toHaveLength(35);
   const startedIndex = rows[0]!.indexOf("開始時間");
   const updatedIndex = rows[0]!.indexOf("更新時間");
   expect(rows[1]![startedIndex]).toMatch(/\d{4}/);
   expect(rows[1]![updatedIndex]).toMatch(/\d{4}/);
+  const phaseIndex = rows[0]!.indexOf("飛行階段");
+  expect(rows.slice(1).filter((row) => row[phaseIndex] === "起飛前")).toHaveLength(26);
+  expect(rows.slice(1).filter((row) => row[phaseIndex] === "飛行中")).toHaveLength(4);
+  expect(rows.slice(1).filter((row) => row[phaseIndex] === "飛行後")).toHaveLength(4);
+});
+
+test("完成起飛前項目時分階段與總任務進度各自正確並可保存", async ({ page }) => {
+  await page.goto("/checklist");
+  const preflight = itemsForPhase(checklistItems, "preflight");
+  for (const item of preflight) {
+    await page.locator(`[data-check-id="${item.id}"]`).check();
+  }
+
+  await expect(page.locator("#checklistPercentText")).toHaveText("100% 完成");
+  await expect(page.locator("#checklistInflightProgress")).toHaveText("飛行中 0% (0/4)");
+  await expect(page.locator("#checklistPostflightProgress")).toHaveText("飛行後 0% (0/4)");
+  await expect(page.locator("#checklistTotalProgress")).toHaveText("總任務進度 76% (26/34)");
+  await page.reload();
+  await expect(page.locator("#checklistPercentText")).toHaveText("100% 完成");
+  await expect(page.locator("#checklistTotalProgress")).toHaveText("總任務進度 76% (26/34)");
+});
+
+test("只完成起飛前必要項目時不混同起飛前全項完成", async ({ page }) => {
+  await page.goto("/checklist");
+  const required = itemsForPhase(checklistItems, "preflight").filter((item) => item.required);
+  for (const item of required) {
+    await page.locator(`[data-check-id="${item.id}"]`).check();
+  }
+
+  await expect(page.locator("#checklistWarning")).toContainText("起飛前必要 17/17");
+  await expect(page.locator("#checklistPercentText")).toHaveText("65% 完成");
 });

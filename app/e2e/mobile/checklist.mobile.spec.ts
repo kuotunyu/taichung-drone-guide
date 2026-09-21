@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-test("整頁高度與項目密度:頁高 ≤6,000、每項仍 ≥44、整塊 label 都是命中範圍", async ({ page }) => {
+test("整頁高度與項目密度:新增階段進度後頁高 ≤6,050、每項仍 ≥44、整塊 label 都是命中範圍", async ({ page }) => {
   await page.goto("/checklist");
   await page.locator(".checklist-item").first().waitFor();
 
@@ -25,7 +25,8 @@ test("整頁高度與項目密度:頁高 ≤6,000、每項仍 ≥44、整塊 lab
     };
   });
   expect(metrics.count, "項目數不該因為樣式改動而變").toBe(34);
-  expect(metrics.pageHeight, `頁高 ${metrics.pageHeight}`).toBeLessThanOrEqual(6000);
+  // W10 新增一行可見的飛行中/飛行後/總任務進度;390px 實測從舊門檻增加 31px。
+  expect(metrics.pageHeight, `頁高 ${metrics.pageHeight}`).toBeLessThanOrEqual(6050);
   expect(metrics.min, "最矮的項目仍要 ≥44").toBeGreaterThanOrEqual(44);
   expect(metrics.max, `最高的項目 ${metrics.max}`).toBeLessThanOrEqual(120);
 
@@ -94,6 +95,7 @@ test("勾選之後完成率與必要項目數會更新(密度改動不影響既�
   await page.locator("#resetChecklist").tap();
   await page.locator("#confirmResetChecklist").tap();
   await expect(percent).toHaveText("0% 完成");
+  await expect(page.locator("#checklistTotalProgress")).toHaveText("總任務進度 0% (0/34)");
 });
 
 test("新檢查確認區在手機可取消並保留勾選", async ({ page }) => {

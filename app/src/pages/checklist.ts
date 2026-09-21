@@ -13,6 +13,7 @@ import {
   computeChecklistSummary,
 } from "../sections/checklist.ts";
 import { renderGauge } from "../charts/renderers.ts";
+import { itemsForPhase } from "../core/checklistPhase.ts";
 
 // 勾選狀態存在 localStorage,首頁的自動洞察區讀的是同一把鑰匙,兩頁自然同步。
 const state: AppState = createInitialState();
@@ -25,9 +26,26 @@ function renderChecklist(): void {
 }
 
 function renderSummary(): void {
-  const summary = computeChecklistSummary(checklistItems, state.checkedItems);
+  const preflightItems = itemsForPhase(checklistItems, "preflight");
+  const inflightItems = itemsForPhase(checklistItems, "inflight");
+  const postflightItems = itemsForPhase(checklistItems, "postflight");
+  const summary = computeChecklistSummary(preflightItems, state.checkedItems);
+  const inflight = computeChecklistSummary(inflightItems, state.checkedItems);
+  const postflight = computeChecklistSummary(postflightItems, state.checkedItems);
+  const total = computeChecklistSummary(checklistItems, state.checkedItems);
+  const checkedCount = (items: typeof checklistItems) => items.filter((item) => state.checkedItems.has(item.id)).length;
+  const required = preflightItems.filter((item) => item.required);
+  const requiredChecked = checkedCount(required);
   setText("checklistPercentText", summary.percentText);
-  setText("checklistWarning", summary.warningText);
+  setText(
+    "checklistWarning",
+    requiredChecked === required.length
+      ? `起飛前必要 ${requiredChecked}/${required.length} 已完成; 全項 ${checkedCount(preflightItems)}/${preflightItems.length}。`
+      : `起飛前必要 ${requiredChecked}/${required.length}; 全項 ${checkedCount(preflightItems)}/${preflightItems.length}。`,
+  );
+  setText("checklistInflightProgress", `飛行中 ${inflight.percent}% (${checkedCount(inflightItems)}/${inflightItems.length})`);
+  setText("checklistPostflightProgress", `飛行後 ${postflight.percent}% (${checkedCount(postflightItems)}/${postflightItems.length})`);
+  setText("checklistTotalProgress", `總任務進度 ${total.percent}% (${checkedCount(checklistItems)}/${checklistItems.length})`);
   renderGauge("checklistGauge", summary.percent, "完成率");
   if (!state.checklistMeta) {
     setText(
