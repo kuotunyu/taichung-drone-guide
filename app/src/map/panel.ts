@@ -309,6 +309,7 @@ export function buildGpsResultHtml(inputs: GpsResultInputs): string {
 const SEARCH_SOURCE_LABELS: Record<SearchResult["source"], string> = {
   landmark: "地標",
   district: "行政區",
+  "official-zone": "市府公告場域",
   nominatim: "OpenStreetMap",
 };
 
@@ -332,7 +333,7 @@ export function buildSearchConfirmationHtml(result: SearchResult): string {
 export function buildSearchResultsHtml(query: string, results: SearchResult[]): string {
   if (!query.trim()) return "";
   if (results.length === 0) {
-    return `<p class="muted">找不到「${escapeHtml(query)}」,可換個關鍵字再試。</p>`;
+    return '<p class="muted">找不到臺中市內的相符地點,請改用官方場域清單或直接點地圖。</p>';
   }
   return (
     // 不用 listbox/option:<li> 夾在 listbox 與 option 之間會保留 listitem 角色,

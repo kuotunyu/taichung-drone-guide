@@ -372,9 +372,11 @@ describe("buildSearchResultsHtml", () => {
     expect(buildSearchResultsHtml("   ", [])).toBe("");
   });
 
-  it("查無結果時顯示查無資料訊息,含查詢字串", () => {
+  it("查無結果時說明臺中市內無命中並提供下一步", () => {
     const html = buildSearchResultsHtml("不存在的地方", []);
-    expect(html).toContain("找不到「不存在的地方」");
+    expect(html).toContain("找不到臺中市內的相符地點");
+    expect(html).toContain("官方場域清單");
+    expect(html).toContain("直接點地圖");
   });
 
   it("不使用 listbox/option 語意(<li> 夾在中間會破壞父子關係);用原生清單 + 按鈕", () => {
@@ -397,6 +399,20 @@ describe("buildSearchResultsHtml", () => {
     expect(html).toContain("行政區");
     expect(html).toContain('data-search-result-index="0"');
     expect(html).toContain('data-search-result-index="1"');
+  });
+
+  it("官方場域結果顯示市府來源標籤", () => {
+    const html = buildSearchResultsHtml("中303", [
+      {
+        name: "中303 大甲淨水廠",
+        source: "official-zone",
+        zoneId: "中303",
+        lon: 120.627,
+        lat: 24.3396,
+      },
+    ]);
+    expect(html).toContain("市府公告場域");
+    expect(html).toContain("中303 大甲淨水廠");
   });
 
   it("HTML escape 查詢字串與結果名稱防 XSS", () => {

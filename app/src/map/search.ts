@@ -1,15 +1,19 @@
-// 地點搜尋(Phase A10)。legacy 完全沒有這個功能。策略:本地 29 區 + 10 個手動策劃地標
+// 地點搜尋(Phase A10)。legacy 完全沒有這個功能。策略:本地官方場域 + 29 區 + 10 個手動策劃地標
 // 優先比對(零延遲、零額外請求),找不到才 fallback Nominatim geocoding API——多數台中在地
 // 查詢(如「逢甲夜市」「東海大學」)不需要打外部 API,只有本地清單沒有的地名才會用到網路。
-import type { DistrictFeature } from "../data/schema.ts";
-import { computeDistrictBounds, type LngLatBounds } from "./views.ts";
+import type { DistrictFeature, OfficialZoneFeature } from "../data/schema.ts";
+import { findMatchingFeatures } from "../core/geo.ts";
+import { zoneDisplayName } from "./hitList.ts";
+import { computeDistrictBounds, computeGeometryBounds, type LngLatBounds } from "./views.ts";
 
 export interface SearchResult {
   name: string;
-  source: "landmark" | "district" | "nominatim";
+  source: "landmark" | "district" | "official-zone" | "nominatim";
   lon: number;
   lat: number;
-  /** 僅行政區有:比起單點 flyTo,fitBounds 更能呈現行政區範圍。 */
+  /** 官方場域結果用來沿用既有選取流程,不代表使用者查詢的實際起降座標。 */
+  zoneId?: string;
+  /** 行政區與官方場域用 fitBounds 呈現完整範圍。 */
   bounds?: LngLatBounds;
 }
 
@@ -35,25 +39,54 @@ function districtCenter(bounds: LngLatBounds): [number, number] {
   return [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2];
 }
 
-/** 本地比對:地標名稱或行政區名稱包含查詢字串即算命中(不分大小寫)。找不到回傳空陣列。 */
-export function searchLocal(query: string, districts: DistrictFeature[]): SearchResult[] {
-  const trimmed = query.trim();
-  if (!trimmed) return [];
-  const needle = trimmed.toLowerCase();
+function normalizeSearchText(value: string): string {
+  return value.trim().normalize("NFKC").replaceAll("台", "臺").toLowerCase();
+}
+
+/** 本地比對:官方場域、地標或行政區名稱包含正規化後的查詢字串即命中。找不到回傳空陣列。 */
+export function searchLocal(
+  query: string,
+  districts: DistrictFeature[],
+  zones: OfficialZoneFeature[] = [],
+): SearchResult[] {
+  const needle = normalizeSearchText(query);
+  if (!needle) return [];
 
   const landmarkHits: SearchResult[] = LANDMARKS.filter((landmark) =>
-    landmark.name.toLowerCase().includes(needle),
+    normalizeSearchText(landmark.name).includes(needle),
   ).map((landmark) => ({ name: landmark.name, source: "landmark", lon: landmark.lon, lat: landmark.lat }));
 
   const districtHits: SearchResult[] = districts
-    .filter((feature) => feature.properties.name.toLowerCase().includes(needle))
+    .filter((feature) => normalizeSearchText(feature.properties.name).includes(needle))
     .map((feature) => {
       const bounds = computeDistrictBounds(districts, feature.properties.name);
       const [lon, lat] = bounds ? districtCenter(bounds) : [120.9, 24.15];
       return { name: feature.properties.name, source: "district", lon, lat, bounds: bounds ?? undefined };
     });
 
-  return [...landmarkHits, ...districtHits];
+  const seenOfficialIds = new Set<string>();
+  const officialHits = zones
+    .map((feature) => {
+      const { id, name } = feature.properties;
+      const displayName = zoneDisplayName(id, name);
+      const terms = [id, name, displayName].map(normalizeSearchText);
+      const exact = terms.includes(needle);
+      if (!exact && !terms.some((term) => term.includes(needle))) return null;
+      if (seenOfficialIds.has(id)) return null;
+      seenOfficialIds.add(id);
+      const bounds = computeGeometryBounds(feature.geometry);
+      if (!bounds) return null;
+      const [lon, lat] = districtCenter(bounds);
+      return {
+        result: { name: displayName, source: "official-zone" as const, zoneId: id, lon, lat, bounds },
+        exact,
+      };
+    })
+    .filter((hit): hit is NonNullable<typeof hit> => hit !== null)
+    .sort((a, b) => Number(b.exact) - Number(a.exact))
+    .map((hit) => hit.result);
+
+  return [...officialHits, ...landmarkHits, ...districtHits];
 }
 
 const NOMINATIM_ENDPOINT = "https://nominatim.openstreetmap.org/search";
@@ -86,25 +119,32 @@ export async function searchNominatim(query: string): Promise<SearchResult[]> {
   url.searchParams.set("limit", "5");
   url.searchParams.set("countrycodes", "tw");
   url.searchParams.set("viewbox", TAICHUNG_VIEWBOX);
-  url.searchParams.set("bounded", "0"); // 只是排序偏好,不強制限制在台中(使用者可能搜其他縣市地名)
+  url.searchParams.set("bounded", "1");
 
   const response = await fetch(url.toString());
   if (!response.ok) throw new Error(`Nominatim 查詢失敗(HTTP ${response.status})`);
   const data = (await response.json()) as { display_name: string; lon: string; lat: string }[];
-  return data.map((item) => ({
-    name: item.display_name,
-    source: "nominatim" as const,
-    lon: Number(item.lon),
-    lat: Number(item.lat),
-  }));
+  return data
+    .map((item) => ({
+      name: item.display_name,
+      source: "nominatim" as const,
+      lon: Number(item.lon),
+      lat: Number(item.lat),
+    }))
+    .filter((item) => Number.isFinite(item.lon) && Number.isFinite(item.lat));
 }
 
 /** 本地優先、找不到才打 API 的統一入口。Nominatim 失敗時不拋錯,回傳空陣列(呼叫端據此顯示查無結果)。 */
-export async function searchPlace(query: string, districts: DistrictFeature[]): Promise<SearchResult[]> {
-  const local = searchLocal(query, districts);
+export async function searchPlace(
+  query: string,
+  districts: DistrictFeature[],
+  zones: OfficialZoneFeature[] = [],
+): Promise<SearchResult[]> {
+  const local = searchLocal(query, districts, zones);
   if (local.length > 0) return local;
   try {
-    return await searchNominatim(query);
+    const external = await searchNominatim(query);
+    return external.filter((result) => findMatchingFeatures([result.lon, result.lat], districts).length > 0);
   } catch {
     return [];
   }

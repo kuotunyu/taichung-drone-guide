@@ -13,6 +13,7 @@ function mount() {
     input: document.getElementById("i") as HTMLInputElement,
     results: document.getElementById("r")!,
     districtFeatures: [] as never,
+    officialZones: [],
     onResult,
   });
   return { onResult, results: document.getElementById("r")! };
@@ -49,6 +50,26 @@ describe("createSearchController", () => {
     (document.getElementById("i") as HTMLInputElement).value = "不存在";
     (document.getElementById("f") as HTMLFormElement).requestSubmit();
     await vi.waitFor(() => expect(results.textContent).toContain("找不到"));
+  });
+
+  it("一筆外部結果仍需選定", async () => {
+    const external = { ...one, source: "nominatim" as const };
+    vi.mocked(searchPlace).mockResolvedValueOnce([external]);
+    const { onResult, results } = mount();
+    (document.getElementById("i") as HTMLInputElement).value = "地址";
+    (document.getElementById("f") as HTMLFormElement).requestSubmit();
+    await vi.waitFor(() => expect(results.querySelectorAll("[data-search-result-index]")).toHaveLength(1));
+    expect(onResult).not.toHaveBeenCalled();
+    results.querySelector<HTMLElement>("[data-search-result-index]")!.click();
+    expect(onResult).toHaveBeenCalledWith(external);
+  });
+
+  it("把官方場域交給搜尋入口", async () => {
+    vi.mocked(searchPlace).mockResolvedValueOnce([]);
+    mount();
+    (document.getElementById("i") as HTMLInputElement).value = "中303";
+    (document.getElementById("f") as HTMLFormElement).requestSubmit();
+    await vi.waitFor(() => expect(searchPlace).toHaveBeenCalledWith("中303", [], []));
   });
 });
 

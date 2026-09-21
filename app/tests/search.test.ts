@@ -11,12 +11,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { districtCollectionSchema } from "../src/data/schema.ts";
+import { districtCollectionSchema, officialZoneCollectionSchema } from "../src/data/schema.ts";
 import { LANDMARKS, searchLocal, searchNominatim, searchPlace } from "../src/map/search.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const raw = readFileSync(resolve(here, "../public/data/districts.geojson"), "utf-8");
 const districts = districtCollectionSchema.parse(JSON.parse(raw)).features;
+const zonesRaw = readFileSync(resolve(here, "../public/data/no-fly-zones.geojson"), "utf-8");
+const zones = officialZoneCollectionSchema.parse(JSON.parse(zonesRaw)).features;
 
 const originalFetch = global.fetch;
 afterEach(() => {
@@ -50,6 +52,34 @@ describe("searchLocal", () => {
     const names = new Set(LANDMARKS.map((l) => l.name));
     expect(names.size).toBe(LANDMARKS.length);
     expect(LANDMARKS.length).toBe(10);
+  });
+
+  it.each(["大甲淨水廠", "  大甲淨水廠  ", "中303"])("官方搜尋 %s", async (query) => {
+    const fetchMock = vi.fn();
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const hits = await searchPlace(query, districts, zones);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({ source: "official-zone", zoneId: "中303" });
+    expect(hits[0]!.bounds).toBeDefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("官方名稱可部分比對且不自選成單筆", () => {
+    const hits = searchLocal("淨水", districts, zones);
+    expect(hits.length).toBeGreaterThan(1);
+    expect(hits.some((hit) => hit.zoneId === "中303")).toBe(true);
+  });
+
+  it("NFKC、台/臺正規化一致,同一官方場域只出現一次", () => {
+    const fullWidth = searchLocal("中３０３", districts, zones);
+    expect(fullWidth.filter((hit) => hit.zoneId === "中303")).toHaveLength(1);
+    expect(searchLocal("台中", districts, zones)).toEqual(searchLocal("臺中", districts, zones));
+  });
+
+  it("同來源同 id 的官方場域結果去重", () => {
+    const zone = zones.find((feature) => feature.properties.id === "中303")!;
+    const hits = searchLocal("中303", districts, [zone, zone]);
+    expect(hits.filter((hit) => hit.source === "official-zone" && hit.zoneId === "中303")).toHaveLength(1);
   });
 });
 
@@ -92,7 +122,26 @@ describe("searchNominatim", () => {
       const calledUrl = new URL(fetchMock.mock.calls[0]![0] as string);
       expect(calledUrl.searchParams.get("countrycodes")).toBe("tw");
       expect(calledUrl.searchParams.get("viewbox")).toBeTruthy();
+      expect(calledUrl.searchParams.get("bounded")).toBe("1");
       expect(calledUrl.hostname).toBe("nominatim.openstreetmap.org");
+    },
+    10000,
+  );
+
+  it(
+    "排除非有限經緯度",
+    async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => [
+          { display_name: "有效", lon: "120.7", lat: "24.2" },
+          { display_name: "無效經度", lon: "NaN", lat: "24.2" },
+          { display_name: "無效緯度", lon: "120.7", lat: "Infinity" },
+        ],
+      }) as unknown as typeof fetch;
+      await expect(searchNominatim("有限值測試")).resolves.toEqual([
+        { name: "有效", source: "nominatim", lon: 120.7, lat: 24.2 },
+      ]);
     },
     10000,
   );
@@ -108,14 +157,31 @@ describe("searchPlace(本地優先,找不到才 fallback API)", () => {
   });
 
   it(
-    "本地找不到時 fallback 呼叫 Nominatim",
+    "本地找不到時呼叫 Nominatim,並排除臺中市界外結果",
     async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
         json: async () => [{ display_name: "遠方某地", lon: "121.0", lat: "25.0" }],
       }) as unknown as typeof fetch;
-      const results = await searchPlace("這個地名本地清單絕對沒有xyz", districts);
-      expect(results).toEqual([{ name: "遠方某地", source: "nominatim", lon: 121, lat: 25 }]);
+      const results = await searchPlace("這個地名本地清單絕對沒有xyz", districts, zones);
+      expect(results).toEqual([]);
+    },
+    10000,
+  );
+
+  it(
+    "只保留實際落在臺中市界內的外部結果",
+    async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => [
+          { display_name: "臺中市內", lon: "120.6849", lat: "24.1367" },
+          { display_name: "bbox 內但市界外", lon: "120.41", lat: "24.49" },
+          { display_name: "臺東長濱", lon: "121.451", lat: "23.315" },
+        ],
+      }) as unknown as typeof fetch;
+      const results = await searchPlace("外部邊界測試", districts, zones);
+      expect(results).toEqual([{ name: "臺中市內", source: "nominatim", lon: 120.6849, lat: 24.1367 }]);
     },
     10000,
   );

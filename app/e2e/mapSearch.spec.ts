@@ -35,6 +35,25 @@ test("本地地標命中:不打 Nominatim", async ({ page }) => {
   expect(nominatim.count()).toBe(0);
 });
 
+test("官方場域命中:沿用場域選取流程且不是座標命中", async ({ page }) => {
+  await installMapMocks(page);
+  const nominatim = installNominatimMock(page, []);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await search(page, "  大甲淨水廠  ");
+  await expect(page.locator("#mapSearchResults")).toContainText("市府公告場域");
+  await expect(page.locator("#mapHitList")).toContainText("中303 大甲淨水廠");
+  expect(nominatim.count()).toBe(0);
+
+  await page.locator("#mapDetailPanel [data-apply-map-zone]").first().click();
+  const official = page.locator("#riskResult .official-context");
+  await expect(official.locator("h3")).toHaveText("官方限制(已選場域資訊)");
+  await expect(official).toContainText("中303 大甲淨水廠");
+  await expect(official).not.toContainText("查詢座標");
+});
+
 test("多筆本地結果:列出清單,點選後定位", async ({ page }) => {
   await installMapMocks(page);
   const nominatim = installNominatimMock(page, []);
@@ -61,6 +80,9 @@ test("本地查無 → fallback Nominatim(mock):顯示 OpenStreetMap 來源", as
   await search(page, "秋紅谷");
   await expect(page.locator("#mapSearchResults")).toContainText("秋紅谷景觀生態公園");
   await expect(page.locator("#mapSearchResults")).toContainText("OpenStreetMap");
+  await expect(page.locator("#mapSearchResults")).not.toContainText("已移到:");
+  await page.locator("#mapSearchResults [data-search-result-index]").click();
+  await expect(page.locator("#mapSearchResults")).toContainText("已移到:秋紅谷景觀生態公園");
   expect(nominatim.count()).toBe(1);
   // 守住對 Nominatim 的呼叫契約(jsonv2 + 台灣限定),避免悄悄改壞上游相容性
   expect(nominatim.lastUrl()).toContain("format=jsonv2");
@@ -74,5 +96,5 @@ test("Nominatim 也查無:顯示找不到", async ({ page }) => {
   await waitForAppReady(page);
 
   await search(page, "zzz不存在的地名zzz");
-  await expect(page.locator("#mapSearchResults")).toContainText("找不到「zzz不存在的地名zzz」");
+  await expect(page.locator("#mapSearchResults")).toContainText("找不到臺中市內的相符地點");
 });

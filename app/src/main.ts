@@ -697,14 +697,15 @@ async function mountMap(data: MapData): Promise<void> {
   });
 
   // ---- 官方場域下拉(514 處 + 民航局 4 處)----
+  const selectOfficialZone = (id: string): void => {
+    whenLayersReady(() => zoneSelection.select(id, { fly: true }));
+    coordinator.selectZone(id);
+  };
   wireZoneBrowser({
     select: byId<HTMLSelectElement>("mapZoneSelect"),
     zones: zoneCollection.features,
     airspace: caaCollection?.features ?? [],
-    onZone: (id) => {
-      whenLayersReady(() => zoneSelection.select(id, { fly: true }));
-      coordinator.selectZone(id);
-    },
+    onZone: selectOfficialZone,
     onAirspace: (feature) => {
       const [minLon, minLat, maxLon, maxLat] = featureBbox(feature);
       map.fitBounds(
@@ -724,7 +725,12 @@ async function mountMap(data: MapData): Promise<void> {
     input: byId<HTMLInputElement>("mapSearchInput"),
     results: byId("mapSearchResults"),
     districtFeatures: districtCollection.features,
+    officialZones: zoneCollection.features,
     onResult: (result) => {
+      if (result.source === "official-zone" && result.zoneId) {
+        selectOfficialZone(result.zoneId);
+        return;
+      }
       coordinator.clearAll();
       if (result.bounds) {
         map.fitBounds(result.bounds, { padding: 32, duration: 600 });

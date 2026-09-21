@@ -1,7 +1,7 @@
-// 地點搜尋:本地 29 區 + 10 地標優先,找不到才 fallback Nominatim(見 map/search.ts)。
-// 唯一結果時直接飛過去(常見搜尋框行為);多筆時列出讓使用者選,不擅自猜哪一筆
+// 地點搜尋:本地官方場域 + 29 區 + 10 地標優先,找不到才 fallback Nominatim(見 map/search.ts)。
+// 唯一本地結果直接帶入;外部結果與多筆結果都列出讓使用者選,不擅自猜哪一筆
 // (如搜「大」會同時命中大甲鎮瀾宮與多個「大OO區」)。
-import type { DistrictCollection } from "../../data/schema.ts";
+import type { DistrictCollection, OfficialZoneFeature } from "../../data/schema.ts";
 import { buildSearchConfirmationHtml, buildSearchResultsHtml } from "../panel.ts";
 import { searchPlace, type SearchResult } from "../search.ts";
 
@@ -10,12 +10,13 @@ export interface SearchControllerDeps {
   input: HTMLInputElement;
   results: HTMLElement;
   districtFeatures: DistrictCollection["features"];
+  officialZones: OfficialZoneFeature[];
   onResult(result: SearchResult): void;
 }
 
 export function createSearchController(deps: SearchControllerDeps): void {
   let lastResults: SearchResult[] = [];
-  // 計畫 26(R2-P3-14):本地的 29 區 + 10 地標是同步比對,但查無時的 Nominatim fallback 是網路請求。
+  // 計畫 26(R2-P3-14):本地資料同步比對,但查無時的 Nominatim fallback 是網路請求。
   // 連打兩次不同關鍵字時,先送出的那次可能比較晚回來,把畫面蓋成舊的結果(而且 lastResults 也跟著錯,
   // 之後點第 2 筆會飛到別的地方)。記一個遞增的序號,回來時不是最新就整份丟掉——不寫 DOM、不呼叫 onResult。
   let latestRequestId = 0;
@@ -31,10 +32,10 @@ export function createSearchController(deps: SearchControllerDeps): void {
     latestRequestId += 1;
     const requestId = latestRequestId;
     deps.results.innerHTML = '<p class="muted">搜尋中…</p>';
-    void searchPlace(query, deps.districtFeatures).then((results) => {
+    void searchPlace(query, deps.districtFeatures, deps.officialZones).then((results) => {
       if (requestId !== latestRequestId) return; // 過期的回應:使用者已經送出更新的查詢
       lastResults = results;
-      if (results.length === 1) choose(results[0]!);
+      if (results.length === 1 && results[0]!.source !== "nominatim") choose(results[0]!);
       else deps.results.innerHTML = buildSearchResultsHtml(query, results);
     });
   });
