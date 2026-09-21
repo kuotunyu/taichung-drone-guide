@@ -92,6 +92,14 @@ test("切到另一個頁籤仍然是卡片,而且欄位跟著換", async ({ page
   await expect(page.locator(".table-wrap thead")).toBeHidden();
 });
 
+test("手機不展開卡片也看得到教材身分", async ({ page }) => {
+  await page.goto("/tables");
+  await page.getByRole("tab", { name: "教學場域", exact: true }).tap();
+  await expect(page.locator("#tableNotice")).toBeVisible();
+  await expect(page.locator("#tableNotice")).toContainText("非官方禁限飛清單");
+  await expect(page.locator(".row-more__details").first()).not.toHaveAttribute("open", "");
+});
+
 test("搜尋不到東西時是一句話,不會生出空卡片", async ({ page }) => {
   await page.goto("/tables");
   await page.locator(".table-wrap tbody tr").first().waitFor();

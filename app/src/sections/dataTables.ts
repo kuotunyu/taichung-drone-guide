@@ -4,9 +4,11 @@ import type { CsvColumn, PageResult } from "../core/utils.ts";
 import type { TableKey, TableState } from "../core/store.ts";
 import type { DemoZone, DroneRule } from "../types.ts";
 import type { ScenarioRow } from "./scenarios.ts";
+import { metadata } from "../data/content.ts";
 
 export interface TableConfig<T extends Record<string, unknown>> {
   rows: T[];
+  notice: string;
   searchFields: string[];
   columns: CsvColumn[];
   /**
@@ -38,6 +40,7 @@ export function buildTableConfigs(
   return {
     rules: {
       rows: rules as unknown as AnyRow[],
+      notice: "法規提醒摘要,請查看官方依據。",
       searchFields: ["title", "category", "summary", "detail", "riskLevel", "sourceName"],
       primary: ["title", "riskLevel", "summary"],
       columns: [
@@ -50,6 +53,7 @@ export function buildTableConfigs(
     },
     zones: {
       rows: zones as unknown as AnyRow[],
+      notice: `教學示意,非官方禁限飛清單。${metadata.demoDataNotice}`,
       searchFields: ["name", "district", "zoneType", "riskLevel", "reason", "suggestedAction"],
       primary: ["name", "riskLevel", "suggestedAction"],
       columns: [
@@ -57,12 +61,13 @@ export function buildTableConfigs(
         { key: "district", label: "行政區" },
         { key: "zoneType", label: "類型" },
         { key: "riskLevel", label: "風險" },
-        { key: "needOfficialCheck", label: "官方查詢" },
+        { key: "needOfficialCheck", label: "需另查官方資料" },
         { key: "suggestedAction", label: "建議" },
       ],
     },
     scenarios: {
       rows: scenarioRows as unknown as AnyRow[],
+      notice: "教學示意,非官方禁限飛清單。",
       searchFields: ["title", "district", "purpose", "computedLevel", "suggestion"],
       primary: ["title", "computedLevel", "suggestion"],
       columns: [
@@ -205,5 +210,29 @@ export function buildPageInfoText(page: PageResult<unknown>): string {
 }
 
 export function exportFilename(activeTable: TableKey): string {
-  return `taichung-drone-${activeTable}.csv`;
+  const prefix = activeTable === "rules" ? "" : "teaching-";
+  return `taichung-drone-${prefix}${activeTable}.csv`;
+}
+
+export interface TableExport<T extends Record<string, unknown>> {
+  filename: string;
+  columns: CsvColumn[];
+  rows: T[];
+}
+
+/** 匯出完整搜尋/排序結果；教材頁籤在每列附上資料性質，不插入額外說明列。 */
+export function buildTableExport<T extends Record<string, unknown>>(
+  key: TableKey,
+  config: TableConfig<T>,
+  tableState: Pick<TableState, "search" | "sortKey" | "sortDir">,
+): TableExport<Record<string, unknown>> {
+  const rows = computeSearchedSortedRows(config, tableState);
+  if (key === "rules") {
+    return { filename: exportFilename(key), columns: config.columns, rows };
+  }
+  return {
+    filename: exportFilename(key),
+    columns: [...config.columns, { key: "dataNature", label: "資料性質" }],
+    rows: rows.map((row) => ({ ...row, dataNature: "教學示意,非官方資料" })),
+  };
 }

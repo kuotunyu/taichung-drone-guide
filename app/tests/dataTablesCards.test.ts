@@ -3,11 +3,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildTableExport,
   buildSortOptionsHtml,
   buildTableBody,
   buildTableConfigs,
   SORT_DIR_LABEL,
 } from "../src/sections/dataTables.ts";
+import type { TableState } from "../src/core/store.ts";
 import { droneRules, flightScenarios } from "../src/data/content.ts";
 import { demoZones } from "../src/data/demoZones.ts";
 import { getScenarioRows } from "../src/sections/scenarios.ts";
@@ -76,5 +78,35 @@ describe("buildSortOptionsHtml(卡片模式的排序入口)", () => {
   it("方向文字是使用者看得懂的中文,不是 asc / desc", () => {
     expect(SORT_DIR_LABEL.asc).toBe("由小到大");
     expect(SORT_DIR_LABEL.desc).toBe("由大到小");
+  });
+});
+
+describe("buildTableExport(教材資料匯出)", () => {
+  const state: TableState = { search: "高美", sortKey: "name", sortDir: "asc", page: 1 };
+
+  it("zones 匯出保留搜尋結果並增加資料性質欄", () => {
+    const result = buildTableExport("zones", configs.zones, state);
+    expect(result.filename).toBe("taichung-drone-teaching-zones.csv");
+    expect(result.columns.at(-1)).toEqual({ key: "dataNature", label: "資料性質" });
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({
+      name: "清水高美濕地遊客區",
+      needOfficialCheck: true,
+      dataNature: "教學示意,非官方資料",
+    });
+  });
+
+  it("rules 維持原檔名與原欄位", () => {
+    const result = buildTableExport("rules", configs.rules, { ...state, search: "" });
+    expect(result.filename).toBe("taichung-drone-rules.csv");
+    expect(result.columns).toEqual(configs.rules.columns);
+    expect(result.rows[0]).not.toHaveProperty("dataNature");
+  });
+
+  it("scenarios 同樣使用 teaching 檔名與資料性質欄", () => {
+    const result = buildTableExport("scenarios", configs.scenarios, { ...state, search: "" });
+    expect(result.filename).toBe("taichung-drone-teaching-scenarios.csv");
+    expect(result.columns.at(-1)).toEqual({ key: "dataNature", label: "資料性質" });
+    expect(result.rows.every((row) => row.dataNature === "教學示意,非官方資料")).toBe(true);
   });
 });

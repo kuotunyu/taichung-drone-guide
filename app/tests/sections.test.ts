@@ -93,6 +93,10 @@ const withFixedTeachingCopy = (legacyHtml: string): string =>
     legacyHtml,
   );
 
+/** W03:欄名改清楚表達「尚需另查」；資料值與布林邏輯維持 legacy。 */
+const withTeachingZoneLabel = (legacyHtml: string): string =>
+  legacyHtml.replaceAll("官方查詢", "需另查官方資料");
+
 /**
  * 規則 4 的例外之四(計畫 24 Task 1):≤820 時 /tables 的表格改成卡片,需要兩樣 legacy 沒有的東西——
  * `<td data-label>`(卡片上印欄名,同一份 columns,不另寫一份手機標記)與 `role`(`display: block`
@@ -418,7 +422,9 @@ describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () 
   it("zones 頁籤預設狀態(sortKey=riskLevel desc)", () => {
     const tableState: TableState = { search: "", sortKey: "riskLevel", sortDir: "desc", page: 1 };
     const page = computeTablePage(configs.zones, tableState);
-    expect(buildTableHead(configs.zones.columns, tableState)).toBe(fixture.afterTableTabZones.dataTableHead);
+    expect(buildTableHead(configs.zones.columns, tableState)).toBe(
+      withTeachingZoneLabel(fixture.afterTableTabZones.dataTableHead),
+    );
     expect(buildTableBody(page.rows, configs.zones.columns)).toBe(
       withRowCellMarkup(fixture.afterTableTabZones.dataTableBody, configs.zones.columns),
     );
@@ -437,7 +443,9 @@ describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () 
   it("zones 依名稱排序(切換 sortKey → 預設 asc)", () => {
     const tableState: TableState = { search: "", sortKey: "name", sortDir: "asc", page: 1 };
     const page = computeTablePage(configs.zones, tableState);
-    expect(buildTableHead(configs.zones.columns, tableState)).toBe(fixture.afterTableSortByName.dataTableHead);
+    expect(buildTableHead(configs.zones.columns, tableState)).toBe(
+      withTeachingZoneLabel(fixture.afterTableSortByName.dataTableHead),
+    );
     expect(buildTableBody(page.rows, configs.zones.columns)).toBe(
       withRowCellMarkup(fixture.afterTableSortByName.dataTableBody, configs.zones.columns),
     );

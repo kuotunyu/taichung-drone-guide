@@ -10,13 +10,12 @@ import { demoZones } from "../data/demoZones.ts";
 import { getScenarioRows } from "../sections/scenarios.ts";
 import {
   buildPageInfoText,
+  buildTableExport,
   buildSortOptionsHtml,
   buildTableBody,
   buildTableConfigs,
   buildTableHead,
-  computeSearchedSortedRows,
   computeTablePage,
-  exportFilename,
   SORT_DIR_LABEL,
 } from "../sections/dataTables.ts";
 
@@ -32,6 +31,7 @@ function renderTable(): void {
   const tableState = state.table[state.activeTable];
   const page = computeTablePage(config, tableState);
   tableState.page = page.page;
+  setText("tableNotice", config.notice);
 
   setHtml("dataTableHead", buildTableHead(config.columns, tableState));
   // ≤820:表格是卡片,只露 primary 三欄、其餘收進「其他 N 欄」(計畫 24 Task 1)。
@@ -133,8 +133,8 @@ byId("nextPage").addEventListener("click", () => {
 byId("exportTable").addEventListener("click", () => {
   const config = tableConfigs[state.activeTable];
   const tableState = state.table[state.activeTable];
-  const rows = computeSearchedSortedRows(config, tableState);
-  downloadCsv(exportFilename(state.activeTable), rows, config.columns);
+  const exported = buildTableExport(state.activeTable, config, tableState);
+  downloadCsv(exported.filename, exported.rows, exported.columns);
 });
 
 renderTable();
