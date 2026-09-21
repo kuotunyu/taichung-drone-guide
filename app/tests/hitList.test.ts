@@ -113,6 +113,8 @@ describe("build*HitItem", () => {
     expect(item.bodyHtml).toContain("公告項次 509");
     expect(item.bodyHtml).toContain("<summary>官方原文</summary>");
     expect(item.bodyHtml).toContain("其餘時間不在此限");
+    expect(item.bodyHtml).toContain("本站無法得知目前是否在期間內");
+    expect(item.bodyHtml).not.toMatch(/已解除|全天禁止/);
     expect(item.bodyHtml).toContain(`>${ZONE_SOURCE_LINK_TEXT}</a>`);
     expect(item.bodyHtml).toContain(`>${OFFICIAL_MAP_LINK_TEXT}</a>`);
     expect(item.bodyHtml).toContain('data-apply-map-zone="中509-1"');
@@ -149,6 +151,27 @@ describe("build*HitItem", () => {
     expect(item.bodyHtml).toContain("<li>危害飛航安全沒入遙控無人機</li>");
     expect(item.bodyHtml).not.toContain(ZONE_SOURCE_LINK_TEXT);
     expect(item.bodyHtml).toContain(OFFICIAL_MAP_LINK_TEXT);
+  });
+  it("民航局限高項目:說明呎與公尺換算、離地基準及實際起降點,不推論低於門檻即可飛", () => {
+    const item = buildAirspaceHitItem(airspace, meta(3, 479.7), "https://caa.example/");
+    expect(item.bodyHtml).toContain("200 呎約 60.96 公尺");
+    expect(item.bodyHtml).toContain("地面或水面為基準");
+    expect(item.bodyHtml).toContain("返航高度與路線");
+    expect(item.bodyHtml).toContain("實際起降點");
+    expect(item.bodyHtml).toContain(airspace.description);
+    expect(item.bodyHtml).not.toMatch(/低於.*(可以飛|可飛|准予)|61 公尺/);
+  });
+  it("時段提示只套用對應限制:conditional 保留條件提示,一般 prohibited 不出現", () => {
+    const conditional = buildZoneHitItem(
+      { ...zone, restriction: "conditional" } as OfficialZoneFeature["properties"],
+      meta(2, 99.6), "https://g/", "https://c/",
+    );
+    const prohibited = buildZoneHitItem(
+      { ...zone, restriction: "prohibited" } as OfficialZoneFeature["properties"],
+      meta(0, 99.6), "https://g/", "https://c/",
+    );
+    expect(conditional.bodyHtml).toContain("有條件限制,請確認公告適用條件");
+    expect(prohibited.bodyHtml).not.toMatch(/本站無法得知目前是否在期間內|有條件限制/);
   });
   it("教學標記項目:標「教學示意」、嚴重度 4、帶入檢查器", () => {
     const item = buildMarkerHitItem(point);

@@ -2,6 +2,7 @@
 import { badgeClass, escapeHtml } from "../core/utils.ts";
 import type { OfficialContext, OfficialContextEntry, RiskInput, RiskResult } from "../types.ts";
 import type { TaskDraftForm } from "../core/taskDraft.ts";
+import { CONDITIONAL_TIMING_NOTE, EVENT_TIMING_NOTE } from "../core/restrictionCopy.ts";
 
 export function readRiskInput(): RiskInput {
   return {
@@ -184,8 +185,8 @@ const EMPTY_RESULT_HTML =
  */
 const TIMING_NOTES: Record<OfficialContextEntry["timing"], string> = {
   always: "",
-  event: "時段狀態待確認:演習或重大事件期間才適用,本站無法得知目前是否在期間內。",
-  conditional: "有條件限制,請確認公告適用條件。",
+  event: EVENT_TIMING_NOTE,
+  conditional: CONDITIONAL_TIMING_NOTE,
 };
 
 function entryHtml(entry: OfficialContextEntry): string {

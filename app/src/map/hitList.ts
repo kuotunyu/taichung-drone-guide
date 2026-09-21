@@ -8,6 +8,7 @@
 //
 // 免責聲明不在這裡:它在側欄 foot 只出現一次(規格 §3 原則 4)。
 import { badgeClass, escapeHtml, numberText } from "../core/utils.ts";
+import { CONDITIONAL_TIMING_NOTE, EVENT_TIMING_NOTE } from "../core/restrictionCopy.ts";
 import type { CaaAirspaceFeature, OfficialZoneFeature, RiskPointFeature } from "../data/schema.ts";
 import { CAA_BADGE_CLASS, RESTRICTION_BADGE_CLASS, RESTRICTION_LABELS } from "./badges.ts";
 import type { HitMeta, Severity } from "./clickResolver.ts";
@@ -132,6 +133,12 @@ function sourceDetails(summary: string, innerHtml: string): string {
   return `<details class="hit__source"><summary>${summary}</summary>${innerHtml}</details>`;
 }
 
+function zoneTimingNote(restriction: OfficialZoneFeature["properties"]["restriction"]): string {
+  if (restriction === "event-restricted") return EVENT_TIMING_NOTE;
+  if (restriction === "conditional") return CONDITIONAL_TIMING_NOTE;
+  return "";
+}
+
 export function buildZoneHitItem(
   properties: OfficialZoneFeature["properties"],
   meta: HitMeta,
@@ -154,10 +161,12 @@ export function buildZoneHitItem(
     );
   }
   if (properties.degenerate) metaParts.push("座標經自動修復,範圍為概略呈現");
+  const timingNote = zoneTimingNote(properties.restriction);
 
   const bodyHtml =
     districtsLine(properties.districts, options.headDistrict) +
     `<p class="hit__meta">${escapeHtml(metaParts.join(" · "))}</p>` +
+    (timingNote ? `<p class="hit__note">${escapeHtml(timingNote)}</p>` : "") +
     sourceDetails("官方原文", `<p>${escapeHtml(properties.restrictionText)}</p>`) +
     `<p class="hit__links">${link(zoneSourceUrl, ZONE_SOURCE_LINK_TEXT)} · ${link(officialMapUrl, OFFICIAL_MAP_LINK_TEXT)}</p>` +
     `<button type="button" class="ghost-action" data-apply-map-zone="${escapeHtml(properties.id)}">帶入風險檢查器</button>`;
@@ -187,11 +196,18 @@ export function buildAirspaceHitItem(
   const penaltyHtml = lines.length
     ? sourceDetails("罰則原文", `<ul class="reason-list">${lines.map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul>`)
     : "";
+  const altitudeNote =
+    properties.severity === "altitude"
+      ? '<p class="hit__note">原文高度以呎表示,1 呎 = 0.3048 公尺;例如 200 呎約 60.96 公尺。仍以官方原文及適用條件為準。</p>' +
+        '<p class="hit__note">公告以地面或水面為基準;山區沿途離地高度不等於相對起飛點高度。請一起確認返航高度與路線。</p>'
+      : "";
   const bodyHtml =
     districtsLine(properties.districts, options.headDistrict) +
     `<p class="hit__meta">${escapeHtml([properties.category, ...authorities].join(" · "))}</p>` +
+    altitudeNote +
     (properties.description ? sourceDetails("官方原文", `<p>${escapeHtml(properties.description)}</p>`) : "") +
     penaltyHtml +
+    '<p class="hit__note">請在地圖上點選實際起降點,比對該點全部重疊範圍。</p>' +
     `<p class="hit__links">${link(officialMapUrl, OFFICIAL_MAP_LINK_TEXT)}</p>`;
 
   return {
