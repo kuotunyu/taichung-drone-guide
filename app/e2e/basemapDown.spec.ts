@@ -39,6 +39,25 @@ test.describe("375×812", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test("底圖抓不到:通知在 peek 的抽屜裡就看得到;foot 那一行也還在", async ({ page }) => {
+    // 直接 mock Geolocation API 回傳公開場域座標,此案例不使用真實裝置定位。
+    await page.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = (success) => {
+        success({
+          coords: {
+            latitude: 24.16261,
+            longitude: 120.64059,
+            accuracy: 5,
+            altitude: null,
+            altitudeAccuracy: null,
+            heading: null,
+            speed: null,
+            toJSON: () => ({ latitude: 24.16261, longitude: 120.64059, accuracy: 5 }),
+          },
+          timestamp: 0,
+          toJSON: () => ({ timestamp: 0 }),
+        });
+      };
+    });
     await page.route("https://tiles.openfreemap.org/**", (route) => route.abort());
     await page.route("https://s3.amazonaws.com/**", (route) => route.abort());
     await page.goto("/");
@@ -49,6 +68,31 @@ test.describe("375×812", () => {
     await expect(notice).toBeInViewport();
     await expect(page.locator("#mapDataStatus")).toContainText("底圖");
     await expect(notice).not.toContainText(/可以飛|合法/);
+
+    const moreMenu = page.locator(".map-toolbar__more");
+    const moreButton = moreMenu.locator("summary");
+    const gpsButton = page.locator("#gpsLocateButton");
+    await expect(moreButton).toBeVisible();
+    await expect(moreButton).toBeInViewport();
+    await expect(gpsButton).toBeVisible();
+    await expect(gpsButton).toBeInViewport();
+
+    await moreButton.click();
+    const zoneSelect = moreMenu.locator("#mapZoneSelect");
+    await expect(zoneSelect).toBeVisible();
+    await zoneSelect.selectOption("中1");
+    await expect(page.locator("#mapDetailPanel")).toContainText("臺中國家歌劇院");
+    await moreMenu.press("Escape");
+    await expect(moreMenu).not.toHaveAttribute("open", "");
+    await expect(moreButton).toBeFocused();
+
+    await gpsButton.click();
+    await expect(page.locator("#gpsResult")).toContainText("臺中國家歌劇院", { timeout: 15_000 });
+    await expect(notice).toContainText("底圖");
+    await page.screenshot({
+      path: "../docs/usability-review-2026-09-21-v2/implementation-evidence/W09-fix1-mobile-permanent-abort.png",
+      fullPage: false,
+    });
   });
 });
 

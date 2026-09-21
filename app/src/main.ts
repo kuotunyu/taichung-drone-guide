@@ -809,6 +809,21 @@ async function mountMap(data: MapData): Promise<void> {
     },
   });
 
+  // ---- 窄螢幕把兩個下拉與等級篩選搬進「⋯」選單(規格 §8)----
+  // 這是只依賴 DOM 的 A 段接線:底圖永久無法載入時,場域下拉與 GPS 仍必須可觸及。
+  // 不是 display: none:#mapZoneSelect 是 514 處官方場域唯一的鍵盤 / 清單入口,
+  // 藏掉等於手機使用者完全沒有辦法瀏覽場域(WCAG 2.1.1,見 toolbarLayout.ts 註解)。
+  if (typeof window.matchMedia === "function") {
+    createToolbarLayout(window.matchMedia(MOBILE_QUERY), {
+      anchor: document.querySelector(".map-toolbar__more")!,
+      menuAnchor: byId("mapViewFilter"),
+      items: [byId("mapPointSelect"), byId("mapZoneSelect"), byId("mapLevelFilter")],
+    });
+  }
+  // 計畫 23(A11 / T29):原生 <details> 不會因 Escape 關閉;關了焦點回 summary
+  const moreMenu = document.querySelector<HTMLDetailsElement>(".map-toolbar__more")!;
+  bindDetailsEscape(moreMenu);
+
   createViewportPersistence(map, {
     persist: (patch) => saveMapState({ ...loadMapState(), ...patch }),
   });
@@ -917,20 +932,6 @@ async function mountMap(data: MapData): Promise<void> {
   }
 
   // ---- 圖例與圖層開關 ----
-  // ---- 窄螢幕把兩個下拉與等級篩選搬進「⋯」選單(規格 §8)----
-  // 不是 display: none:#mapZoneSelect 是 514 處官方場域唯一的鍵盤 / 清單入口,
-  // 藏掉等於手機使用者完全沒有辦法瀏覽場域(WCAG 2.1.1,見 toolbarLayout.ts 註解)。
-  if (typeof window.matchMedia === "function") {
-    createToolbarLayout(window.matchMedia(MOBILE_QUERY), {
-      anchor: document.querySelector(".map-toolbar__more")!,
-      menuAnchor: byId("mapViewFilter"),
-      items: [byId("mapPointSelect"), byId("mapZoneSelect"), byId("mapLevelFilter")],
-    });
-  }
-  // 計畫 23(A11 / T29):原生 <details> 不會因 Escape 關閉;關了焦點回 summary
-  const moreMenu = document.querySelector<HTMLDetailsElement>(".map-toolbar__more")!;
-  bindDetailsEscape(moreMenu);
-
   // ---- 圖層浮窗的開合(規格 §7):預設收合,狀態進 mapState ----
   const layersPopover = byId<HTMLDetailsElement>("mapLayersPopover");
   // 計畫 25 Task 1(02 文件 W03):「各面板皆有可見的關閉方式及 Escape 支援」——圖層面板之前只有 ⋯ 有

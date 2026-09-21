@@ -82,6 +82,8 @@ describe("createDataStatusController", () => {
     expect(sheetNotice.hidden).toBe(false);
     controller.refresh();
     expect(element.querySelectorAll("[data-basemap-notice]")).toHaveLength(1);
+    controller.setBasemapDegraded(true);
+    expect(element.querySelectorAll("[data-basemap-notice]")).toHaveLength(1);
 
     controller.setBasemapDegraded(false);
     expect(element.querySelector("[data-basemap-notice]")).toBeNull();
