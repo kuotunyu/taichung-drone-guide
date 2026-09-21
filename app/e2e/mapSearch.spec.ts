@@ -4,13 +4,17 @@ import { expect, test, type Page } from "@playwright/test";
 import { installMapMocks, waitForAppReady } from "./helpers/mocks.ts";
 
 /** 安裝 Nominatim mock,回傳計數器與最後一次請求 URL 的容器。 */
-function installNominatimMock(page: Page, payload: unknown): { count: () => number; lastUrl: () => string } {
+function installNominatimMock(
+  page: Page,
+  payload: unknown,
+  status = 200,
+): { count: () => number; lastUrl: () => string } {
   let calls = 0;
   let lastUrl = "";
   void page.route("https://nominatim.openstreetmap.org/**", (route) => {
     calls += 1;
     lastUrl = route.request().url();
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(payload) });
+    return route.fulfill({ status, contentType: "application/json", body: JSON.stringify(payload) });
   });
   return { count: () => calls, lastUrl: () => lastUrl };
 }
@@ -97,4 +101,19 @@ test("Nominatim 也查無:顯示找不到", async ({ page }) => {
 
   await search(page, "zzz不存在的地名zzz");
   await expect(page.locator("#mapSearchResults")).toContainText("找不到臺中市內的相符地點");
+});
+
+test("Nominatim 503:保留關鍵字與官方場域選單,顯示服務失敗而非查無", async ({ page }) => {
+  await installMapMocks(page);
+  installNominatimMock(page, { controlledNetworkFailure: true }, 503);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await search(page, "受控503地址");
+  await expect(page.locator("#mapSearchResults")).toContainText(
+    "地址搜尋服務暫時無法使用,可重試或改用官方場域清單",
+  );
+  await expect(page.locator("#mapSearchResults")).not.toContainText("找不到臺中市內");
+  await expect(page.locator("#mapSearchInput")).toHaveValue("受控503地址");
+  await expect(page.locator("#mapZoneSelect")).toBeAttached();
 });

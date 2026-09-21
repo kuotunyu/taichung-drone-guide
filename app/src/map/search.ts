@@ -39,6 +39,11 @@ function districtCenter(bounds: LngLatBounds): [number, number] {
   return [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2];
 }
 
+export type SearchOutcome =
+  | { status: "ok"; results: SearchResult[] }
+  | { status: "empty" }
+  | { status: "unavailable" };
+
 function normalizeSearchText(value: string): string {
   return value.trim().normalize("NFKC").replaceAll("台", "臺").toLowerCase();
 }
@@ -73,9 +78,9 @@ export function searchLocal(
       const exact = terms.includes(needle);
       if (!exact && !terms.some((term) => term.includes(needle))) return null;
       if (seenOfficialIds.has(id)) return null;
-      seenOfficialIds.add(id);
       const bounds = computeGeometryBounds(feature.geometry);
       if (!bounds) return null;
+      seenOfficialIds.add(id);
       const [lon, lat] = districtCenter(bounds);
       return {
         result: { name: displayName, source: "official-zone" as const, zoneId: id, lon, lat, bounds },
@@ -121,31 +126,66 @@ export async function searchNominatim(query: string): Promise<SearchResult[]> {
   url.searchParams.set("viewbox", TAICHUNG_VIEWBOX);
   url.searchParams.set("bounded", "1");
 
-  const response = await fetch(url.toString());
-  if (!response.ok) throw new Error(`Nominatim 查詢失敗(HTTP ${response.status})`);
-  const data = (await response.json()) as { display_name: string; lon: string; lat: string }[];
-  return data
-    .map((item) => ({
-      name: item.display_name,
-      source: "nominatim" as const,
-      lon: Number(item.lon),
-      lat: Number(item.lat),
-    }))
-    .filter((item) => Number.isFinite(item.lon) && Number.isFinite(item.lat));
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8_000);
+  try {
+    const response = await fetch(url.toString(), { signal: controller.signal });
+    if (!response.ok) throw new Error(`Nominatim 查詢失敗(HTTP ${response.status})`);
+    const data: unknown = await response.json();
+    if (!Array.isArray(data)) throw new Error("Nominatim 回應格式錯誤");
+    if (data.length > 0 && !data.some(isValidNominatimItem)) throw new Error("Nominatim 回應格式錯誤");
+    return data
+      .filter(isValidNominatimItem)
+      .map((item) => ({
+        name: item.display_name,
+        source: "nominatim" as const,
+        lon: Number(item.lon),
+        lat: Number(item.lat),
+      }));
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
-/** 本地優先、找不到才打 API 的統一入口。Nominatim 失敗時不拋錯,回傳空陣列(呼叫端據此顯示查無結果)。 */
+function isValidNominatimItem(item: unknown): item is { display_name: string; lon: string | number; lat: string | number } {
+  if (!item || typeof item !== "object") return false;
+  const candidate = item as Record<string, unknown>;
+  return (
+    typeof candidate.display_name === "string" &&
+    candidate.display_name.trim().length > 0 &&
+    isFiniteCoordinate(candidate.lon) &&
+    isFiniteCoordinate(candidate.lat)
+  );
+}
+
+function isFiniteCoordinate(value: unknown): value is string | number {
+  return (typeof value === "number" || (typeof value === "string" && value.trim().length > 0)) && Number.isFinite(Number(value));
+}
+
+/** 本地優先、找不到才打 API；保留成功、零筆與服務失敗三種語意。 */
+export async function searchPlaceOutcome(
+  query: string,
+  districts: DistrictFeature[],
+  zones: OfficialZoneFeature[] = [],
+): Promise<SearchOutcome> {
+  if (!query.trim()) return { status: "empty" };
+  const local = searchLocal(query, districts, zones);
+  if (local.length > 0) return { status: "ok", results: local };
+  try {
+    const external = await searchNominatim(query);
+    const results = external.filter((result) => findMatchingFeatures([result.lon, result.lat], districts).length > 0);
+    return results.length > 0 ? { status: "ok", results } : { status: "empty" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** 舊 caller 的相容入口；互動 UI 必須使用 searchPlaceOutcome 才能保留失敗語意。 */
 export async function searchPlace(
   query: string,
   districts: DistrictFeature[],
   zones: OfficialZoneFeature[] = [],
 ): Promise<SearchResult[]> {
-  const local = searchLocal(query, districts, zones);
-  if (local.length > 0) return local;
-  try {
-    const external = await searchNominatim(query);
-    return external.filter((result) => findMatchingFeatures([result.lon, result.lat], districts).length > 0);
-  } catch {
-    return [];
-  }
+  const outcome = await searchPlaceOutcome(query, districts, zones);
+  return outcome.status === "ok" ? outcome.results : [];
 }

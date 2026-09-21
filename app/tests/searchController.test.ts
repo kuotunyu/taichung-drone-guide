@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/map/search.ts", () => ({ searchPlace: vi.fn() }));
-import { searchPlace } from "../src/map/search.ts";
+vi.mock("../src/map/search.ts", () => ({ searchPlaceOutcome: vi.fn() }));
+import { searchPlaceOutcome, type SearchOutcome } from "../src/map/search.ts";
 import { createSearchController } from "../src/map/controllers/search.ts";
 
 function mount() {
@@ -24,7 +24,7 @@ const two = { name: "大雅區", lon: 120.64, lat: 24.23, source: "district" as 
 
 describe("createSearchController", () => {
   it("單一結果:直接回呼並顯示確認文字", async () => {
-    vi.mocked(searchPlace).mockResolvedValueOnce([one]);
+    vi.mocked(searchPlaceOutcome).mockResolvedValueOnce({ status: "ok", results: [one] });
     const { onResult, results } = mount();
     (document.getElementById("i") as HTMLInputElement).value = "清泉崗";
     (document.getElementById("f") as HTMLFormElement).requestSubmit();
@@ -33,7 +33,7 @@ describe("createSearchController", () => {
   });
 
   it("多筆結果:列出清單不擅自選;點第 2 筆才回呼", async () => {
-    vi.mocked(searchPlace).mockResolvedValueOnce([one, two]);
+    vi.mocked(searchPlaceOutcome).mockResolvedValueOnce({ status: "ok", results: [one, two] });
     const { onResult, results } = mount();
     // 必須有查詢字:buildSearchResultsHtml 對空字串一律回空(避免首次載入就顯示空清單)
     (document.getElementById("i") as HTMLInputElement).value = "大";
@@ -45,7 +45,7 @@ describe("createSearchController", () => {
   });
 
   it("查無:顯示找不到", async () => {
-    vi.mocked(searchPlace).mockResolvedValueOnce([]);
+    vi.mocked(searchPlaceOutcome).mockResolvedValueOnce({ status: "empty" });
     const { results } = mount();
     (document.getElementById("i") as HTMLInputElement).value = "不存在";
     (document.getElementById("f") as HTMLFormElement).requestSubmit();
@@ -54,7 +54,7 @@ describe("createSearchController", () => {
 
   it("一筆外部結果仍需選定", async () => {
     const external = { ...one, source: "nominatim" as const };
-    vi.mocked(searchPlace).mockResolvedValueOnce([external]);
+    vi.mocked(searchPlaceOutcome).mockResolvedValueOnce({ status: "ok", results: [external] });
     const { onResult, results } = mount();
     (document.getElementById("i") as HTMLInputElement).value = "地址";
     (document.getElementById("f") as HTMLFormElement).requestSubmit();
@@ -65,17 +65,43 @@ describe("createSearchController", () => {
   });
 
   it("把官方場域交給搜尋入口", async () => {
-    vi.mocked(searchPlace).mockResolvedValueOnce([]);
+    vi.mocked(searchPlaceOutcome).mockResolvedValueOnce({ status: "empty" });
     mount();
     (document.getElementById("i") as HTMLInputElement).value = "中303";
     (document.getElementById("f") as HTMLFormElement).requestSubmit();
-    await vi.waitFor(() => expect(searchPlace).toHaveBeenCalledWith("中303", [], []));
+    await vi.waitFor(() => expect(searchPlaceOutcome).toHaveBeenCalledWith("中303", [], []));
+  });
+
+  it("服務失敗:保留輸入並顯示可重試說明", async () => {
+    vi.mocked(searchPlaceOutcome).mockResolvedValueOnce({ status: "unavailable" });
+    const { onResult, results } = mount();
+    const input = document.getElementById("i") as HTMLInputElement;
+    input.value = "外部地址";
+    (document.getElementById("f") as HTMLFormElement).requestSubmit();
+    await vi.waitFor(() => expect(results.textContent).toContain("地址搜尋服務暫時無法使用"));
+    expect(results.textContent).toContain("可重試或改用官方場域清單");
+    expect(input.value).toBe("外部地址");
+    expect(onResult).not.toHaveBeenCalled();
+  });
+
+  it("先失敗後再按 Enter 可以成功", async () => {
+    vi.mocked(searchPlaceOutcome)
+      .mockResolvedValueOnce({ status: "unavailable" })
+      .mockResolvedValueOnce({ status: "ok", results: [one] });
+    const { onResult, results } = mount();
+    const input = document.getElementById("i") as HTMLInputElement;
+    const form = document.getElementById("f") as HTMLFormElement;
+    input.value = "外部地址";
+    form.requestSubmit();
+    await vi.waitFor(() => expect(results.textContent).toContain("暫時無法使用"));
+    form.requestSubmit();
+    await vi.waitFor(() => expect(onResult).toHaveBeenCalledWith(one));
   });
 });
 
 describe("下拉的收合(計畫 18:結果浮在搜尋框下方,要能關)", () => {
   async function openList() {
-    vi.mocked(searchPlace).mockResolvedValueOnce([one, two]);
+    vi.mocked(searchPlaceOutcome).mockResolvedValueOnce({ status: "ok", results: [one, two] });
     const mounted = mount();
     (document.getElementById("i") as HTMLInputElement).value = "大";
     (document.getElementById("f") as HTMLFormElement).requestSubmit();
@@ -113,9 +139,9 @@ describe("下拉的收合(計畫 18:結果浮在搜尋框下方,要能關)", () 
   // 先送出的那一次可能比較晚回來——舊版會把畫面蓋成舊結果,而且 lastResults 也跟著錯
   // (之後點清單第 2 筆會飛到前一次查詢的地點)。
   it("連打兩次:較早送出的回應比較晚回來時,整份丟掉(畫面與 lastResults 都維持最新那次)", async () => {
-    let resolveFirst: (value: typeof one[]) => void = () => {};
-    let resolveSecond: (value: typeof two[]) => void = () => {};
-    vi.mocked(searchPlace)
+    let resolveFirst: (value: SearchOutcome) => void = () => {};
+    let resolveSecond: (value: SearchOutcome) => void = () => {};
+    vi.mocked(searchPlaceOutcome)
       .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
       .mockReturnValueOnce(new Promise((resolve) => (resolveSecond = resolve)));
     const { onResult, results } = mount();
@@ -128,15 +154,34 @@ describe("下拉的收合(計畫 18:結果浮在搜尋框下方,要能關)", () 
     form.requestSubmit();
 
     // 第二次(最新)先回來:照常顯示
-    resolveSecond([two]);
+    resolveSecond({ status: "ok", results: [two] });
     await vi.waitFor(() => expect(onResult).toHaveBeenCalledWith(two));
     expect(results.textContent).toContain("大雅區");
 
     // 第一次(過期)才回來:不得覆蓋
-    resolveFirst([one]);
+    resolveFirst({ status: "ok", results: [one] });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(onResult, "過期的回應不該再回呼一次").toHaveBeenCalledTimes(1);
     expect(results.textContent).toContain("大雅區");
     expect(results.textContent).not.toContain("清泉崗");
+  });
+
+  it("過期的服務失敗不會蓋掉較新的成功結果", async () => {
+    let resolveFirst: (value: SearchOutcome) => void = () => {};
+    vi.mocked(searchPlaceOutcome)
+      .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
+      .mockResolvedValueOnce({ status: "ok", results: [two] });
+    const { results } = mount();
+    const input = document.getElementById("i") as HTMLInputElement;
+    const form = document.getElementById("f") as HTMLFormElement;
+    input.value = "A";
+    form.requestSubmit();
+    input.value = "B";
+    form.requestSubmit();
+    await vi.waitFor(() => expect(results.textContent).toContain("大雅區"));
+    resolveFirst({ status: "unavailable" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(results.textContent).toContain("大雅區");
+    expect(results.textContent).not.toContain("暫時無法使用");
   });
 });

@@ -2,8 +2,8 @@
 // 唯一本地結果直接帶入;外部結果與多筆結果都列出讓使用者選,不擅自猜哪一筆
 // (如搜「大」會同時命中大甲鎮瀾宮與多個「大OO區」)。
 import type { DistrictCollection, OfficialZoneFeature } from "../../data/schema.ts";
-import { buildSearchConfirmationHtml, buildSearchResultsHtml } from "../panel.ts";
-import { searchPlace, type SearchResult } from "../search.ts";
+import { buildSearchConfirmationHtml, buildSearchResultsHtml, buildSearchUnavailableHtml } from "../panel.ts";
+import { searchPlaceOutcome, type SearchResult } from "../search.ts";
 
 export interface SearchControllerDeps {
   form: HTMLFormElement;
@@ -32,8 +32,14 @@ export function createSearchController(deps: SearchControllerDeps): void {
     latestRequestId += 1;
     const requestId = latestRequestId;
     deps.results.innerHTML = '<p class="muted">搜尋中…</p>';
-    void searchPlace(query, deps.districtFeatures, deps.officialZones).then((results) => {
+    void searchPlaceOutcome(query, deps.districtFeatures, deps.officialZones).then((outcome) => {
       if (requestId !== latestRequestId) return; // 過期的回應:使用者已經送出更新的查詢
+      if (outcome.status === "unavailable") {
+        lastResults = [];
+        deps.results.innerHTML = buildSearchUnavailableHtml();
+        return;
+      }
+      const results = outcome.status === "ok" ? outcome.results : [];
       lastResults = results;
       if (results.length === 1 && results[0]!.source !== "nominatim") choose(results[0]!);
       else deps.results.innerHTML = buildSearchResultsHtml(query, results);

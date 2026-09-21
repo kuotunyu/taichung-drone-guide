@@ -2,17 +2,17 @@
 // searchNominatim/searchPlace mock global fetch,不打真實 API。
 //
 // 注意:searchNominatim 內建 1.1 秒節流(throttle,見 search.ts 註解——Nominatim usage
-// policy 要求),同檔案內第二次之後呼叫會真的等待。測過用 vi.useFakeTimers() 加速,
+// policy 要求),同檔案內第二次之後呼叫會真的等待。一般案例不用 vi.useFakeTimers(),
 // 但 module-level lastRequestAt 用真實 Date.now() 記錄、每個測試各自全新安裝的假時鐘
 // 又會重置到「當下真實時間」,兩者交互會讓假時鐘與真實時間戳記脫節、進位邏輯算出負值
 // 而導致下一次呼叫的等待時間暴增、測試逾時——換句話說,假計時器在這裡比直接等待更不可靠。
-// 故此處直接接受真實等待(全檔案總共多個幾秒鐘),不用假計時器。
+// 故一般案例接受真實等待；只有 8 秒 timeout 案例分段推進假時鐘,不做真實等待。
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { districtCollectionSchema, officialZoneCollectionSchema } from "../src/data/schema.ts";
-import { LANDMARKS, searchLocal, searchNominatim, searchPlace } from "../src/map/search.ts";
+import { LANDMARKS, searchLocal, searchNominatim, searchPlace, searchPlaceOutcome } from "../src/map/search.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const raw = readFileSync(resolve(here, "../public/data/districts.geojson"), "utf-8");
@@ -80,6 +80,13 @@ describe("searchLocal", () => {
     const zone = zones.find((feature) => feature.properties.id === "中303")!;
     const hits = searchLocal("中303", districts, [zone, zone]);
     expect(hits.filter((hit) => hit.source === "official-zone" && hit.zoneId === "中303")).toHaveLength(1);
+  });
+
+  it("同 id 的無效幾何不會遮住後續有效場域", () => {
+    const zone = zones.find((feature) => feature.properties.id === "中303")!;
+    const invalid = { ...zone, geometry: { type: "Polygon", coordinates: [] } } as typeof zone;
+    const hits = searchLocal("中303", districts, [invalid, zone]);
+    expect(hits.filter((hit) => hit.zoneId === "中303")).toHaveLength(1);
   });
 });
 
@@ -194,4 +201,57 @@ describe("searchPlace(本地優先,找不到才 fallback API)", () => {
     },
     10000,
   );
+});
+
+describe("searchPlaceOutcome", () => {
+  it("503 是搜尋服務失敗", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+    try {
+      expect(await searchPlaceOutcome("外部地址XYZ", districts, [])).toEqual({ status: "unavailable" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([["非陣列 JSON", { unexpected: true }], ["完全無效的陣列 schema", [{ display_name: 42, lon: null, lat: {} }]]])(
+    "%s 是搜尋服務失敗",
+    async (_label, payload) => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => payload }));
+      try {
+        expect(await searchPlaceOutcome("外部格式XYZ", districts, [])).toEqual({ status: "unavailable" });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
+  it("有效陣列內的無效項目會丟棄,全部在市界外仍是查無", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => [
+      { display_name: "無效", lon: "NaN", lat: "24.2" },
+      { display_name: "市界外", lon: "121.0", lat: "25.0" },
+    ] }));
+    try {
+      expect(await searchPlaceOutcome("外部邊界XYZ", districts, [])).toEqual({ status: "empty" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("8 秒逾時會中止請求並回傳服務失敗", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const outcome = searchPlaceOutcome("逾時地址XYZ", districts, []);
+      await vi.advanceTimersByTimeAsync(1_100);
+      await vi.advanceTimersByTimeAsync(8_000);
+      await expect(outcome).resolves.toEqual({ status: "unavailable" });
+      expect((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.signal?.aborted).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
 });

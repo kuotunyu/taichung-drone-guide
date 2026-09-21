@@ -352,6 +352,10 @@ export function buildSearchResultsHtml(query: string, results: SearchResult[]): 
   );
 }
 
+export function buildSearchUnavailableHtml(): string {
+  return '<p class="muted">地址搜尋服務暫時無法使用,可重試或改用官方場域清單。</p>';
+}
+
 export function buildViewButtonsHtml(): string {
   return (Object.keys(VIEW_LABELS) as (keyof typeof VIEW_LABELS)[])
     .map(
