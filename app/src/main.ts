@@ -563,6 +563,7 @@ async function mountMap(data: MapData): Promise<void> {
 
   // 計畫 23 Task 4:窄版(≤820)的署名處理在建圖時定案(engine.ts MapEngineOptions),與工具列同一個 query
   const map = createMapEngine("map", { narrow: window.matchMedia(MOBILE_QUERY).matches });
+  let mapPointerDown = false;
 
   // ---- 側欄(規格 §4.2)----
   // 所有寫面板的路徑都走它,不再有 setHtml("mapDetailPanel") 整個換 innerHTML——
@@ -583,7 +584,7 @@ async function mountMap(data: MapData): Promise<void> {
       gpsPromptHtml: () => buildGpsPromptHtml(zoneCountPhrase(), caaCollection !== null),
       // 抽屜換狀態或長到位:地圖的 padding 跟著抽屜上緣走,fitBounds / flyTo 才不會把目標藏在抽屜後面(計畫 23)
       onLayoutChange: (state) => {
-        map.setPadding(sheet.measurePadding());
+        applySheetPadding();
         if (state === "full") alignStageUnderHeader();
       },
     },
@@ -591,10 +592,24 @@ async function mountMap(data: MapData): Promise<void> {
   byId<HTMLAnchorElement>("mapOfficialLink").href = metadata.officialSnapshot.officialMapUrl;
   // 側欄浮在地圖上:讓 fitBounds / flyTo 以沒被蓋住的區域為中心,不然選到的場域會躲在側欄後面
   const applySheetPadding = (): void => {
-    map.setPadding(sheet.measurePadding());
+    if (mapPointerDown || map.isMoving()) return;
+    const next = sheet.measurePadding();
+    const current = map.getPadding();
+    if (next.top !== current.top || next.right !== current.right || next.bottom !== current.bottom || next.left !== current.left) {
+      map.setPadding(next, { sheetLayout: true });
+    }
   };
   applySheetPadding();
   window.addEventListener("resize", applySheetPadding);
+  map.on("moveend", applySheetPadding);
+  map.getCanvas().addEventListener("pointerdown", () => { mapPointerDown = true; }, { passive: true });
+  const releaseMapPointer = (): void => {
+    if (!mapPointerDown) return;
+    mapPointerDown = false;
+    requestAnimationFrame(applySheetPadding);
+  };
+  window.addEventListener("pointerup", releaseMapPointer, { passive: true });
+  window.addEventListener("pointercancel", releaseMapPointer, { passive: true });
 
   const savedMapState = loadMapState();
 
@@ -630,6 +645,17 @@ async function mountMap(data: MapData): Promise<void> {
   }
 
   // ---- 視角 / 等級篩選 / 重設 ----
+  let viewNavigation: AbortController | null = null;
+  const cancelViewNavigation = (): void => {
+    viewNavigation?.abort();
+    viewNavigation = null;
+  };
+  map.on("movestart", (event) => {
+    if (!("sheetLayout" in event && event.sheetLayout === true)) cancelViewNavigation();
+  });
+  for (const event of ["pointerdown", "wheel", "keydown"] as const) {
+    map.getCanvas().addEventListener(event, cancelViewNavigation, { passive: true });
+  }
   // onViewChosen 在點擊時才求值,此時同一作用域的 coordinator 已初始化
   const viewControls = createViewControls({
     viewContainer: byId("mapViewFilter"),
@@ -637,7 +663,17 @@ async function mountMap(data: MapData): Promise<void> {
     resetButton: byId("mapResetView"),
     fitView: (view) => {
       const bounds = computeViewBounds(districtCollection.features, view);
-      if (bounds) map.fitBounds(bounds, { padding: 24, duration: 600 });
+      cancelViewNavigation();
+      if (!bounds) return;
+      map.stop();
+      const request = new AbortController();
+      viewNavigation = request;
+      void sheet.whenLayoutSettled(request.signal).then((ready) => {
+        if (!ready || viewNavigation !== request) return;
+        viewNavigation = null;
+        applySheetPadding();
+        map.fitBounds(bounds, { padding: 24, duration: 600 });
+      });
     },
     applyLevel: (level) => whenLayersReady(() => applyLevelFilter(map, level)),
     onViewChosen: () => coordinator.clearAll(),
@@ -792,6 +828,7 @@ async function mountMap(data: MapData): Promise<void> {
     setMarker: (point) => setGpsMarkerPoint(map, point),
     // 按下去的當下就有回應:手機抽屜寫「定位中…」並半開;結果或錯誤到了會把它換掉(計畫 23)
     onLocateStart: () => {
+      cancelViewNavigation();
       panelSource = { kind: "selected" };
       sheet.showGps();
       byId("gpsResult").innerHTML = '<p class="muted">定位中…</p>';

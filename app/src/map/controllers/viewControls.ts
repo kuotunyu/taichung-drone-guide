@@ -51,9 +51,9 @@ export function createViewControls(deps: ViewControlsDeps): ViewControls {
   }
 
   function chooseView(view: ViewKey): void {
-    deps.fitView(view);
     currentView = view;
     deps.onViewChosen();
+    deps.fitView(view);
     paintViewButtons();
     deps.persist({ view, selectedDistrict: "", selectedPointId: null, selectedZoneId: null });
   }

@@ -95,3 +95,14 @@ describe("createViewControls", () => {
     expect(b.deps.persist).not.toHaveBeenCalled();
   });
 });
+
+it("清理選取與版面先於每次 fit，包括重複視角與重設", () => {
+  const { deps } = mount();
+  const calls: string[] = [];
+  deps.onViewChosen.mockImplementation(() => calls.push("clear"));
+  deps.fitView.mockImplementation(() => calls.push("fit"));
+  document.querySelector<HTMLElement>('[data-map-view="coast"]')!.click();
+  document.querySelector<HTMLElement>('[data-map-view="coast"]')!.click();
+  deps.resetButton.click();
+  expect(calls).toEqual(["clear", "fit", "clear", "fit", "clear", "fit"]);
+});

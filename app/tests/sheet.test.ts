@@ -46,6 +46,42 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+it("等待過場與連續兩幀相同的實際版面才允許導航，取消不留下回呼", async () => {
+  const { sheet, q } = mount(true);
+  let height = 350;
+  let running = true;
+  q("root").getBoundingClientRect = () => ({ height, width: 390 }) as DOMRect;
+  q("root").getAnimations = () => running ? [{ playState: "running" } as Animation] : [];
+  const frames = new Map<number, FrameRequestCallback>();
+  let id = 0;
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.set(++id, callback); return id; });
+  vi.stubGlobal("cancelAnimationFrame", (key: number) => frames.delete(key));
+  const frame = async () => {
+    const callbacks = [...frames.values()]; frames.clear();
+    callbacks.forEach(callback => callback(0));
+    await Promise.resolve();
+  };
+  try {
+    let ready = false;
+    const controller = new AbortController();
+    const wait = sheet.whenLayoutSettled(controller.signal).then(value => { ready = value; });
+    await frame();
+    height = 132;
+    await frame();
+    expect(ready).toBe(false);
+    running = false;
+    await frame();
+    await frame();
+    await wait;
+    expect(ready).toBe(true);
+    const cancelled = new AbortController();
+    const pending = sheet.whenLayoutSettled(cancelled.signal);
+    cancelled.abort();
+    expect(await pending).toBe(false);
+    expect(frames.size).toBe(0);
+  } finally { vi.unstubAllGlobals(); }
+});
+
 describe("createMapSheet", () => {
   it("reset:預設標題、空狀態進 hitList、GPS 提示進 gps;head / foot 都還在", () => {
     const { sheet, q } = mount();

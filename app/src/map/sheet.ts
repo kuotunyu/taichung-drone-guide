@@ -54,6 +54,8 @@ export interface MapSheet {
   reveal(): void;
   /** 給 map.setPadding 用:桌機是側欄寬 + 間距,手機是抽屜實高(full 時用 half 的高,fitBounds 才不會把場域擠到最上面) */
   measurePadding(): { top: number; right: number; bottom: number; left: number };
+  /** 等待實際 CSS 過場與版面穩定；新導航或使用者操作取消時回傳 false。 */
+  whenLayoutSettled(signal: AbortSignal): Promise<boolean>;
   updateScrollHints(): void;
 }
 
@@ -186,6 +188,30 @@ export function createMapSheet(elements: MapSheetElements, options: MapSheetOpti
     };
   }
 
+  function whenLayoutSettled(signal: AbortSignal): Promise<boolean> {
+    return new Promise((resolve) => {
+      if (signal.aborted) { resolve(false); return; }
+      let frame = 0;
+      let previous = "";
+      const finish = (ready: boolean): void => {
+        cancelAnimationFrame(frame);
+        signal.removeEventListener("abort", abort);
+        resolve(ready);
+      };
+      const abort = (): void => finish(false);
+      const check = (): void => {
+        const rect = elements.root.getBoundingClientRect();
+        const layout = `${rect.width},${rect.height}`;
+        const moving = elements.root.getAnimations?.().some(a => a.playState === "running" || a.pending) ?? false;
+        if (!moving && layout === previous) { finish(true); return; }
+        previous = moving ? "" : layout;
+        frame = requestAnimationFrame(check);
+      };
+      signal.addEventListener("abort", abort, { once: true });
+      frame = requestAnimationFrame(check);
+    });
+  }
+
   elements.body.addEventListener("scroll", updateScrollHints, { passive: true });
   elements.toggle.addEventListener("click", userToggle);
   elements.size.addEventListener("click", () => setState(state === "full" ? "half" : "full"));
@@ -216,6 +242,7 @@ export function createMapSheet(elements: MapSheetElements, options: MapSheetOpti
     getState: () => state,
     reveal,
     measurePadding,
+    whenLayoutSettled,
     updateScrollHints,
   };
 }
