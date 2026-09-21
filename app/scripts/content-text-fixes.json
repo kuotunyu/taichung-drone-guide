@@ -18,6 +18,101 @@
       "after": "為什麼飛行高度超過本站 120 公尺教學門檻，會增加風險提示？",
       "reason": "題目本身預設「超過 120 公尺會被列為高風險」,與計分不符(理由同上)。選項、正解與解析不變。",
       "evidence": "同上。"
+    },
+    {
+      "collection": "droneRules", "id": "rule-registration-250", "field": "title",
+      "before": "250g 以上機體可能需要註冊", "after": "註冊依所有人身分、重量與活動地點判斷",
+      "reason": "註冊條件須區分所有人身分、重量與活動地點。", "evidence": "CAA 遙控無人機註冊業務，二、註冊規定，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=3820&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-registration-250", "field": "summary",
+      "before": "重量達 250g 以上時，飛行前應確認是否需完成註冊。", "after": "自然人所有機體的最大起飛重量達 250g 以上，或機體由政府機關、學校或法人所有，在建築物外開放空間飛航前應辦理註冊。",
+      "reason": "補齊自然人最大起飛重量門檻、機關／學校／法人所有權及戶外情境。", "evidence": "CAA 遙控無人機註冊業務，二、註冊規定，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=3820&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-registration-250", "field": "detail",
+      "before": "民眾使用遙控無人機前，應依民航局最新規範確認機體重量、用途與註冊要求。課堂展示資料不取代官方判定。", "after": "缺少所有人身分或活動地點時，無法完成判斷；地面靜態展示或建築物內活動不在此註冊情境內。",
+      "reason": "缺少必要條件時不可輸出符合結論，並說明室內與靜態展示情境。", "evidence": "CAA 第99條之10，釋疑問題二、三，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2425&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-license-2kg", "field": "title",
+      "before": "2kg 以上機體可能需要操作證", "after": "操作證依所有人、重量與導航設備判斷",
+      "reason": "自然人操作證門檻不能簡化成 2kg，所有人身分與導航設備也是條件。", "evidence": "CAA 第99條之10；不同重量遙控無人機之管理內容，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2425&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-license-2kg", "field": "summary",
+      "before": "較重機體失控風險較高，操作前需特別確認操作資格。", "after": "政府機關、學校或法人所有的機體不分重量；自然人所有機體則依重量與導航設備確認操作證。",
+      "reason": "分開法人所有與自然人所有的判斷條件。", "evidence": "CAA 第99條之10；不同重量遙控無人機之管理內容，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2425&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-license-2kg", "field": "detail",
+      "before": "2kg 以上機體通常涉及更高操作要求。若為專業、法人或特定活動用途，更應先查詢民航局規範。", "after": "自然人所有機體的操作證門檻依重量及是否裝置導航設備而異，不以專業用途單獨判斷。",
+      "reason": "用途本身不是所有權條件，移除會誤導的專業用途判斷。", "evidence": "CAA 第99條之10；不同重量遙控無人機之管理內容，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2425&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-height-400ft", "field": "title",
+      "before": "400 呎約 120 公尺高度提醒", "after": "一般飛航高度不得逾地面或水面 400 呎",
+      "reason": "高度是一般法定限制且相對地面或水面，不只是風險提醒。", "evidence": "CAA 第99條之14第一項第一款，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2430&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-height-400ft", "field": "summary",
+      "before": "高度越高，越可能影響空域安全與目視操作能力。", "after": "一般飛航的實際高度不得超過距地面或水面 400 呎；例外須依法申請核准。",
+      "reason": "說明一般限制與例外需法定程序。", "evidence": "CAA 第99條之14第一項第一款、第二及第三項，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2430&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-distance-30m", "field": "title",
+      "before": "遠離道路、鐵路、捷運與障礙物", "after": "特定交通設施、建築物及障礙物應保持 30 公尺",
+      "reason": "官方列舉的是特定交通設施，並明定 30 公尺。", "evidence": "CAA 第99條之14管理規則釋疑問題一第1點、問題十四，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2430&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-distance-30m", "field": "detail",
+      "before": "道路、鐵路、捷運、高架道路、建築物與障礙物周邊需要更保守的安全距離與現場風險評估。", "after": "應遠離高速公路、快速公（道）路、鐵路、高架鐵路、地面或高架大眾捷運、建築物及障礙物 30 公尺以上；依法核准排除者除外。",
+      "reason": "改成官方列舉範圍、數值與依法核准例外。", "evidence": "CAA 第99條之14管理規則釋疑問題一第1點、問題十四，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2430&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-night", "field": "title",
+      "before": "夜間飛行風險較高", "after": "一般操作不得於日落後至日出前飛航",
+      "reason": "一般操作是禁止時段，不只是較高風險。", "evidence": "CAA 第99條之14第一項第六款，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2430&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-night", "field": "detail",
+      "before": "夜間飛行應先確認規範、場域限制、燈號、觀察員與緊急處置能力。本工具會加入風險分數。", "after": "例外須由符合資格的政府機關、學校或法人依法取得核准及活動許可。",
+      "reason": "避免把燈號或觀察員寫成自然人可自行取代禁止規定的條件。", "evidence": "CAA 第99條之14第一項第六款、第二項及第三項，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2430&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-crowd", "field": "title",
+      "before": "避免靠近人群或活動會場", "after": "不得在人群聚集或室外集會遊行上空飛航",
+      "reason": "法定範圍是人群聚集或室外集會遊行上空。", "evidence": "CAA 第99條之14第一項第五款，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2430&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-crowd", "field": "detail",
+      "before": "活動拍攝、商圈、人潮聚集處、學校活動或大型會場周邊，都應先確認是否有管制與申請需求。", "after": "一般操作不得在人群聚集或室外集會遊行上空飛航；周邊也應保留安全距離。例外須依法完成核准及主管機關同意。",
+      "reason": "分開法定上空禁制、安全距離建議與例外程序。", "evidence": "CAA 第99條之14第一項第五款、第二項及第三項，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2430&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-insurance", "field": "title",
+      "before": "活動或專業用途應確認保險需求", "after": "賠償責任與特定活動投保要求",
+      "reason": "專業用途本身不是一律強制投保的條件。", "evidence": "CAA 第99條之15；管理規則釋疑問題五，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2431&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-insurance", "field": "detail",
+      "before": "保險不是降低現場危害的唯一手段，但能協助釐清事故責任與風險承擔。", "after": "所有人可能負賠償責任；政府機關、學校或法人從事依法核准的操作限制活動前須投保。一般自然人目前非強制投保。",
+      "reason": "分開普遍賠償責任、特定活動投保要求與一般自然人狀態。", "evidence": "CAA 第99條之15；管理規則釋疑問題二、五、八，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2431&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-organization", "field": "title",
+      "before": "法人、學校、政府機關用途需更完整流程", "after": "機體由政府機關、學校或法人所有時適用專門要求",
+      "reason": "以機體所有權取代用途作為註冊及操作證判斷。", "evidence": "CAA 第99條之10；管理規則釋疑問題三，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2425&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-organization", "field": "summary",
+      "before": "非個人休閒用途通常需要更完整的事前確認。", "after": "機體所有權與申請活動類型會影響適用要求。",
+      "reason": "摘要須與標題及內文一致，不能繼續用非個人用途代替所有權及活動類型。", "evidence": "CAA 第99條之10；第99條之13第三、四項；第99條之14第二、三項，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2425&lang=1"
+    },
+    {
+      "collection": "droneRules", "id": "rule-organization", "field": "detail",
+      "before": "課堂、公司、學校或政府機關任務應保留申請、核准、操作人員與飛行紀錄。", "after": "機體所有權會影響註冊與操作證要求；執行業務申請則另有法定程序。個人自有機體用於課堂不等同學校所有。",
+      "reason": "拆開所有權與執行業務申請，避免把課堂用途當作學校所有。", "evidence": "CAA 第99條之10；第99條之13第三、四項；第99條之14第二、三項，2026-09-21 核對：https://www.caa.gov.tw/Article.aspx?a=2425&lang=1"
     }
   ]
 }

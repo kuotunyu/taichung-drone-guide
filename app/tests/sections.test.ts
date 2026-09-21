@@ -96,6 +96,9 @@ const withFixedTeachingCopy = (legacyHtml: string): string =>
     legacyHtml,
   );
 
+const withoutRuleReferences = (html: string): string =>
+  html.replaceAll(/<p class="muted rule-reference">.*?<\/p>/g, "");
+
 /** W03:欄名改清楚表達「尚需另查」；資料值與布林邏輯維持 legacy。 */
 const withTeachingZoneLabel = (legacyHtml: string): string =>
   legacyHtml.replaceAll("官方查詢", "需另查官方資料");
@@ -315,9 +318,10 @@ describe("riskChecker(空狀態)", () => {
 });
 
 describe("ruleCards", () => {
-  it("14 條法規卡片與 legacy 一致", () => {
-    // 除了計畫 22 刻意修正的 400 呎卡片說明,其餘逐位元相同
-    expect(buildRuleCards(droneRules)).toBe(withFixedTeachingCopy(fixture.initial.ruleCards));
+  it("14 條法規卡片除已記錄的內容修正與新增來源狀態外維持 legacy 結構", () => {
+    expect(withoutRuleReferences(buildRuleCards(droneRules))).toBe(
+      withFixedTeachingCopy(fixture.initial.ruleCards),
+    );
   });
 });
 
@@ -433,9 +437,12 @@ describe("dataTables(rules/zones/scenarios 三頁籤,搜尋/排序/分頁)", () 
     const tableState: TableState = { search: "", sortKey: "category", sortDir: "asc", page: 1 };
     const page = computeTablePage(configs.rules, tableState);
     expect(buildTableHead(configs.rules.columns, tableState)).toBe(fixture.initial.dataTableHead);
-    // 除了那一個刻意修正的來源標籤,其餘逐位元相同
+    // W07 的逐項文字修正由同一份修正表正規化，資料表結構維持 legacy。
     expect(buildTableBody(page.rows, configs.rules.columns)).toBe(
-      withRowCellMarkup(withFixedSourceName(fixture.initial.dataTableBody), configs.rules.columns),
+      withRowCellMarkup(
+        withFixedTeachingCopy(withFixedSourceName(fixture.initial.dataTableBody)),
+        configs.rules.columns,
+      ),
     );
     expect(buildPageInfoText(page)).toBe(fixture.initial.pageInfo);
   });

@@ -42,6 +42,54 @@ describe("修正表(scripts/content-text-fixes.json)", () => {
   });
 });
 
+describe("W07 人工核對後的法規摘要", () => {
+  const expected = {
+    "rule-registration-250": {
+      title: "註冊依所有人身分、重量與活動地點判斷",
+      summary: "自然人所有機體的最大起飛重量達 250g 以上，或機體由政府機關、學校或法人所有，在建築物外開放空間飛航前應辦理註冊。",
+      detail: "缺少所有人身分或活動地點時，無法完成判斷；地面靜態展示或建築物內活動不在此註冊情境內。",
+    },
+    "rule-license-2kg": {
+      title: "操作證依所有人、重量與導航設備判斷",
+      summary: "政府機關、學校或法人所有的機體不分重量；自然人所有機體則依重量與導航設備確認操作證。",
+      detail: "自然人所有機體的操作證門檻依重量及是否裝置導航設備而異，不以專業用途單獨判斷。",
+    },
+    "rule-height-400ft": {
+      title: "一般飛航高度不得逾地面或水面 400 呎",
+      summary: "一般飛航的實際高度不得超過距地面或水面 400 呎；例外須依法申請核准。",
+    },
+    "rule-distance-30m": {
+      title: "特定交通設施、建築物及障礙物應保持 30 公尺",
+      detail: "應遠離高速公路、快速公（道）路、鐵路、高架鐵路、地面或高架大眾捷運、建築物及障礙物 30 公尺以上；依法核准排除者除外。",
+    },
+    "rule-night": {
+      title: "一般操作不得於日落後至日出前飛航",
+      detail: "例外須由符合資格的政府機關、學校或法人依法取得核准及活動許可。",
+    },
+    "rule-crowd": {
+      title: "不得在人群聚集或室外集會遊行上空飛航",
+      detail: "一般操作不得在人群聚集或室外集會遊行上空飛航；周邊也應保留安全距離。例外須依法完成核准及主管機關同意。",
+    },
+    "rule-insurance": {
+      title: "賠償責任與特定活動投保要求",
+      detail: "所有人可能負賠償責任；政府機關、學校或法人從事依法核准的操作限制活動前須投保。一般自然人目前非強制投保。",
+    },
+    "rule-organization": {
+      title: "機體由政府機關、學校或法人所有時適用專門要求",
+      summary: "機體所有權與申請活動類型會影響適用要求。",
+      detail: "機體所有權會影響註冊與操作證要求；執行業務申請則另有法定程序。個人自有機體用於課堂不等同學校所有。",
+    },
+  } as const;
+
+  it("八張優先卡片使用逐項核對後的適用條件", () => {
+    for (const [ruleId, fields] of Object.entries(expected)) {
+      const rule = droneRules.find((candidate) => candidate.id === ruleId);
+      expect(rule, ruleId).toBeDefined();
+      expect(rule).toMatchObject(fields);
+    }
+  });
+});
+
 describe("文案與計分一致:用 calculateRisk 實算的數字組出句子,再到文案裡找", () => {
   const detail = droneRules.find((rule) => rule.id === "rule-height-400ft")!.detail;
   const onlyAltitude = (altitude: number) => calculateRisk({ altitude, droneWeight: 249 }, []);
