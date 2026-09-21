@@ -13,6 +13,9 @@ import { jumpAndClick } from "./helpers/mapClick.ts";
 
 const OVERLAP = { lon: 120.59955, lat: 24.295877 };
 const ZHONGKE = { lon: 120.6070835, lat: 24.201639 };
+// pipeline/.venv 的 Shapely representative_point() 從實際交付的中157幾何算出；
+// 這是已知內點，不模擬 GPS，也不把搜尋結果或區域中心當成使用者座標。
+const GAOMEI = { lon: 120.54452934276642, lat: 24.322736 };
 
 
 test("點在重疊處:兩項都列出、紅區(面積小)排第一且展開,點第二項會切換展開與高亮", async ({ page }) => {
@@ -138,7 +141,28 @@ for (const off of [["caa"], ["official"], ["districts"], ["caa", "official", "di
     expect(await page.locator("#mapHitList details.hit .hit__name").allTextContents()).toEqual(baseline);
     await expect(page.locator("#mapSheetTitle")).toHaveText("西屯區");
     await expect(page.locator("#mapSheetSubtitle")).toHaveText("這一點適用 4 項範圍");
-    // 幾何命中的項目不該有「點到圖示」的提示
-    await expect(page.locator("#mapHitList .hit__note")).toHaveCount(0);
+    // 幾何命中的項目不該有「點到圖示」的提示；其他時段與高度說明也使用 .hit__note。
+    await expect(page.locator("#mapHitList")).not.toContainText("點到的是場域圖示");
   });
 }
+
+test("高美中157內點:隱藏市府圖層前後命中 ID 完全相同", async ({ page }) => {
+  await installMapMocks(page);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await jumpAndClick(page, GAOMEI, 14, [
+    { layer: "official-zones-fill", min: 1 },
+    { layer: "districts-fill", min: 1 },
+  ]);
+  const hitItems = page.locator("#mapHitList details.hit");
+  const baselineIds = await hitItems.evaluateAll((items) => items.map((item) => item.getAttribute("data-hit")));
+  expect(baselineIds).toContain("zone:中157");
+
+  await setLayersOff(page, ["official"]);
+  await jumpAndClick(page, GAOMEI, 14, [{ layer: "districts-fill", min: 1 }]);
+
+  const hiddenLayerIds = await hitItems.evaluateAll((items) => items.map((item) => item.getAttribute("data-hit")));
+  expect(hiddenLayerIds).toEqual(baselineIds);
+  expect(hiddenLayerIds).toContain("zone:中157");
+});

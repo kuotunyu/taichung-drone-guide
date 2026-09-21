@@ -202,7 +202,7 @@ describe("applyStaleMarks(DOM)", () => {
   });
 });
 
-describe("分數出現的另外兩處:KPI 與洞察", () => {
+describe("輸入條件提示分數出現的另外兩處:KPI 與洞察", () => {
   const kpiInputs = {
     rulesCount: 1,
     officialZoneCount: 514,
@@ -212,7 +212,7 @@ describe("分數出現的另外兩處:KPI 與洞察", () => {
   };
   const riskCard = (cards: ReturnType<typeof computeKpiCards>) => cards[5]!.value;
 
-  it("KPI「使用者目前風險分數」:過期時「待重新計算」,不傳時與改前相同", () => {
+  it("KPI「使用者目前輸入條件提示分數」:過期時「待重新計算」,不傳時與改前相同", () => {
     expect(riskCard(computeKpiCards({ ...kpiInputs, lastRisk: risk, riskStale: true }))).toBe(RISK_STALE);
     expect(riskCard(computeKpiCards({ ...kpiInputs, lastRisk: risk }))).toBe(risk.score);
     expect(riskCard(computeKpiCards({ ...kpiInputs, lastRisk: risk, riskStale: false }))).toBe(risk.score);

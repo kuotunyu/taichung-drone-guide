@@ -282,7 +282,7 @@ export function buildRiskResult(risk: RiskResult | null, officialContext?: Offic
     .join("");
   // 計畫 22(A03):有選定地點時,同區的 demo 場域收進一個說清楚「不描述目前選定場域」的
   // 收合區塊——改前它與官方限制並排,「大甲鎮瀾宮周邊活動區 極高」看起來像在描述大甲淨水廠。
-  // 沒有 officialContext 時輸出與 legacy 逐位元相同(tests/sections.test.ts 的保真比對)。
+  // 沒有 officialContext 時，這個 matched 區塊維持 legacy 輸出(tests/sections.test.ts 的保真比對)。
   const matched = !risk.matchedZones.length
     ? ""
     : officialContext

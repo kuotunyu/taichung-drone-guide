@@ -38,7 +38,7 @@ test("底圖抓不到:面板明說,GPS 與場域下拉仍可查", async ({ page 
 test.describe("375×812", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test("底圖抓不到:通知在 peek 的抽屜裡就看得到;foot 那一行也還在", async ({ page }) => {
+  test("底圖抓不到:通知在 peek 的抽屜裡就看得到;foot 那一行也還在", async ({ page }, testInfo) => {
     // 直接 mock Geolocation API 回傳公開場域座標,此案例不使用真實裝置定位。
     await page.addInitScript(() => {
       navigator.geolocation.getCurrentPosition = (success) => {
@@ -90,7 +90,7 @@ test.describe("375×812", () => {
     await expect(page.locator("#gpsResult")).toContainText("臺中國家歌劇院", { timeout: 15_000 });
     await expect(notice).toContainText("底圖");
     await page.screenshot({
-      path: "../docs/usability-review-2026-09-21-v2/implementation-evidence/W09-fix1-mobile-permanent-abort.png",
+      path: testInfo.outputPath("mobile-permanent-abort.png"),
       fullPage: false,
     });
   });
@@ -103,7 +103,7 @@ for (const viewport of [
   test.describe(`${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test(`底圖樣式逾時後晚到:通知會隨 ${viewport.name} 恢復狀態清除`, async ({ page }) => {
+    test(`底圖樣式逾時後晚到:通知會隨 ${viewport.name} 恢復狀態清除`, async ({ page }, testInfo) => {
       let releaseStyle!: () => void;
       const styleRelease = new Promise<void>((resolve) => {
         releaseStyle = resolve;
@@ -124,7 +124,7 @@ for (const viewport of [
       const sheetNotice = page.locator("#mapSheetNotice");
       await expect(banner).not.toContainText("底圖暫時無法載入");
       await page.screenshot({
-        path: `../docs/usability-review-2026-09-21-v2/implementation-evidence/W09-${viewport.name}-timeout-before.png`,
+        path: testInfo.outputPath(`${viewport.name}-timeout-before.png`),
         fullPage: false,
       });
 
@@ -132,7 +132,7 @@ for (const viewport of [
       await expect(sheetNotice).toBeVisible();
       await expect(banner.locator("[data-basemap-notice]")).toHaveCount(1);
       await page.screenshot({
-        path: `../docs/usability-review-2026-09-21-v2/implementation-evidence/W09-${viewport.name}-timeout-after.png`,
+        path: testInfo.outputPath(`${viewport.name}-timeout-after.png`),
         fullPage: false,
       });
 
@@ -143,7 +143,7 @@ for (const viewport of [
       await expect(banner).not.toContainText("底圖暫時無法載入");
       await expect(banner.locator("[data-basemap-notice]")).toHaveCount(0);
       await page.screenshot({
-        path: `../docs/usability-review-2026-09-21-v2/implementation-evidence/W09-${viewport.name}-recovered.png`,
+        path: testInfo.outputPath(`${viewport.name}-recovered.png`),
         fullPage: false,
       });
     });

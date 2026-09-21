@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("漏答就不評分:訊息說還有幾題、跳到第一個沒答的題目並聚焦", async ({ page }) => {
+test("漏答就不評分:訊息說還有幾題、跳到第一個沒答的題目並聚焦", async ({ page }, testInfo) => {
   await page.goto("/quiz");
   await page.locator("#quizForm .quiz-question").first().waitFor();
 
@@ -49,7 +49,7 @@ test("漏答就不評分:訊息說還有幾題、跳到第一個沒答的題目�
 
   await page.locator("#quizResult").scrollIntoViewIfNeeded();
   await page.screenshot({
-    path: "../docs/usability-review-2026-09-21-v2/implementation-evidence/W06-missing-390x844.png",
+    path: testInfo.outputPath("missing-390x844.png"),
   });
 });
 

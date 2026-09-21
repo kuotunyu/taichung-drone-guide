@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("作答評分:滿分、扣分解析、重新測驗", async ({ page }) => {
+test("作答評分:滿分、扣分解析、重新測驗", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/quiz");
   await expect(page.locator("#quizResult")).toContainText("尚未作答");
@@ -28,7 +28,7 @@ test("作答評分:滿分、扣分解析、重新測驗", async ({ page }) => {
     .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
   expect(firstQuestionValues).toEqual(["1", "2", "0"]);
   await page.screenshot({
-    path: "../docs/usability-review-2026-09-21-v2/implementation-evidence/W06-new-order-1440x900.png",
+    path: testInfo.outputPath("new-order-1440x900.png"),
   });
 
   const callsAfterEntry = await page.evaluate(
@@ -56,7 +56,7 @@ test("作答評分:滿分、扣分解析、重新測驗", async ({ page }) => {
   await expect(page.locator("#quizResult ul.reason-list li")).toHaveCount(1);
   await page.locator("#quizResult").scrollIntoViewIfNeeded();
   await page.screenshot({
-    path: "../docs/usability-review-2026-09-21-v2/implementation-evidence/W06-result-1440x900.png",
+    path: testInfo.outputPath("result-1440x900.png"),
   });
 
   await page.locator("#resetQuiz").click();
