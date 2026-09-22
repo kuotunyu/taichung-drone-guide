@@ -255,45 +255,14 @@ MVP(A0–A9)完成後追加的三項效果升級,設計上與核心功能解耦,
 換期會讓官方圖層在瀏覽器裡靜默消失。)`no-fly-zones.geojson` 的 schema 契約(`app/src/data/schema.ts`)
 從一開始就是為了讓 pipeline 產出直接替換而設計的。
 
-## 關卡(取代 CI 的角色)
+## 關卡與部署
 
-這個專案沒有 git remote,也就沒有 CI。關卡改由 `scripts/verify-all.mjs` 收成一個指令,
-分三層——慢到會被繞過的關卡等於沒有關卡:
+這個專案沒有 CI,關卡由 `scripts/verify-all.mjs` 收成 quick / fast / 完整三層指令,一關失敗就停,
+並印出單獨重跑的指令。設計重點是「慢到會被繞過的關卡等於沒有關卡」:最快的一層由 pre-commit hook
+自動執行;完整的一層綁在 `npm run deploy` 前面,沒過就不會上傳——這是整個流程唯一有強制力的地方。
+各層內容、耗時與部署步驟見 [維護手冊:驗證](../docs/MAINTENANCE.md#驗證)與[部署](../docs/MAINTENANCE.md#部署)。
 
-| 指令 | 內容 | 耗時 | 什麼時候跑 |
-|---|---|---|---|
-| `npm run verify:quick` | 型別 ×2 + ESLint | ~20 秒 | **pre-commit hook 自動跑** |
-| `npm run verify:fast` | 再加單元 + pytest(數量以輸出為準) | ~3.5 分鐘 | 一批工作做完 |
-| `npm run verify` | 再加 build + E2E | ~8 分鐘 | **`npm run deploy` 自動跑** |
-
-一關失敗就停,印出實際錯誤與「單獨重跑」的指令,並回非零 exit code。
-
-pre-commit hook 在 `scripts/git-hooks/pre-commit`,以 `core.hooksPath` 掛上——
-**那是本機 git 設定,不隨 clone 帶走**,新機器要跑一次:
-
-```bash
-cd app && npm run hooks:install
-```
-
-真的必要時可以 `SKIP_VERIFY=1 git commit …` 略過(會印警告)。
-
-## 部署
-
-正式網址:**https://taichung-drone-guide.pages.dev**(Cloudflare Pages Direct Upload,
-不依賴 git remote 或 CI)。
-
-`npm run deploy` **會先跑完整關卡**(`npm run verify`),沒過就不會上傳——
-這是「關卡靠人記得跑」這件事唯一有強制力的地方。
-`npm run deploy:only` 仍會重新 build 再上傳，只是略過完整驗證；不是原封不動重傳既有 dist。
-
-```bash
-cd app
-npm run test:e2e:pwa     # 部署前跑一次離線驗證(需連網;不在 verify 內,它要真網路)
-npm run deploy           # verify(7 道關卡)+ wrangler pages deploy
-npm run deploy:verify    # 標頭 / 資料版次 / 真瀏覽器三段驗證
-```
-
-首次在新機器上需 `npx wrangler login`。快取策略見 `public/_headers`:資料檔 1 小時 + 重新驗證,
+正式站部署在 Cloudflare Pages(Direct Upload)。快取策略見 `public/_headers`:資料檔 1 小時 + 重新驗證,
 hash 命名的 assets 永久快取,`/`(入口 HTML)與 `sw.js` 不快取以確保 PWA 更新——
 注意規則要掛在 `/` 而不是只掛 `/index.html`,Pages 會把後者 308 轉址到前者。
 

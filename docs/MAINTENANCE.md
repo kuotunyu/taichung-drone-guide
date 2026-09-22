@@ -69,7 +69,11 @@ Set-Location ..
 | `npm run test:e2e:pwa` | 需連網的 PWA 離線流程，獨立於 verify |
 | `npm run deploy:verify` | 正式站標頭、資料與瀏覽器驗證，不會部署 |
 
-耗時依硬體、網路與同機負載而定。改 UI 需另做桌機與手機畫面檢查；Safari 真機不可用 Chromium 模擬取代。
+耗時依硬體、網路與同機負載而定;2026-09-23 在目前這台電腦實測:quick 約 10–25 秒、fast 約 1.5 分鐘、
+完整 verify 約 10 分鐘(E2E 占約 8 分鐘)。改 UI 需另做桌機與手機畫面檢查；Safari 真機不可用 Chromium 模擬取代。
+
+`verify:quick` 由 pre-commit hook 在每次 commit 前自動執行(`npm run hooks:install` 掛上,只存在本機 Git 設定,換機要重跑)。
+真的必要時可用 `SKIP_VERIFY=1 git commit …` 略過,會印警告。
 
 ## 部署
 

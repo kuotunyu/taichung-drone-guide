@@ -33,7 +33,7 @@ export default defineConfig({
       // 用 virtual:pwa-register 的 registerSW():autoUpdate 模式下它會在 activated 事件
       // 且 isUpdate 為真時 window.location.reload(),首次安裝不會 reload。
       injectRegister: false,
-      includeAssets: ["favicon.svg", "icons.svg"],
+      includeAssets: ["favicon.svg"],
       manifest: {
         name: "臺中無人機飛行指南與風險檢查工具",
         short_name: "台中無人機指南",

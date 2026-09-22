@@ -4,7 +4,7 @@
 // 分三層,因為「慢到會被繞過的關卡等於沒有關卡」:
 //   npm run verify:quick  型別 + lint,約 12 秒 —— pre-commit hook 跑這層
 //   npm run verify:fast   再加單元測試與 pipeline pytest,約 90 秒 —— 一批工作做完跑
-//   npm run verify        再加 build 與 E2E,約 4 分鐘 —— npm run deploy 會強制跑這層
+//   npm run verify        再加 build 與 E2E,約 10 分鐘 —— npm run deploy 會強制跑這層
 //
 // 每一關各自是獨立子行程,一關失敗就停,並印出是哪一關、怎麼單獨重跑。
 import { spawnSync } from "node:child_process";
