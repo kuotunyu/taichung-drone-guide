@@ -1,116 +1,91 @@
-# 專案總覽與接手入口
+# 專案現況與待辦
 
-
-2026-09-22正式發布完成：`71b33d5`，部署`683ad8be`；新增舊PWA自動更新修補，驗收及待辦見 [發布紀錄](release-2026-09-22/README.md)。
-
-更新日期：2026-09-23。現況集中在此；歷史測試數字只代表各自當時版本。
+更新日期:2026-09-23。這份只記**現在**的狀態。過去的施工計畫、審查與驗收全文不放在專案資料夾裡,
+需要時從 Git 歷史或專案外的封存查(位置見[維護手冊:備份](MAINTENANCE.md#備份))。
 
 ## 0. 三十秒版本
 
-臺中無人機飛行前地圖查詢與風險檢查工具。Vite + TypeScript + MapLibre 靜態網站，搭配 Python 官方公告 PDF → GeoJSON 流程，沒有後端、資料庫或帳號系統。
+臺中無人機飛行前地圖查詢與風險檢查工具。Vite + TypeScript + MapLibre 靜態網站,搭配 Python
+官方公告 PDF → GeoJSON 流程,沒有後端、資料庫或帳號系統。
 
-- 點位：搜尋／定位／點地圖 → 查看該點全部相交公告 → 帶入風險檢查。
-- 圈選：設定圓心與半徑 → 分析整個圓 → 查看相交公告；不把圓心當成整片範圍的結果。
-- 官方限制與教學分數分開；未命中與低分不代表飛行許可。
+- 點位:搜尋/定位/點地圖 → 查看該點全部相交公告 → 帶入風險檢查。
+- 圈選:設定圓心與半徑 → 分析整個圓 → 查看相交公告;不把圓心當成整片範圍的結果。
+- 官方限制與教學分數分開;未命中與低分不代表飛行許可。
 
-**目前正式版：2026-09-22 部署683ad8be，來源71b33d5。** 已包含第二版與第三輪整合、點位／圈選、首次造訪改善、MapLibre6.4.1修補及舊PWA自動更新。詳見 [發布紀錄](release-2026-09-22/README.md)。
+開發一律在本資料夾的 `master` 分支進行,尚未設定 Git remote。
 
-**目前開發入口：本主資料夾 master。** 2026-09-23已快轉合併完整整合歷史，保留桌面原有文件整理，補回 Word／操作證據與唯一審查資料。各歷史文件中的「尚未部署」「隔離分支」描述當時狀態；不代表目前仍未合併。最新本機驗證見 [整合紀錄](workspace-consolidation-2026-09-23/README.md)。
+## 1. 正式版
 
-功能細節：[點位與圈選（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/point-circle-query-2026-09-22/README.md`）、[首次造訪改善（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/usability-review-2026-09-22/first-visit-implementation.md`）、[第三輪整合（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/usability-implementation-2026-09-22/README.md`）。
-
-目前新增待修：手機面板收合時，搜尋取代預設視角的 E2E 有間歇性失敗（完整 280/282、視角組重跑 12/13）；根因尚未確認，詳見上述整合紀錄。PWA 3/3 通過。本輪未部署。
-
-## 1. 專案是什麼、怎麼跑
-
-| 項目 | 位置 / 用途 |
+| 項目 | 內容 |
 |---|---|
-| 開網站 | [正式網站](https://taichung-drone-guide.pages.dev) |
-| 操作說明 | [如何開啟網站](../如何開啟網站.md) |
-| 前端 | `app/`；首頁、`/rules`、`/checklist`、`/quiz`、`/tables` |
-| 資料處理 | `pipeline/`；解析、驗證、簡化及資料時效檢查 |
-| 技術細節 | [app/README.md](../app/README.md) |
-| 換機、環境、備份、部署 | [維護手冊](MAINTENANCE.md) |
-| 官方資料更新 | [資料換期操作手冊](RUNBOOK-資料換期.md) |
-| 舊版基準 | `legacy/`；抽取腳本與保真 fixture 仍依賴它 |
+| 正式網址 | https://taichung-drone-guide.pages.dev |
+| 託管 | Cloudflare Pages 專案 `taichung-drone-guide`(Direct Upload),production branch `master` |
+| 目前正式部署 | `683ad8be-b713-4884-b47f-91f5fa157677`,2026-09-22,來源 commit `71b33d5` |
+| 固定版本網址 | https://683ad8be.taichung-drone-guide.pages.dev/ |
+| 可回復的前一版 | `1338c036-184d-4a86-926a-aad37d013b98`(來源 `8d312c5`,同日首批部署,缺舊 PWA 自動更新修補);再前一版 `8ab268a3-7d4b-405f-bb55-ca26161ba721`(來源 `6ca17a7`) |
 
-本主資料夾目前使用 master、未設定 remote；Node22.23.2與Python3.9.25環境已在此建立。`app/node_modules`與`pipeline/.venv`不連結外部worktree。換機依維護手冊重新安裝。
+`71b33d5` 之後的 commit 只有文件整理,`app/`、`pipeline/`、`legacy/` 的程式與資料與線上版相同。
+出現重大回歸時,在 Cloudflare Pages 後台該專案的 Deployments 找到要回復的部署,選 Rollback。
 
-## 1.5 換機與環境
-
-安裝步驟集中於 [維護手冊：環境](MAINTENANCE.md#環境)。搬移必須保留 `.git/` 與
-`pipeline/data/`；依賴可重新安裝。舊機器 CSS 量測不能作為新機器的比較基準。
-
-## 1.6 備份
-
-操作集中於 [維護手冊：備份](MAINTENANCE.md#備份)。最近一筆既有異地備份紀錄為
-2026-09-09，涵蓋計畫 21；本次另有整合前本機 ZIP／bundle，位置見整合紀錄，未檢查雲端副本。
+發布當時(2026-09-22)的驗證:`npm run verify` 7 道關卡全過、E2E 282/282;PWA 3/3;
+正式網址 `npm run deploy:verify` 全部通過;正式依賴 `npm audit --omit=dev` 0 項。
+這一版包含點位/圈選、首次造訪改善、MapLibre 6.4.1 安全修補,以及讓舊 PWA 自動更新的
+Workbox `skipWaiting` / `clientsClaim` 設定。
 
 ## 2. 資料現況
 
-以下是 **2026-09-20 讀取本機 manifest 的結果**，不是向官方重新查證的結論。
+以下是 **2026-09-20 讀取本機 manifest 的結果**,不是向官方重新查證的結論。
 
 | 資料 | 本機收錄版本 | 唯一來源 |
 |---|---|---|
-| 市府公告 | 115 年度第 2 次修正，2026-07-24 生效；517 處 / 514 圖徵 | [zones-manifest.json](../app/public/data/zones-manifest.json) |
-| 民航局空域 | 2026-09-04 抓取；4 圖徵 | [caa-manifest.json](../app/public/data/caa-manifest.json) |
+| 市府公告 | 115 年度第 2 次修正,2026-07-24 生效;517 處 / 514 圖徵 | [zones-manifest.json](../app/public/data/zones-manifest.json) |
+| 民航局空域 | 2026-09-04 抓取;4 圖徵 | [caa-manifest.json](../app/public/data/caa-manifest.json) |
 | 行政區界線與管理規則基準 | 版本與確認日期見檔案 | [reference-sources.json](../pipeline/data/reference-sources.json) |
 
-2026-09-21 已執行 `check_freshness.py --all`，退出碼 0：市府、行政區及管理規則版次相符；
-CAA 依本地抓取日判為 16 天，屬腳本可接受鮮度，沒有逐圖徵線上比對或改寫 manifest。
-本機資料檢查與線上版本比對是兩件事，後者使用 `npm run deploy:verify`。
+2026-09-22 執行 `check_freshness.py --all`,退出碼 0:市府 1150724、行政區 1140318、管理規則 1131114
+與本地一致;CAA 只依本地抓取日判斷鮮度,沒有逐圖徵線上比對。
+本機資料檢查與線上版本比對是兩件事,後者用 `npm run deploy:verify`。
+各期資料的解析驗證與對帳紀錄在 [pipeline/data/processed/](../pipeline/data/processed/)。
 
 ## 3. 已完成
 
-- 官方市府公告與民航局空域共同查詢；圖層開關只影響繪製。
-- 全部重疊範圍列出、空白表單拒絕評估、官方限制持續顯示。
-- 跨頁任務草稿、輸入變更時舊結果失效提示。
-- 五頁拆分、首頁地圖工作台、手機抽屜與子頁調整。
-- 最近計畫 27：收合後新查詢仍半開、篩選鈕觸控尺寸、完整結果避開頁首。
-- 第二版改善：官方名稱／編號搜尋、地址服務失敗與零筆分流、官方限制優先於條件提示分數。
-- 教學資料表及 CSV 身分一致；檢查表時間與新檢查、起飛前／飛行中／飛行後分段進度。
-- 測驗選項重排且保留答案索引；事件時段與 CAA 高度說明；底圖逾時恢復及手機故障工具列。
-- 14 張法規卡片來源狀態明示，10 張有核對依據，4 張待核對；資料表與 CSV 共用來源狀態。
+- 官方市府公告與民航局空域共同查詢;圖層開關只影響繪製。
+- 點位查詢與圓形範圍(圈選)查詢,列出全部相交公告;官方限制優先於教學分數顯示。
+- 全部重疊範圍列出、空白表單拒絕評估、官方限制持續顯示;輸入變更時舊結果失效提示。
+- 跨頁任務草稿;五頁拆分、首頁地圖工作台、手機抽屜與子頁調整。
+- 官方名稱/編號搜尋、地址服務失敗與零筆分流。
+- 教學資料表及 CSV 身分一致;檢查表分起飛前/飛行中/飛行後,可篩選與分類導覽。
+- 測驗選項重排且保留答案索引;事件時段與 CAA 高度說明;底圖逾時恢復。
+- 14 張法規卡片標明來源狀態:10 張有核對依據,4 張待核對。
+- PWA 離線可用,舊版分頁會自動接管到新版。
 
-## 4. 待確認與既有取捨
+## 4. 已知問題與待辦
 
 | 項目 | 狀態 / 下一步 |
 |---|---|
-| iPhone Safari 真機 | A11 / A12 待驗：鍵盤、網址列伸縮、旋轉、字體放大、雙指操作、VoiceOver；見 [第二輪驗收（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/mobile-usability-review-2026-09-12/05_第二輪_A01-A12_驗收結果.md`） |
-| 本機開發環境與測試基線 | 已回歸主資料夾；最新整套驗證見 [整合紀錄](workspace-consolidation-2026-09-23/README.md) |
-| 官方資料時效 | 2026-09-21 腳本檢查通過，CAA 限於抓取日鮮度；飛行前仍需核對有效公告 |
-| 來源待核對卡片 | 隱私、天氣、緊急處置、飛行紀錄；見 [逐卡來源研究（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/usability-review-2026-09-21-v2/04_法規來源核對紀錄.md`） |
-| 行動版效能 | 歷史評估主要瓶頸為 MapLibre；已有停止追加優化的決定，需新量測才重啟 |
-| 深色底圖 | 控制項 / 圖層有深色樣式，底圖仍為亮色；既有取捨 |
-| 依賴稽核 | MapLibre已升6.4.1，2026-09-22正式依賴稽核0項；2026-09-23 npm ci仍回報開發依賴12項（4 moderate、8 high），另案處理，不在本次檔案整合強制升級 |
-| 早期外部 review 建議 | 已有部分被後續計畫吸收；其餘是候選建議，須逐條重現後才排程 |
+| **地圖視角 E2E 間歇失敗** | `app/e2e/viewPresetIntegration.spec.ts:168`(`newer search supersedes pending preset during sheet collapse`)。2026-09-23 完整 verify 280/282,同兩項單獨跑 2/2 過,整個檔重跑 12/13;同日整頓後再跑完整 verify 281/282,仍是 no-preference 這一項失敗。情境:390×844 手機畫面展開底部面板,搜尋逢甲夜市時同一事件回合點山區預設視角。查詢標題與座標正確,但第 195 行等待「地圖停止移動、面板動畫結束、padding 與面板高度一致、中心到 120.6469/24.1804 且 zoom ≥ 12.9」的複合斷言失敗,還不知道是哪個子條件。下一步先記錄各子條件、相機事件與樣式載入狀態,確認較新的搜尋有真的取代待執行的預設視角;修好後重跑整個視角檔與完整 verify。不可只延長等待,也不可用單獨通過結案 |
+| iPhone Safari 真機 | 鍵盤、網址列伸縮、旋轉、字體放大、雙指操作、VoiceOver 都還沒在實機驗過 |
+| 真實 GPS | 目前只用 Playwright 假定位驗證 |
+| 法規卡片來源 | 隱私、天氣、緊急處置、飛行紀錄 4 張待核對 |
+| 查詢範圍限制 | 清單未綁定精確地點(換地點有提醒重建);圈選只比對水平範圍,日期、高度、資格與臨時管制沒有整合進判斷 |
+| 外部地點搜尋 | Nominatim 公開服務的流量上限是全體使用者合計,見 [app/README.md〈外部地點搜尋的發布條件〉](../app/README.md#外部地點搜尋的發布條件) |
+| 開發依賴警示 | `npm ci` 回報 12 項(4 moderate、8 high),都在開發工具;正式依賴 0 項。另案處理 |
+| 深色底圖 | 控制項與圖層有深色樣式,底圖仍為亮色;既有取捨 |
+| 行動版效能 | 主要瓶頸是 MapLibre,已決定不再追加優化;有新的量測數據才重新評估 |
+| a11y 已知違規 | `app/e2e/helpers/axe.ts` 的 `KNOWN_VIOLATIONS` 目前是空的;若要加入,必須在本表列出理由 |
 
-## 5. 歷史與計畫索引
+## 5. 最近一次本機驗證
 
-- [驗收索引](ACCEPTANCE.md)：最近已記錄的驗收與原始證據入口。
-- [2026-09 路線圖封存（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/history/ROADMAP-2026-09.md`）：原第 4 節問題證據、第 5 節逐計畫成果、備份紀錄與事故詳情。
-- [計畫目錄（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/superpowers/plans`） / [設計規格（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/superpowers/specs`）：歷史計畫不是新的施工授權；讀完完成紀錄再判斷。
-- [2026-09-08 review（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/usability-review-2026-09-08`） / [2026-09-10 review（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/usability-review-2026-09-10`） / [手機 review（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/mobile-usability-review-2026-09-12`）：保留操作證據及當時版本判定。
+| 日期 | 範圍 | 結果 |
+|---|---|---|
+| 2026-09-23 | 整合回 master 後完整 `npm run verify`(Node 22.23.2) | 型別、lint、Vitest、pytest、build 通過;E2E 280/282,失敗的 2 項即上表的視角問題;PWA 3/3 |
+| 2026-09-23 | 文件整頓後完整 `npm run verify`(Node 24.20.0) | 型別、lint、Vitest、pytest、build 通過;E2E 281/282,失敗的 1 項是上表的視角問題(no-preference);PWA 未跑。失敗證據:備份資料夾內 `E2E視角失敗證據-20260923.zip` |
 
-## 6. 全域規則
+每次驗證後更新這張表,只留最近幾筆,並寫明日期、Node 版本與沒有跑的項目。
 
-規則集中於 [維護手冊：維護規則](MAINTENANCE.md#維護規則)，沿用原規則編號，方便舊計畫引用。
-本節保留作為舊文件入口；原事故全文見路線圖封存第 6 節。
+## 6. 工作方式
 
-## 7. 接手健檢
-
-先依 [維護手冊：環境](MAINTENANCE.md#環境) 建立正確版本，再依
-[驗證](MAINTENANCE.md#驗證) 檢查 Git 狀態、資料時效與 `npm run verify:fast`。
-每一項分開確認退出碼；沒有執行的項目標為未驗證。
-
-## 8. 後續工作方式
-
-先核對現況與重現問題，再決定改動範圍。驗證與文件同步完成後交付；
-公開部署依負責人的當次授權執行。每次新驗收在 ACCEPTANCE 索引加入日期與證據連結，
-本文件只更新現況與待辦，不再複製整段施工紀錄。
-
-## 9. 文件分工
-
-README 是入口；ROADMAP 是現況；MAINTENANCE 是操作與規則；ACCEPTANCE 是證據索引；
-app/README 是架構；資料換期 RUNBOOK 是更新流程；history 與日期目錄保存當時紀錄。
-本次整理明細見 [檔案整理紀錄（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/history/2026-09-20-file-cleanup.md`）。
+1. 接手先依[維護手冊:環境](MAINTENANCE.md#環境)建立正確版本,再依[驗證](MAINTENANCE.md#驗證)確認現況。
+2. 先重現問題再決定改動範圍;規則見[維護手冊:維護規則](MAINTENANCE.md#維護規則)。
+3. 公開部署要有負責人當次授權。
+4. 改完更新本文件的第 1、4、5 節;過程紀錄寫在 commit 訊息,不另開日期資料夾。

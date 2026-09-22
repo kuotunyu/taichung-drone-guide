@@ -3,7 +3,7 @@
 // 「民航局罰 30-150 萬比市府重」。2026-09-06 使用者實測:民航局 13.9x34.4 km 的「200 呎以上」
 // 黃區涵蓋 22 個區,在裡面點到哪都先冒出清泉崗機場,真正點到的小型禁止區反而被降級。
 // 現在改成:全部命中都回傳,依「嚴重度 → bbox 面積小者優先」排序,面板整個列出來
-// (規格 docs/superpowers/specs/2026-09-06-map-stage-design.md §5.1)。
+// (2026-09-06 地圖工作台設計規格 §5.1,已封存於專案外,見 docs/MAINTENANCE.md〈備份〉)。
 import type { CaaAirspaceFeature, OfficialZoneFeature } from "../data/schema.ts";
 import type { PointQueryResult } from "../core/pointQuery.ts";
 

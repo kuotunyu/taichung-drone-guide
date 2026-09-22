@@ -1,5 +1,4 @@
-// 本機關卡總表。取代 CI 的角色:這個專案沒有 remote,所有關卡原本都靠人記得跑
-// (docs/ROADMAP.md P1-4)。把它們收成一個指令,並讓 npm run deploy 依賴它,
+// 本機關卡總表。取代 CI 的角色:這個專案沒有 remote,所有關卡原本都靠人記得跑。把它們收成一個指令,並讓 npm run deploy 依賴它,
 // 「沒過就上不了線」這件事才有強制力,而不是靠自律。
 //
 // 分三層,因為「慢到會被繞過的關卡等於沒有關卡」:
@@ -78,7 +77,7 @@ if (needsPython && !existsSync(pythonPath)) {
 // 手邊那支 python,新機器上那支未必是 3.9(2026-09-06 換機器時實際遇到 Anaconda 3.11),
 // pip install 也會照樣成功。但 pipeline 是照 3.9 的限制寫的(第 6 節規則 9:不用 match、
 // 不用執行期 X | Y),requirements 釘死的 PyMuPDF / shapely 也是 3.9 年代的輪子。
-// 少了這道,七道關卡會在版本錯的 venv 上全綠,問題拖到執行期才爆(ROADMAP R2-P3-8)。
+// 少了這道,七道關卡會在版本錯的 venv 上全綠,問題拖到執行期才爆。
 if (needsPython) {
   const pinned = readFileSync(resolve(repoRoot, "pipeline", ".python-version"), "utf-8").trim();
   const probe = spawnSync(pythonPath, ["--version"], { encoding: "utf8" });
@@ -92,7 +91,7 @@ if (needsPython) {
     console.error(`       重建:rm -rf pipeline/.venv && uv python install ${pinned}`);
     console.error(`             cd pipeline && "$(uv python find ${pinned})" -m venv .venv`);
     console.error("             .venv/Scripts/python -m pip install -r requirements.txt -r requirements-dev.txt");
-    console.error("       詳見 docs/ROADMAP.md §1.5 注意事項 7。");
+    console.error("       詳見 docs/MAINTENANCE.md〈環境〉。");
     process.exit(2);
   }
 }

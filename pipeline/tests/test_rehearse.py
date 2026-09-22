@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """rehearse_reissue:用假的新快照名稱跑完整條「完整重新公告」鏈,
-證明沒有只認 115-1 的隱藏假設(docs/ROADMAP.md R2-P1-5)。"""
+證明沒有只認 115-1 的隱藏假設。"""
 from __future__ import annotations
 
 from pathlib import Path

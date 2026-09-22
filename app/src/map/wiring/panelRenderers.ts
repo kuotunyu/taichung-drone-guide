@@ -28,7 +28,7 @@ export interface PanelRendererDeps {
   filterZones(zones: DemoZone[], filters: { district: string; zoneType: string; riskLevel: string }): DemoZone[];
   zoneSourceUrl: string;
   officialMapUrl: string;
-  /** 民航局圖層沒載入時,清單頂端要有「未能比對」(規格 §5.2、ROADMAP 規則 5) */
+  /** 民航局圖層沒載入時,清單頂端要有「未能比對」(規格 §5.2、MAINTENANCE 規則 5) */
   hasCaaLayer: boolean;
 }
 

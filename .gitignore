@@ -29,14 +29,12 @@ Thumbs.db
 .env.*
 !.env.example
 
-# git bundle 備份檔(見 ROADMAP §1.6)。它本身就是整個 repo 的副本,
+# git bundle 備份檔(見 docs/MAINTENANCE.md〈備份〉)。它本身就是整個 repo 的副本,
 # 不可以 commit 進 repo 自己——每備份一次體積就翻一倍。放專案外面。
 *.bundle
 
 # CSS 整併時的 computed-style 快照(見 app/scripts/css-snapshot.mjs),是過程證據不是產物
 app/.css-snapshot/
-# 計畫 23 的手機量測(scripts/mobile-measure.mjs):截圖大、數字機器相依,數字抄進 commit 與 ACCEPTANCE
+# 計畫 23 的手機量測(scripts/mobile-measure.mjs):截圖大、數字機器相依,數字抄進 commit 訊息
 app/.mobile-measure/
 
-# 可重建的文件排版檢查輸出；保留 Markdown、Word 與原始操作證據
-docs/**/.qa/

@@ -339,7 +339,7 @@ def main() -> int:
         report = validate(result, expected)
         if snapshot == "2026-06-24_115-1":
             # 回歸斷言:欄對應改由主表推導之後,115-1 的結果必須與已交付版本逐項相同。
-            # 這是把寫死的常數從「輸入」翻轉成「輸出的守門員」(docs/ROADMAP.md 規則 4)。
+            # 這是把寫死的常數從「輸入」翻轉成「輸出的守門員」(docs/MAINTENANCE.md 維護規則 4)。
             assert [c["seqs"] for c in result["columns"]] == COLUMN_SEQS_115_1, (
                 "115-1 的欄對應推導結果與已交付版本不同"
             )

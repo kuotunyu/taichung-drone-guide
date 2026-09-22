@@ -4,7 +4,7 @@
 //
 // 關鍵事實只用資料裡有的東西:民航局有 penalty 官方原文;市府場域**沒有罰則欄位**,
 // 「3 萬至 15 萬」只存在程式註解裡,所以市府這行顯示限高或官方原文第一句,不編金額
-// (規格 §2 決策表、ROADMAP 第 6 節規則 3 的精神)。
+// (規格 §2 決策表、MAINTENANCE 規則 3 的精神)。
 //
 // 免責聲明不在這裡:它在側欄 foot 只出現一次(規格 §3 原則 4)。
 import { badgeClass, escapeHtml, numberText } from "../core/utils.ts";
@@ -14,7 +14,7 @@ import { CAA_BADGE_CLASS, RESTRICTION_BADGE_CLASS, RESTRICTION_LABELS } from "./
 import type { HitMeta, Severity } from "./clickResolver.ts";
 
 // 換行字元用 fromCharCode 而不用跳脫寫法:這個檔若經 heredoc 寫入,成對反斜線會被吃掉一層
-// (ROADMAP 規則 15)。
+// (MAINTENANCE 規則 15)。
 const NEWLINE = String.fromCharCode(10);
 const KEY_FACT_MAX = 24;
 

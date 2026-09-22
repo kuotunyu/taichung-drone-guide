@@ -1,7 +1,9 @@
 # 維護手冊
 
-2026-09-23 更新：主資料夾 master 已整合最新發布版；本手冊最初於 2026-09-20 整合自原 ROADMAP。
-現況看 [ROADMAP](ROADMAP.md)，歷史事故全文看 [原路線圖第 6 節（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/history/ROADMAP-2026-09.md`）。
+環境、驗證、部署、備份與維護規則。現況與待辦看 [ROADMAP](ROADMAP.md)。
+規則背後的歷史事故全文已封存於專案外(見下方〈備份〉),封存內路徑 `docs/history/ROADMAP-2026-09.md` 第 6 節。
+程式註解裡的「計畫 26」「R2-P1-7」「第 4 節」等編號也是那份舊路線圖的計畫與問題編號,對照表在同一份封存文件;
+註解本身已寫明理由,日常維護不需要查。
 
 ## 環境
 
@@ -77,6 +79,10 @@ Set-Location ..
 正式站為 [taichung-drone-guide.pages.dev](https://taichung-drone-guide.pages.dev)，production branch 為 `master`。
 Wrangler 印出的雜湊前綴網址是每次部署的固定別名，正式部署也會出現。
 判斷正式版是否更新，需看 `wrangler pages deployment list` 的 Environment / Branch，以及正式網址驗證結果。
+Wrangler 以目前的 Git 分支名稱決定部署到 production 或 preview；在 `master` 以外的分支執行 `npm run deploy` 會變成預覽部署，正式站不會更新。
+
+這個 Pages 專案是 Direct Upload 建立的。依 Cloudflare 規定，Direct Upload 專案之後不能改成連接 Git 自動部署；
+將來放上 GitHub 也不影響部署方式，仍然在本機執行 `npm run deploy`。
 
 ## 備份
 
@@ -95,22 +101,34 @@ git bundle verify "$backupPath"
 本機舊 bundle 只在確認新備份涵蓋其歷史、且異地副本可用後才清理。
 
 還原可用 `git clone <備份檔案> <新目錄>`，再依本手冊安裝依賴。
-搬移整個專案時保留 `.git/`、原始碼、文件與 `pipeline/data/`；依賴與建置產物可重新產生。
 舊機器 CSS 快照不能與新機器比較，但它仍可能是歷史證據，清除前需判斷用途。
+
+### 現有備份與歷史封存
+
+都放在專案外的 `<本機路徑>`。搬家或換電腦時要另外帶走。
+
+| 檔案(於 `台中無人機整合備份-20260923-005022\` 內) | 內容 |
+|---|---|
+| `整頓前完整備份-20260923.bundle` | 2026-09-23 文件整頓前的**全部** Git 紀錄:master、三條舊 `codex/*` 分支與 stash(本機 repo 已不需要它們,要看舊分支從這裡還原)。整頓時移除的發布紀錄、整合紀錄、驗收索引與 `.superpowers` 報告都在它的 master(`860fc7d`)裡 |
+| `外部工作目錄獨有檔案-20260923.zip` | 舊 `.codex/worktrees/drone-*` 四個工作目錄中 Git 裡沒有的 299 份檔案(審查筆記、測試報告、草稿),依目錄名分資料夾 |
+| `E2E視角失敗證據-20260923.zip` | 整頓後完整 verify 的 log,以及視角 E2E 失敗的截圖、trace 與錯誤內容 |
+| `歷史文件封存-2026-09-23.zip` | 2026-09-23 移出專案的 12 個歷史文件夾、366 份檔案(舊施工計畫、設計規格、審查、驗收全文)。ZIP 內保留原本 `docs/` 路徑 |
+| `history.bundle`、`desktop-files.zip` | 2026-09-23 整合回 master 之前的 Git 紀錄與原桌面檔案(含 CSS/手機量測證據) |
+
+上一層另有 `台中無人機禁飛區域-備份-2026-09-09.bundle`(2026-09-09 的較早備份)。
+
+查歷史文件時,把 ZIP 解壓到**獨立資料夾**,不要解壓回專案;查舊 commit 可 `git clone <bundle> <新資料夾>` 再切換。
+這些是回復用途,不要整包套回目前版本。
 
 ## 搬移主專案
 
-現在以包含本文件的主專案資料夾為開發入口，`.git` 是完整目錄，原始碼與官方資料不依賴 `.codex/worktrees`。
+開發入口就是包含本文件的資料夾,`.git` 是完整目錄。`.codex/worktrees` 裡的舊工作副本不是開發入口,不要從那裡開始。
 
 1. 先停止本專案開發／預覽伺服器及正在修改檔案的任務，執行 `git status --short`，備份尚未提交內容。
 2. 複製整個主專案到新位置，包含隱藏的 `.git/`、`docs/`、`legacy/`、`pipeline/data/`。先驗證新位置再移除舊副本。
 3. `app/node_modules/`、`app/dist/`、測試產物可以重新產生，不必搬；`pipeline/.venv/` 內含絕對路徑，應在新位置按上面的 Python 3.9 步驟重建。
-4. 在新位置執行 `npm ci`、建立 Python 環境後跑 `npm run verify`；在 Codex 重新選取新資料夾。
+4. 在新位置執行 `npm ci`、建立 Python 環境後跑 `npm run verify`；在 Codex 或 Claude 重新選取新資料夾。
 5. Cloudflare 登入憑證屬本機使用者環境，換電腦時另行登入；搬檔案不影響已部署網站。
-
-舊 Codex worktree 仍留在原位，供其他既有任務查閱。本主專案可以獨立執行；若搬移後仍要使用那些舊工作目錄，需另修復 Git worktree 登記與任務路徑，勿把它們當成最新開發入口。
-
-本次整合前的 ZIP／bundle 與 Git stash 是回復用途，不應直接整包套回新版。精確備份位置與比對結果見 [整合紀錄](workspace-consolidation-2026-09-23/README.md)。
 
 ## 維護規則
 
@@ -144,6 +162,17 @@ git bundle verify "$backupPath"
 
 ## 文件整理原則
 
-原始公告、資料 manifest、fixture、具日期的審查證據與使用者指定的交付文件均保留。
-重複檔案先比雜湊、查引用，再保留唯一來源；歷史敘述不以現在的測試數字改寫。
-可刪的快取不包含唯一的量測腳本或未備份證據。清理前確認完整路徑落在此專案。
+專案資料夾只留這幾份文件,不再新增日期資料夾、施工計畫或審查報告:
+
+| 文件 | 用途 |
+|---|---|
+| `README.md` | 入口:網站、怎麼開、資料夾導覽 |
+| `docs/ROADMAP.md` | 現況、已知問題、最近一次發布與驗證 |
+| `docs/MAINTENANCE.md` | 環境、驗證、部署、備份、維護規則 |
+| `docs/RUNBOOK-資料換期.md` | 官方換公告時的逐步操作 |
+| `app/README.md` | 架構、資料溯源、測試 |
+| `legacy/README.md` | 舊版站說明(凍結) |
+| `pipeline/data/processed/*/` | 各期資料的驗證與對帳紀錄 |
+
+過程紀錄寫在 commit 訊息;需要保存的證據(log、截圖、失敗 trace)放專案外的備份資料夾,再在 ROADMAP 記一句位置。
+原始公告、資料 manifest 與 fixture 永遠保留。清理前確認完整路徑落在此專案,並先做一份 `git bundle --all`。

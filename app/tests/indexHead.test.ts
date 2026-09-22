@@ -1,5 +1,5 @@
 // index.html <head> 的契約:有 canonical 與 og 卡片,而且文案裡不准出現版次/日期/處數
-// (docs/ROADMAP.md 第 6 節規則 3——這些值只能來自 manifest,寫在 meta 裡一換期就錯)。
+// (docs/MAINTENANCE.md 維護規則 3——這些值只能來自 manifest,寫在 meta 裡一換期就錯)。
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

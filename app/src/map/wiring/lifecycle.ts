@@ -2,7 +2,7 @@
 //
 // 為什麼要兩段:底圖(OpenFreeMap)不可達時 style.load 永遠不來。接手時整個 mountMap
 // 都排在它後面,於是 GPS 判定、場域下拉、搜尋這些根本不需要底圖的功能也一起不初始化,
-// 使用者看到「地圖載入失敗」就以為整個工具壞了(docs/ROADMAP.md R2-P2-4)。
+// 使用者看到「地圖載入失敗」就以為整個工具壞了。
 
 /** 圖層還沒加時呼叫 setFeatureState / setFilter 會拋錯,所以那類動作先排隊。 */
 export interface LayerGate {

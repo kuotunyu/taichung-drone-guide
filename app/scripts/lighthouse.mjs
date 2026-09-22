@@ -1,6 +1,6 @@
 // Lighthouse 包裝:跑 N 次取中位數,印四類分數與關鍵指標,可設門檻當關卡用。
 // 用法:node scripts/lighthouse.mjs --url=https://taichung-drone-guide.pages.dev --runs=3 [--desktop] [--min-performance=70]
-// 本機有 Chrome 就會自動找到(docs/ROADMAP.md 第 6 節第 16 條);沒有的話設 CHROME_PATH。
+// 本機有 Chrome 就會自動找到(docs/MAINTENANCE.md 維護規則 16);沒有的話設 CHROME_PATH。
 // lighthouse 用 npx 抓,不進 devDependencies。
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";

@@ -1,7 +1,7 @@
 // 五個頁面(首頁、/rules、/checklist、/quiz、/tables)共用的外殼:CSS、service worker、
 // 主題、頁首導覽的目前位置、頁尾。計畫 20 從 main.ts 抽出——在那之前整個網站只有一頁,
 // 這些程式碼住在 main.ts 沒有問題;拆頁之後若讓五個 entry 各自複製一份,主題或頁尾改一邊
-// 另一邊會靜默走樣(ROADMAP §6 規則 18 記的就是這種重複來源的腐爛)。
+// 另一邊會靜默走樣(MAINTENANCE 規則 18 記的就是這種重複來源的腐爛)。
 //
 // CSS 的 import 放在這裡而不是各頁的 entry:三支的順序有意義(stage.css 覆寫 base.css 的
 // .site-header),交給五個檔案各自維護順序遲早會有一份寫錯。各 entry 只要把 shell.ts 放在

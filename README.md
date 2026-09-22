@@ -4,8 +4,9 @@
 另含交通部民航局的機場周邊與限航空域。
 
 **網站(直接打開就好,手機也可以)**:https://taichung-drone-guide.pages.dev
+(部署在 Cloudflare Pages)
 
-網站有五頁,從頁首的導覽列切換:
+網站有五頁,從頁首的導覽列切換(手機按頁首「選單」):
 
 | 網址 | 內容 |
 |---|---|
@@ -19,43 +20,55 @@
 > 並附上官方查詢連結。臨時管制、演習期間公告、活動性管制、土地所有權人另訂的規定,
 > 以及各項飛行高度、距離與操作證規定,都不在比對範圍內。
 
-## 目前工作位置
+## 開網站與分享
 
-2026-09-23 已把最新上線版與各輪交付文件整合回**本資料夾的 master**。
-之後直接從本資料夾開發、驗證及搬移，不需要到 `.codex/worktrees` 找新版。
-[整合紀錄](docs/workspace-consolidation-2026-09-23/README.md)記載備份、文件去向與本機驗證；
-[搬移注意事項](docs/MAINTENANCE.md#搬移主專案)說明環境重建與 Git 保留方式。
+- **傳給別人看,傳 https://taichung-drone-guide.pages.dev**。對方不用登入或安裝任何東西。
+- **不要傳 `http://localhost:…`**,那是本機開發版,只有你的電腦打得開。
+- **不要傳 `a1b2c3d4.taichung-drone-guide.pages.dev` 這種前面多一串英數字的網址**。它固定停在某一次部署,
+  之後的更新不會出現。每次部署(包含正式部署)都會印出這種網址,那是正常的,不代表部署失敗;
+  正式站有沒有更新,要看沒有前綴的那個網址。
+- **更新後還看到舊版面**:按一次 `Ctrl+Shift+R` 強制重新整理。網站會離線快取自己。
+- 忘記網址:Cloudflare 後台 → Workers & Pages → `taichung-drone-guide`,或在 `app/` 執行 `npx wrangler pages project list`。
+
+## 在自己電腦上開發
+
+只有要**改程式**或**看還沒部署的修改**時才需要。先安裝 Node.js 22(版本見 `app/.nvmrc`)。
+
+**最簡單:雙擊 `啟動本機開發伺服器.bat`。** 會跳出黑色視窗,幾秒後瀏覽器自動開啟開發版;
+沒有自動開啟就複製視窗裡 `Local: http://localhost:5173/` 那行網址。要關閉時把黑色視窗關掉。
+第一次執行會下載依賴,需要連網、可能要幾分鐘。
+
+雙擊沒反應時:在 `.bat` 上按右鍵 → 內容 → 若有「解除封鎖」就勾選 → 確定,再試一次。
+還是不行就手動執行:
+
+```bash
+cd app
+npm ci
+npm run dev -- --open
+```
+
+完整的環境建立(含 Python pipeline)、驗證與部署步驟見 [維護手冊](docs/MAINTENANCE.md)。
 
 ## 資料夾裡有什麼
 
-| | 是什麼 | 什麼時候會用到 |
-|---|---|---|
-| **`如何開啟網站.md`** | 給專案負責人的操作說明 | **不確定要做什麼時,先看這份** |
-| `啟動本機開發伺服器.bat` | 雙擊就能在自己電腦上開啟開發版 | 要改程式或看還沒上線的修改時 |
-| `app/` | **目前實際維護與上線的網站**(Vite + TypeScript + MapLibre) | 開發時 |
-| `pipeline/` | Python 資料處理:官方 PDF → GeoJSON | 官方換公告時 |
-| `docs/` | 路線圖、驗收紀錄、換期操作手冊 | 接手、規劃、查歷史決定時 |
-| `legacy/` | **舊版純前端站**(接手前的版本),凍結不動 | 幾乎不會。見下方說明 |
-| `scripts/` | git pre-commit 掛勾 | 幾乎不會 |
+| | 是什麼 |
+|---|---|
+| `app/` | **實際上線的網站**(Vite + TypeScript + MapLibre)。架構、資料溯源、測試見 [app/README.md](app/README.md) |
+| `pipeline/` | Python 資料處理:官方 PDF → GeoJSON,含兩期官方原始快照與驗證紀錄 |
+| `docs/` | 三份文件,見下表 |
+| `legacy/` | 接手前的舊版站,凍結不動,測試靠它(見下方說明) |
+| `scripts/git-hooks/` | commit 前自動跑型別與 lint 的 hook |
+| `啟動本機開發伺服器.bat` | 雙擊開啟本機開發版 |
 
-完整分類見 [文件索引](docs/README.md)。
-
-**先讀哪一份**:
-
-- 只想看網站 → 上面那個網址
-- 要接手開發 → [專案總覽](docs/ROADMAP.md)，再看 [維護手冊](docs/MAINTENANCE.md)(環境、規則、驗證、備份)
-- 官方換公告要更新資料 → `docs/RUNBOOK-資料換期.md`
-- 想知道現況 → [專案總覽](docs/ROADMAP.md)；想查驗收證據 → [驗收索引](docs/ACCEPTANCE.md)(歷史全文另行封存)
-- 自選點位與畫圈功能 → [本輪施工與實測紀錄（已封存）](docs/workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/point-circle-query-2026-09-22/README.md`）（已於 2026-09-22 上線）
-- 前端的技術細節 → `app/README.md`
+| 你要做什麼 | 看這份 |
+|---|---|
+| 目前完成到哪、還有什麼問題、最近一次發布 | [專案現況與待辦](docs/ROADMAP.md) |
+| 安裝環境、驗證、部署、備份、搬家、維護規則 | [維護手冊](docs/MAINTENANCE.md) |
+| 官方換公告,要更新資料 | [資料換期手冊](docs/RUNBOOK-資料換期.md) |
 
 ## `legacy/` 是什麼,為什麼不刪
 
-`legacy/` 是接手前的舊版站(手繪 SVG 地圖、沒有官方公告資料)。它**不是備份,也不是沒清乾淨**
-——`app/tests/fixtures/generate-legacy-*.mjs` 會**直接執行 `legacy/js/` 裡的程式**產生保真
-fixture,用來證明新版的風險分數引擎、圖表、內容與舊版**逐位元一致**。目前有 31 條測試靠它。
-刪掉就失去這個證據。
-
-它原本散在根目錄(`index.html`、`css/`、`js/`),2026-09-07 整包搬進 `legacy/`,因為
-放在最外層會讓人誤以為那是要打開的網站——說明文件裡甚至需要一整節警告「不要雙擊它」。
-搬完後重新產生三份保真 fixture,內容逐位元相同(只有時間戳不同,已還原),31 條保真測試全過。
+`legacy/` 是接手前的舊版站(手繪 SVG 地圖、沒有官方公告資料),**不是要給人打開的網站**。
+`app/tests/fixtures/generate-legacy-*.mjs` 會直接執行 `legacy/js/` 裡的程式產生保真 fixture,
+用來證明新版的風險分數引擎、圖表、內容與舊版逐位元一致;`app/tests/teachingCopy.test.ts`
+也直接讀它。刪掉就失去這個證據。

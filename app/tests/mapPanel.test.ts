@@ -209,7 +209,7 @@ describe("buildLayerTogglesHtml", () => {
   });
 });
 
-// ---- A8 GPS 查詢面板:文案不得出現「可以飛」「合法」等准駁用語(ACCEPTANCE.md A8) ----
+// ---- A8 GPS 查詢面板:文案不得出現「可以飛」「合法」等准駁用語(MAINTENANCE 規則 2) ----
 
 const FORBIDDEN_VERDICT_WORDS = ["可以飛", "合法"];
 

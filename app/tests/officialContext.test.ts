@@ -110,7 +110,7 @@ describe("buildOfficialContextHtml:已選場域", () => {
     expect(html).not.toContain("查詢座標");
   });
 
-  it("不出現准駁用語——連否定句也不行(ROADMAP 規則 2 的守門測試逐字比對)", () => {
+  it("不出現准駁用語——連否定句也不行(MAINTENANCE 規則 2 的守門測試逐字比對)", () => {
     expect(buildOfficialContextHtml(GAOMEI)).not.toMatch(/可以飛|合法|安全通過/);
   });
 

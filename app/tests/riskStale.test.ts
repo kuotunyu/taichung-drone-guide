@@ -195,7 +195,7 @@ describe("applyStaleMarks(DOM)", () => {
     expect(locationStaleText("")).toBe("地點已變更,請重新選點查詢。下列公告是先前帶入的地點的資訊。");
   });
 
-  it("提示文字不含准駁用語(ROADMAP 規則 2)", () => {
+  it("提示文字不含准駁用語(MAINTENANCE 規則 2)", () => {
     applyStaleMarks(container, { risk: true, location: true });
     expect(container.textContent).not.toMatch(/可以飛|合法|安全通過/);
     expect(RISK_STALE_TEXT + locationStaleText("大甲區")).not.toMatch(/可以飛|合法|安全通過/);

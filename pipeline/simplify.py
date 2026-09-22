@@ -167,7 +167,7 @@ def main() -> int:
     print(f"簡化 {simplified_count} 筆(頂點 {vertices_before}{vertices_after};省略 null 屬性 {stripped} 個)")
     print(f"輸出 {out_path.name}{size:,} bytes 原始 / {gzip_size:,} bytes gzip(預算 {GZIP_BUDGET_BYTES:,} gzip)")
     if gzip_size > GZIP_BUDGET_BYTES:
-        print("[warn] 超出交付預算——考慮調高簡化容差或分包 lazy load(記錄於 ACCEPTANCE)")
+        print("[warn] 超出交付預算——考慮調高簡化容差或分包 lazy load(記錄於 docs/ROADMAP.md)")
     return 0
 
 

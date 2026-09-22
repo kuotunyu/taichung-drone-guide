@@ -1,6 +1,6 @@
 // A11 3D 地形測試:假 Map 物件驗證 enableTerrain/disableTerrain 呼叫的參數與條件邏輯
 // (理由同其他 map/* 互動測試——不依賴真實 WebGL 渲染,尤其地形圖磚下載本身需要真的
-// render loop 才會觸發,這個 session 的環境測不到,見 ACCEPTANCE.md A11 節)。
+// render loop 才會觸發,這個 session 的環境測不到)。
 import { describe, expect, it, vi } from "vitest";
 import { disableTerrain, enableTerrain, TERRAIN_SOURCE_ID } from "../src/map/layers/terrain.ts";
 

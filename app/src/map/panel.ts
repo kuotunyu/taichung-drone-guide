@@ -43,7 +43,7 @@ export function buildDistrictPanel(districtName: string, group: DistrictGroup, r
     : '<p class="muted">本區目前無 demo 場域資料。</p>';
 
   return (
-    // class 給手機抽屜藏用:head 的標題已經是行政區名,body 再印一次是重複(桌機也重複,記在 ROADMAP §4)
+    // class 給手機抽屜藏用:head 的標題已經是行政區名,body 再印一次是重複(桌機也重複,屬已知取捨)
     `<h3 class="hit__district-title">${escapeHtml(districtName)}</h3>` +
     `<p class="hit__meta">${escapeHtml(GROUP_LABELS[group])}</p>` +
     `<h4>相關 demo 場域(${relatedZones.length} 筆)</h4>` +
@@ -232,7 +232,7 @@ export function buildLayerTogglesHtml(toggles: LayerToggle[]): string {
 }
 
 // ---- GPS「我能在這裡飛嗎」(A8)----
-// 用語規則(見 docs/ACCEPTANCE.md A8):結果文案一律不直接使用「可以飛」「合法」等准駁動詞,
+// 用語規則(見 docs/MAINTENANCE.md 維護規則 2):結果文案一律不直接使用「可以飛」「合法」等准駁動詞,
 // 只陳述「座標是否落在官方公告範圍內」的事實,並附上官方查詢連結——與 riskChecker.ts
 // EMPTY_RESULT_HTML 的既有慣例一致(唯有在明確聲明「本工具不會輸出 XX 結論」時才會引用該詞彙)。
 //
@@ -270,7 +270,7 @@ export interface GpsResultInputs {
 
 // 結果 = 座標一行 + 兩個來源各一行的事實陳述 + 與點擊共用的清單 + 連結一列。
 // 兩份資料分開陳述:市府範圍與民航局範圍罰則差一個量級,混在一起講會讓使用者低估機場周邊的風險。
-// 免責聲明不在這裡(側欄 foot 一次);「未能比對」規則保留(ROADMAP 規則 5)。
+// 免責聲明不在這裡(側欄 foot 一次);「未能比對」規則保留(MAINTENANCE 規則 5)。
 export function buildGpsResultHtml(inputs: GpsResultInputs): string {
   const { zoneMatches, caaMatches, hasCaaLayer } = inputs;
   const items = [

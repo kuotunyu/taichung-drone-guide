@@ -1,5 +1,5 @@
 // A6 標記互動邏輯測試:假 Map 物件驗證選取/hover/click(理由同 mapInteractions.test.ts——
-// 本 session 的 preview 工具因分頁背景化無法完成 WebGL 渲染,見 docs/ACCEPTANCE.md)。
+// 本 session 的 preview 工具因分頁背景化無法完成 WebGL 渲染)。
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

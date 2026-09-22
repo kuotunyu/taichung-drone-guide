@@ -56,8 +56,7 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         // app shell + 自有的 GeoJSON/JSON 資料檔全部預快取(build 時就下載好,保證離線可用,
-        // 對應 PROJECT_RECOVERY_PLAN A12「斷網情況下地圖與資料仍可載入」,
-        // 已歸檔為 docs/history/2026-07-03-PROJECT_RECOVERY_PLAN.md)。
+        // 對應 PROJECT_RECOVERY_PLAN A12「斷網情況下地圖與資料仍可載入」)。
         globIgnores: ["**/search-provider.json"],
         globPatterns: ["**/*.{js,css,html,svg,png,ico,geojson,json}"],
         // service worker 的離線導覽 fallback 預設把所有導覽請求都回 index.html——
@@ -86,7 +85,7 @@ export default defineConfig({
             // OpenFreeMap 底圖(style/sprite/glyph/向量圖磚)不是我們的資料,不能整包預先
             // 下載(範圍未知、更新頻率不受我們控制),改用「瀏覽過的範圍離線可用」的
             // runtime cache——這是 A12 相對原計畫 PMTiles 離線包的技術決策調整,
-            // 詳見 docs/ACCEPTANCE.md A12 節的理由說明。
+            // 理由見 app/README.md〈v1.1 效果升級〉的 PWA 一項。
             urlPattern: /^https:\/\/tiles\.openfreemap\.org\//,
             handler: "StaleWhileRevalidate",
             options: {

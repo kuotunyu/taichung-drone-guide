@@ -97,7 +97,7 @@ describe("renderRiskSuggestions(DOM)", () => {
     expect(document.getElementById("riskSuggestionNote")!.hidden).toBe(true);
   });
 
-  it("說明文字不含准駁用語(ROADMAP 規則 2)", () => {
+  it("說明文字不含准駁用語(MAINTENANCE 規則 2)", () => {
     renderRiskSuggestions({ fields: ["crowdInput"], basis: "依場域的名稱推測" });
     expect(document.getElementById("riskSuggestionNote")!.textContent).not.toMatch(/可以飛|合法|安全通過/);
   });

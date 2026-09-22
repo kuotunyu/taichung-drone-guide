@@ -1,7 +1,7 @@
 /* A4 時從 legacy/css/style.css 的 :root 區塊合併而來。
  * 本檔自 2026-09-05 起含手工維護的圖例色塊，不再由腳本生成。
  * 舊 consolidate-legacy-css.mjs 已於 2026-09-20 移除；歷史實作保存在 Git，
- * 勿重新生成並覆蓋後續設計。詳見 docs/history/2026-09-20-file-cleanup.md。
+ * 勿重新生成並覆蓋後續設計。詳見 2026-09-20 檔案整理紀錄(已封存於專案外,見 docs/MAINTENANCE.md〈備份〉)。
  */
 
 :root {

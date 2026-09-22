@@ -1,5 +1,5 @@
 // 底圖(OpenFreeMap)整個不可達時,GPS 判定與場域下拉不依賴底圖,必須照常可用,
-// 而且面板要明說底圖沒載到(docs/ROADMAP.md 第 6 節規則 5:不能靜默)。
+// 而且面板要明說底圖沒載到(docs/MAINTENANCE.md 維護規則 5:不能靜默)。
 // 接手時整個地圖區都排在 style.load 之後,底圖掛掉就什麼都不會初始化(R2-P2-4)。
 import { expect, test } from "@playwright/test";
 import { MINIMAL_STYLE } from "./helpers/mocks.ts";

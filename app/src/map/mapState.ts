@@ -1,6 +1,5 @@
 // 地圖 localStorage 持久化。legacy 用 SVG viewBox 像素座標存視角(taichung-drone-map,
 // 無版本欄位);MapLibre 用真實經緯度 center/zoom,兩者不可轉換,故採 PROJECT_RECOVERY_PLAN
-// (已歸檔為 docs/history/2026-07-03-PROJECT_RECOVERY_PLAN.md)
 // §3.3 的版本升級策略:偵測到舊格式(無 v 欄位)一律丟棄 viewport、退回預設視角,
 // 不嘗試猜測映射(寧可明確重置,不要用錯誤假設產生誤導性視角)。
 import { getStorage, setStorage } from "../core/utils.ts";

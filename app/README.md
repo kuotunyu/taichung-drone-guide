@@ -37,7 +37,7 @@
 
 > 只是想看網站的話,線上版在 https://taichung-drone-guide.pages.dev;
 > 要在本機跑開發伺服器(改程式時才需要),雙擊專案根目錄的 `啟動本機開發伺服器.bat`
-> 即可,詳見根目錄的 [`如何開啟網站.md`](../如何開啟網站.md)。以下是給會用終端機的人看的指令版本。
+> 即可,詳見根目錄的 [README](../README.md#在自己電腦上開發)。以下是給會用終端機的人看的指令版本。
 
 ```bash
 cd app
@@ -194,8 +194,9 @@ MVP(A0–A9)完成後追加的三項效果升級,設計上與核心功能解耦,
 - **PWA 離線支援**([vite-plugin-pwa](https://vite-pwa-org.netlify.app/)):可安裝為 App,
   app shell 與**我們自己的官方 GeoJSON 資料全部預先快取**,斷網也能查資料、算風險分數。
   底圖圖磚（OpenFreeMap/Terrarium 屬第三方資源）改用「瀏覽過的範圍離線可用」的機會性快取,
-  沒有做成完整的離線地圖包(原計畫的 PMTiles 方案)——理由與細節見
-  [2026-07 驗收紀錄（已封存）](../docs/workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/history/ACCEPTANCE-2026-07.md`） A12 節。
+  沒有做成完整的離線地圖包(原計畫的 PMTiles 方案)——第三方圖磚範圍未知、更新頻率不受我們控制,
+  整包預載不實際。當時的完整理由在 2026-07 驗收紀錄 A12 節(已封存於專案外,見
+  [維護手冊:備份](../docs/MAINTENANCE.md#備份),封存內 `docs/history/ACCEPTANCE-2026-07.md`)。
 
 ## 技術決策摘要
 
@@ -302,7 +303,7 @@ hash 命名的 assets 永久快取,`/`(入口 HTML)與 `sw.js` 不快取以確�
 
 ## 測試
 
-**Vitest 單元測試**(數量與覆蓋率以 `npm run coverage` 輸出為準；歷史數字集中於 [驗收索引](../docs/ACCEPTANCE.md))涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、10 個 UI
+**Vitest 單元測試**(數量與覆蓋率以 `npm run coverage` 輸出為準；最近一次驗證結果見 [ROADMAP](../docs/ROADMAP.md#5-最近一次本機驗證))涵蓋:風險分數引擎與工具函式的保真測試(與 legacy 逐位元比對)、10 個 UI
 區塊的渲染邏輯、官方 GeoJSON 的 zod schema 與硬斷言(seq 覆蓋、bbox、環閉合)、地圖互動邏輯
 (假 Map 物件)、GPS point-in-polygon 比對(用交付的官方資料驗證,含凹多邊形與
 MultiPolygon 邊界案例)、Geolocation 錯誤處理、地點搜尋(本地比對 + mock Nominatim)、

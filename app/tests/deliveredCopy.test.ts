@@ -8,7 +8,7 @@
 //    已在 pipeline/parse_main.py 修復並加 StructuralError 擋住。
 //
 // 這裡守的是「線上使用者看得到的字串」這一層,與 pipeline 的 pytest 互為兩道。
-// 規則來源:docs/ROADMAP.md 第 6 節規則 3(版次/日期只能來自 manifest)。
+// 規則來源:docs/MAINTENANCE.md 維護規則 3(版次/日期只能來自 manifest)。
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

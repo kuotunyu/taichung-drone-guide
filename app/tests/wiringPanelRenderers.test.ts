@@ -80,7 +80,7 @@ describe("createPanelRenderers", () => {
   // buildOfficialZonePanel 不再需要處數字串,PanelRendererDeps 也不再有這個相依。
   // 「處數來自 manifest、不寫死」仍由 tests/deliveredCopy.test.ts 與 smoke E2E 守著。
 
-  it("沒有任何准駁用語(docs/ROADMAP.md 第 6 節規則 2)", () => {
+  it("沒有任何准駁用語(docs/MAINTENANCE.md 維護規則 2)", () => {
     const r = make();
     for (const content of [
       r.district(firstDistrict),

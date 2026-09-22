@@ -66,7 +66,7 @@ describe("validateRiskFormValues:無效輸入不得產生分數", () => {
     expect(fields(check("249", String(MAX_ALTITUDE_M + 1)))).toEqual(["altitudeInput"]);
   });
 
-  it("訊息說得出哪裡錯,而且不出現准駁用語(ROADMAP 規則 2)", () => {
+  it("訊息說得出哪裡錯,而且不出現准駁用語(MAINTENANCE 規則 2)", () => {
     const result = check("", "99999");
     expect(result.ok).toBe(false);
     if (result.ok) return;

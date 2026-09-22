@@ -55,7 +55,7 @@ const json = (value) => JSON.stringify(value, null, 2);
 //   a=2425 → 「第99條之10 註冊與操作證篇 - 交通部民用航空局」
 //   a=2430 → 「第99條之14 操作規範篇 - 交通部民用航空局」
 //   a=3005 → 「一般民眾常見問題 - 交通部民用航空局」
-// 網址是對的,錯的是標籤。名稱沿用 legacy 的全形冒號(ROADMAP 規則 6)。
+// 網址是對的,錯的是標籤。名稱沿用 legacy 的全形冒號(MAINTENANCE 規則 6)。
 const SOURCE_NAME_FIXES = new Map([
   ["https://www.caa.gov.tw/Article.aspx?a=2425&lang=1", "交通部民用航空局：遙控無人機註冊與操作證篇"],
   // 計畫 23 Task 4(2026-09-11):≤820 的地圖署名只留底圖一行,「行政區界 © 內政部國土測繪中心

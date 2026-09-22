@@ -17,7 +17,7 @@ test.describe.configure({ timeout: 120_000 });
 // 機器夠快時量到的是深淺主題之間的中間色。實測那條軌跡:1ms 還是深色字、
 // 84ms 變成 rgb(141,149,147) 疊在同樣中間調的背景上、124ms 才到淺色字;
 // axe 若落在中段就報 button[data-map-level="all"] 色彩對比 serious。
-// 那不是任何使用者會停留的狀態,是量測時機的問題(docs/ROADMAP.md R2-P1-6)。
+// 那不是任何使用者會停留的狀態,是量測時機的問題。
 //
 // base.css 的 prefers-reduced-motion 區塊只壓 scroll-behavior 與 animation /
 // transition-duration,不碰顏色、版面與可見性,所以關掉動畫不會遮蔽真的違規。

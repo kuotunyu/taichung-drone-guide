@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """prune_caa_snapshots:CAA 原始快照只留最近 N 份的 gzip,舊的留 source.json 當紀錄。
-每份 3 MB 進 repo、每月一份,一年 36 MB(docs/ROADMAP.md R2-P3-3)。"""
+每份 3 MB 進 repo、每月一份,一年 36 MB。"""
 from __future__ import annotations
 
 from pathlib import Path

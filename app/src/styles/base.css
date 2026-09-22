@@ -1,7 +1,7 @@
 /* 開頭的基礎樣式於 A4 從 legacy/css/style.css 整併而來，後續設計直接維護於本檔。
  * 舊 consolidate-legacy-css.mjs 已於 2026-09-20 移除；勿用歷史腳本覆蓋後續改版。
  * 本檔保留時間順序的覆寫層；同權重選擇器靠順序決勝負，查樣式請由檔尾往回找。
- * 詳見 docs/history/2026-09-20-file-cleanup.md。
+ * 詳見 2026-09-20 檔案整理紀錄(已封存於專案外,見 docs/MAINTENANCE.md〈備份〉)。
  */
 
 
@@ -321,7 +321,7 @@ a:focus-visible {
 /* 計畫 22:原本寫死 #df6c12,對自身 13% 淡底色只有 2.61:1(--surface-2)到 4.26:1,而且沒有深色版本。
    這個 class 用在三處——風險等級「高」、市府「限高」(中159)、民航局「黃區」——但三者在預設狀態都
    不會出現,**從來沒有一條 a11y 測試打開過它們**;計畫 22 第一次掃「點座標帶入後的多項命中」才抓到
-   (ROADMAP 規則 19 的 (c))。改成與 .badge.danger 同一個模式:token + 13% 淡底色。 */
+   (MAINTENANCE 規則 19 的 (c))。改成與 .badge.danger 同一個模式:token + 13% 淡底色。 */
 .badge.high {
   color: var(--high);
   background: color-mix(in srgb, var(--high) 13%, transparent);

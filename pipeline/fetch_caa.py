@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """C0:抓取民航局官方無人機空域圖資(dronegis ArcGIS FeatureServer)。
 
-背景:專案原本的文件(docs/PROJECT_RECOVERY_PLAN.md、app/README.md)把
+背景:專案原本的文件(PROJECT_RECOVERY_PLAN、app/README.md)把
 「民航局機場管制空域無開放圖資、一般開發者無法取得」列為頭號限制。
 2026-09-05 接手稽核實測發現這個結論已不成立——dronegis.caa.gov.tw 跑的是
 公開可查的 ArcGIS Server 10.91,標準 REST query 即可取得 WGS84 GeoJSON,

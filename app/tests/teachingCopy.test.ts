@@ -39,7 +39,7 @@ describe("修正表(scripts/content-text-fixes.json)", () => {
     for (const fix of contentTextFixes.fixes) expect(contentText).not.toContain(fix.before);
   });
 
-  it("修正後的文字不含准駁用語(ROADMAP 規則 2)", () => {
+  it("修正後的文字不含准駁用語(MAINTENANCE 規則 2)", () => {
     for (const fix of contentTextFixes.fixes) expect(fix.after, fix.id).not.toMatch(/可以飛|合法|安全通過/);
   });
 });

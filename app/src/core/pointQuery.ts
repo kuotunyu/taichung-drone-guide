@@ -12,7 +12,7 @@ import type { CaaAirspaceFeature, DistrictFeature, OfficialZoneFeature } from ".
 
 export interface PointQueryData {
   zones: OfficialZoneFeature[];
-  /** null = 民航局圖層未載入。這和「載入了但沒命中」是兩件事,UI 必須分開講(ROADMAP 規則 5)。 */
+  /** null = 民航局圖層未載入。這和「載入了但沒命中」是兩件事,UI 必須分開講(MAINTENANCE 規則 5)。 */
   airspace: CaaAirspaceFeature[] | null;
   districts: DistrictFeature[];
 }

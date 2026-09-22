@@ -9,7 +9,7 @@
 // 正式站沒有 window.__taichungMap(只在 DEV 暴露),所以「查到結果」一律用「⋯」裡的場域下拉選 中303,
 // 不點地圖。每一步都包 try/catch:改前的頁面沒有 #navToggle、沒有 data-sheet-state,量不到就記 null,
 // 腳本要能同時對舊版與新版跑。.mobile-measure/ 在 .gitignore 裡(截圖大、數字機器相依),數字抄進
-// commit 與 docs/ACCEPTANCE.md。
+// commit 訊息與 docs/ROADMAP.md。
 /* global document, window, getComputedStyle */ // page.evaluate 回呼在瀏覽器裡跑
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

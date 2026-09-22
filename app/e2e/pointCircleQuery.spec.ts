@@ -137,7 +137,7 @@ test.describe("touch area", () => {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(page.getByLabel("半徑（公尺）")).toHaveValue(radius);
     await page.getByRole("button", { name: "分析範圍", exact: true }).tap(); await expect(page.locator("#mapHitList")).toContainText(`半徑：${radius} 公尺`);
-    await page.screenshot({ path: "../.superpowers/sdd/2026-09-22-point-circle-query/task-3-mobile.png" });
+    await page.screenshot({ path: test.info().outputPath("mobile-circle.png") });
   });
 });
 

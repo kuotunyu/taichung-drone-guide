@@ -4,7 +4,7 @@
 從臺中市政府交通局「遙控無人機」公告列表頁動態發現**最新一期**公告與附件連結,
 下載至 pipeline/data/raw/<生效日>_<版次>/,並記錄 SHA256/大小/時間/角色到 source.json。
 
-原則(對應 docs/PROJECT_RECOVERY_PLAN.md TASK-03):
+原則(對應 PROJECT_RECOVERY_PLAN TASK-03,已封存於專案外,見 docs/MAINTENANCE.md〈備份〉):
 - 不寫死附件檔名;附件連結一律從公告頁解析取得,角色以 PDF 內容判別。
 - 對政府網站保守請求:自訂 User-Agent、請求間隔、有限重試。
 - 同版次已下載過則跳過(以生效日 + 公告編號判斷)。

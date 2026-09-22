@@ -1,4 +1,4 @@
-// 啟動路徑的效能標記。存在的理由:docs/ROADMAP.md 第 6 節第 13 條——效能工作先量再改。
+// 啟動路徑的效能標記。存在的理由:docs/MAINTENANCE.md 維護規則 13——效能工作先量再改。
 // 這裡只是 performance.mark/measure 的安全包裝:測試環境或舊瀏覽器沒有 performance
 // 時靜默,標記統一加 app: 前綴讓 scripts/perf-trace.mjs 好撈。
 const PREFIX = "app:";

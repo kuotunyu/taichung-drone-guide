@@ -66,7 +66,7 @@ const scenarioRows = getScenarioRows(flightScenarios, demoZones);
  * 網址是對的,錯的是標籤——使用者點進去會找不到他被告知的東西。
  *
  * 修正做在抽取腳本的邊界(scripts/extract-legacy-content.mjs 的 SOURCE_NAME_FIXES,
- * ROADMAP 規則 1),所以保真比對把這個**刻意**的差異正規化掉,其餘仍逐位元相同。
+ * MAINTENANCE 規則 1),所以保真比對把這個**刻意**的差異正規化掉,其餘仍逐位元相同。
  */
 const LEGACY_SOURCE_NAME = "交通部民用航空局：一般民眾遙控無人機常見問題";
 const FIXED_SOURCE_NAME = "交通部民用航空局：遙控無人機註冊與操作證篇";
@@ -275,7 +275,7 @@ describe("kpis(初始 + 風險送出後)", () => {
    *
    * legacy 在**還沒算過風險**時把「使用者目前風險分數」印成 0,而真的算出 0 分時也印 0——
    * 同一張卡上「未知」與「最安全」長得一模一樣。2026-09-08 的外部可用性評估(U03,
-   * docs/usability-review-2026-09-08/)就是從這裡開始誤判:重量與高度兩欄清空提交,
+   * 已封存)就是從這裡開始誤判:重量與高度兩欄清空提交,
    * 畫面給出 0 分「低風險」。
    *
    * 這裡改的是**未評估**那一格;風險送出後的 kpiGrid 與 heroRiskScore 仍與 legacy
