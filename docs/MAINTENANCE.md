@@ -1,6 +1,6 @@
 # 維護手冊
 
-2026-09-20 整合自原 ROADMAP 的換機、備份、規則與健檢段落。
+2026-09-23 更新：主資料夾 master 已整合最新發布版；本手冊最初於 2026-09-20 整合自原 ROADMAP。
 現況看 [ROADMAP](ROADMAP.md)，歷史事故全文看 [原路線圖第 6 節](history/ROADMAP-2026-09.md)。
 
 ## 環境
@@ -97,6 +97,20 @@ git bundle verify "$backupPath"
 還原可用 `git clone <備份檔案> <新目錄>`，再依本手冊安裝依賴。
 搬移整個專案時保留 `.git/`、原始碼、文件與 `pipeline/data/`；依賴與建置產物可重新產生。
 舊機器 CSS 快照不能與新機器比較，但它仍可能是歷史證據，清除前需判斷用途。
+
+## 搬移主專案
+
+現在以包含本文件的主專案資料夾為開發入口，`.git` 是完整目錄，原始碼與官方資料不依賴 `.codex/worktrees`。
+
+1. 先停止本專案開發／預覽伺服器及正在修改檔案的任務，執行 `git status --short`，備份尚未提交內容。
+2. 複製整個主專案到新位置，包含隱藏的 `.git/`、`docs/`、`legacy/`、`pipeline/data/`。先驗證新位置再移除舊副本。
+3. `app/node_modules/`、`app/dist/`、測試產物可以重新產生，不必搬；`pipeline/.venv/` 內含絕對路徑，應在新位置按上面的 Python 3.9 步驟重建。
+4. 在新位置執行 `npm ci`、建立 Python 環境後跑 `npm run verify`；在 Codex 重新選取新資料夾。
+5. Cloudflare 登入憑證屬本機使用者環境，換電腦時另行登入；搬檔案不影響已部署網站。
+
+舊 Codex worktree 仍留在原位，供其他既有任務查閱。本主專案可以獨立執行；若搬移後仍要使用那些舊工作目錄，需另修復 Git worktree 登記與任務路徑，勿把它們當成最新開發入口。
+
+本次整合前的 ZIP／bundle 與 Git stash 是回復用途，不應直接整包套回新版。精確備份位置與比對結果見 [整合紀錄](workspace-consolidation-2026-09-23/README.md)。
 
 ## 維護規則
 
