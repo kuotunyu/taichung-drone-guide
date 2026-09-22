@@ -33,9 +33,20 @@ function assertCircle(circleSelection: CircleSelection): void {
   if (!Number.isFinite(circleSelection.radiusM) || circleSelection.radiusM < 1 || circleSelection.radiusM > 10_000) {
     throw new RangeError("Circle radius must be between 1 and 10000 meters");
   }
-  const angularRadiusDegrees = circleSelection.radiusM / 111_195;
-  if (180 - Math.abs(lon) <= angularRadiusDegrees) throw new RangeError("Circle cannot cross the GeoJSON antimeridian");
+  const angularRadiusDegrees = circleSelection.radiusM / 6_371_008.8 * 180 / Math.PI;
   if (90 - Math.abs(lat) <= angularRadiusDegrees) throw new RangeError("Circle cannot cross a geographic pole");
+}
+
+function assertNoAntimeridianWrap(geometry: Feature<Polygon>): void {
+  const ring = geometry.geometry.coordinates[0]!;
+  if (ring.some((position) => position[0]! < -180 || position[0]! > 180)) {
+    throw new RangeError("Circle cannot cross the GeoJSON antimeridian");
+  }
+  for (let index = 1; index < ring.length; index += 1) {
+    if (Math.abs(ring[index]![0]! - ring[index - 1]![0]!) > 180) {
+      throw new RangeError("Circle cannot cross the GeoJSON antimeridian");
+    }
+  }
 }
 
 function ringsOf(feature: PolygonalFeature): Position[][] {
@@ -113,7 +124,9 @@ function intersecting<T extends PolygonalFeature>(
  */
 export function createCircleGeometry(circleSelection: CircleSelection): Feature<Polygon> {
   assertCircle(circleSelection);
-  return circle(circleSelection.center, circleSelection.radiusM, { units: "meters", steps: 720 });
+  const geometry = circle(circleSelection.center, circleSelection.radiusM, { units: "meters", steps: 720 });
+  assertNoAntimeridianWrap(geometry);
+  return geometry;
 }
 
 /**

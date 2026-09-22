@@ -93,6 +93,7 @@ describe("createCircleGeometry", () => {
 
   it("accepts an ordinary finite center outside Taichung", () => {
     expect(() => createCircleGeometry({ center: [121.5654, 25.033], radiusM: 500 })).not.toThrow();
+    expect(() => createCircleGeometry({ center: [140, 35], radiusM: 10_000 })).not.toThrow();
   });
 
   it.each([[[181, 0]], [[0, 91]], [[Number.NaN, 24.2]]])("rejects invalid longitude/latitude: %s", (center) => {
@@ -101,6 +102,10 @@ describe("createCircleGeometry", () => {
 
   it.each([[[179.999, 0]], [[0, 89.999]]])("rejects circles that cross an ambiguous global GeoJSON boundary: %s", (center) => {
     expect(() => createCircleGeometry({ center: center as [number, number], radiusM: 500 })).toThrow(/antimeridian|pole/i);
+  });
+
+  it("rejects a high-latitude circle whose generated ring wraps across the antimeridian", () => {
+    expect(() => createCircleGeometry({ center: [179.8, 80], radiusM: 10_000 })).toThrow(/antimeridian/i);
   });
 });
 
