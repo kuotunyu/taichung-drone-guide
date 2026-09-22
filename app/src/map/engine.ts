@@ -1,9 +1,12 @@
 // MapLibre GL 初始化。取代 legacy 手工 SVG 地圖引擎(投影數學/縮放錨點/拖曳鉗制全部刪除,
 // 交給 MapLibre 原生處理)。底圖用 OpenFreeMap(免金鑰、無用量限制的向量瓦片),
 // style URL 可用環境變數覆蓋以便未來切換 PMTiles 離線底圖(A12)。
-import maplibregl from "maplibre-gl";
-import type { MapLibreZoomEvent } from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
+import type { MapMovementEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
 const DEFAULT_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 
@@ -58,7 +61,7 @@ export const DISTRICT_ATTRIBUTION = "行政區界 © 內政部國土測繪中心
 export const ATTRIBUTION_COLLAPSE_DELAY_MS = 5000;
 
 /**
- * OSMF 署名指引:不用互動就看得到署名;允許「互動後」或「約 5 秒後」收合。MapLibre 5.24 的
+ * OSMF 署名指引:不用互動就看得到署名;允許「互動後」或「約 5 秒後」收合。MapLibre 的
  * AttributionControl 只在 drag 時收合(attribution_control.ts 的 _updateCompactMinimize),這裡補
  * 點地圖、使用者縮放與 5 秒,做的事與它相同——只拿掉 CSS 檔公開的 maplibregl-compact-show
  * (tests/maplibreCss.test.ts 釘住這個 class 還在)。
@@ -95,7 +98,7 @@ export function scheduleAttributionCollapse(map: maplibregl.Map, delayMs = ATTRI
     map.off("click", collapse);
     map.off("zoomstart", onUserZoom);
   };
-  const onUserZoom = (event: MapLibreZoomEvent): void => {
+  const onUserZoom = (event: MapMovementEvent): void => {
     if (event.originalEvent) collapse();
   };
   /** 署名出現的那一刻起算 5 秒;只起算一次,MapLibre 之後再改 class 不會把時間往後推 */

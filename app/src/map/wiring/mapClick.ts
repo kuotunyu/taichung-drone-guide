@@ -9,7 +9,7 @@
 // 開關,同一點就少一項(2026-09-09 實測中科點 ON 4 項 / OFF 3 項);關掉「市府公告」
 // 517 處全部消失。rendered 命中只剩兩種用途:教學標記(本來就隨開關),以及 zoom < 12
 // 時被點到的場域圖示(小場域畫成點,座標不在多邊形裡)——後者標 via: "icon"。
-import type maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 import type { PointQueryResult } from "../../core/pointQuery.ts";
 import {
   districtOf,

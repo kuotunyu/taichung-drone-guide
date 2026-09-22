@@ -1,6 +1,6 @@
 // 地圖互動:點行政區/風險標記/官方場域 → feature-state 高亮 + 呼叫外部回呼(同步側欄/風險檢查器/持久化)。
 // 取代 legacy selectMapDistrict()/selectMapPoint() 與各自的事件委派(closest("[data-map-*]"))。
-import type maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 import type {
   CaaAirspaceFeature,
   DistrictFeature,

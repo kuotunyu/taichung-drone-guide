@@ -30,13 +30,13 @@ export const MINIMAL_STYLE = {
   ],
 };
 
-export async function installMapMocks(page: Page): Promise<void> {
+export async function installMapMocks(page: Page, style: typeof MINIMAL_STYLE = MINIMAL_STYLE): Promise<void> {
   await page.route("https://tiles.openfreemap.org/**", (route) => {
     if (route.request().url().includes("/fonts/")) {
       // 空 body 是合法的空 protobuf → glyph 解析成「沒有字形」,靜默通過
       return route.fulfill({ status: 200, contentType: "application/x-protobuf", body: Buffer.alloc(0) });
     }
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(MINIMAL_STYLE) });
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(style) });
   });
   // 地形 DEM 圖磚只有按了 3D 之後才會抓,防禦性攔掉(host 見 vite.config.ts runtimeCaching)
   await page.route("https://s3.amazonaws.com/**", (route) => route.abort());

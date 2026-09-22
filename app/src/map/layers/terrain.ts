@@ -1,7 +1,7 @@
 // 3D 地形(Phase A11)。legacy 完全沒有這個功能——SVG 地圖沒有「地形」的概念。
 // 用 AWS 公開託管的 Terrarium 高程圖磚(免金鑰、無用量限制,Tilezen/Joerd 專案產出),
 // 只在使用者主動切換時才載入,不影響預設 2D 體驗與首屏效能。
-import type maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 
 export const TERRAIN_SOURCE_ID = "terrain-dem";
 

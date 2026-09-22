@@ -1,6 +1,6 @@
 // 把五個圖層加上去,並回傳「主題換了要重繪」的函式。從 main.ts 抽出(計畫 14)。
 // 只有在底圖 style 就緒之後才能呼叫——MapLibre 的 addSource/addLayer 需要樣式已解析。
-import type maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 import type {
   CaaAirspaceCollection,
   DistrictCollection,

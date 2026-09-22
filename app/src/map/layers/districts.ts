@@ -1,6 +1,6 @@
 // 29 區行政區界圖層:fill(hover/selected 用 feature-state 變色)+ line(界線)+ label(區名)。
 // 取代 legacy 手繪 mapDistrictLayer/mapDistrictLabelLayer 的 SVG path。
-import type maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 import type { MapPalette } from "../palette.ts";
 import type { DistrictCollection } from "../../data/schema.ts";
 

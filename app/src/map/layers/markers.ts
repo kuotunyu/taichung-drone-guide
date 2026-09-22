@@ -1,6 +1,6 @@
 // 20 個風險標記圖層:依風險等級分色的 circle layer,支援等級篩選(setFilter)。
 // 取代 legacy mapMarkerLayer 的 SVG circle + text 手繪標記。
-import type maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 import type { RiskPointCollection } from "../../data/schema.ts";
 import type { MapPalette } from "../palette.ts";
 

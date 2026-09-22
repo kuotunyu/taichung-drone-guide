@@ -5,7 +5,7 @@
 // forceChineseOnlyLabels 測試混在一起會互相干擾。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { MapCtor, NavigationControl, AttributionControl, state } = vi.hoisted(() => {
+const { MapCtor, NavigationControl, AttributionControl, setWorkerUrl, state } = vi.hoisted(() => {
   const state: {
     canvas: HTMLCanvasElement | null;
     container: HTMLElement | null;
@@ -40,11 +40,14 @@ const { MapCtor, NavigationControl, AttributionControl, state } = vi.hoisted(() 
       setLayoutProperty: vi.fn(),
     };
   });
-  return { MapCtor, NavigationControl: vi.fn(), AttributionControl: vi.fn(), state };
+  return { MapCtor, NavigationControl: vi.fn(), AttributionControl: vi.fn(), setWorkerUrl: vi.fn(), state };
 });
 
 vi.mock("maplibre-gl", () => ({
-  default: { Map: MapCtor, NavigationControl, AttributionControl },
+  Map: MapCtor,
+  NavigationControl,
+  AttributionControl,
+  setWorkerUrl,
 }));
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
 

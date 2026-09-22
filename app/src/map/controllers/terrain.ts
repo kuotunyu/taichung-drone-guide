@@ -1,7 +1,7 @@
 // 3D 地形開關 + 圖磚失敗自動退回 2D。
 // sourceId 是 MapLibre 在事件冒泡時附加的執行期欄位,型別定義沒有聲明,故以斷言讀取
 // (見 node_modules/maplibre-gl/src/style/style.ts setEventedParent)。
-import type maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 import { TERRAIN_SOURCE_ID, disableTerrain, enableTerrain } from "../layers/terrain.ts";
 
 export interface TerrainController {

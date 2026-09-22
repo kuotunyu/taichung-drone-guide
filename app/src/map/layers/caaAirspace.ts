@@ -7,7 +7,7 @@
 //
 // 視覺上刻意與市府圖層區隔:色系更「燙」(洋紅/橙),外框用虛線,
 // 讓使用者一眼看出這是另一個主管機關、另一個罰則級距的範圍。
-import type maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 import type { CaaAirspaceCollection } from "../../data/schema.ts";
 import type { MapPalette } from "../palette.ts";
 

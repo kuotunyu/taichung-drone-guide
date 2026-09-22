@@ -7,7 +7,7 @@
 //   zoom <  12:小場域(bbox < 5 km²)畫成 centroid 的點;大場域照畫 polygon
 //   zoom >= 12:全部畫 polygon
 // 五個圖層都掛在 layerToggles 的 official 群組下,一起開關。
-import type maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 import type { OfficialZoneCollection } from "../../data/schema.ts";
 import { bboxAreaKm2, bboxCenter } from "../dataIndex.ts";
 import type { MapPalette } from "../palette.ts";

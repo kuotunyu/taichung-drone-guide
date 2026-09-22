@@ -1,6 +1,6 @@
 // GPS 查詢點標記(Phase A8):單一可變動的 Point,顯示使用者定位或點擊查詢的座標。
 // 與 markers.ts(20 個固定風險標記)分開成獨立圖層,語意不同——這個點每次查詢都會換位置。
-import type maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 import type { MapPalette } from "../palette.ts";
 
 export const GPS_MARKER_SOURCE_ID = "gps-query-point";
