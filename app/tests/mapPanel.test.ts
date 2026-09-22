@@ -338,10 +338,12 @@ describe("buildGpsResultHtml(計畫 18:與點擊共用清單)", () => {
     expect(html).toContain("民航局即時狀態");
   });
 
-  it("命中民航局紅區:徽章是紅區、關鍵事實是罰則原文第一行", () => {
+  it("命中民航局紅區:徽章與關鍵事實先呈現禁止限制,罰則留在原文", () => {
     const html = buildGpsResultHtml({ ...base, zoneMatches: [], caaMatches: [airspace] });
     expect(html).toContain('class="badge danger">紅區</span>');
-    expect(html).toContain('<span class="hit__fact">罰款30萬-150萬</span>');
+    expect(html).toContain('<span class="hit__fact">禁止飛航</span>');
+    expect(html).toContain('<summary>罰則原文</summary>');
+    expect(html).toContain("罰款30萬-150萬");
   });
 
   it("民航局圖層缺席:民航局那行寫「未能比對」,清單頂端有 notice", () => {
@@ -401,6 +403,25 @@ describe("buildSearchResultsHtml", () => {
     expect(html).toContain('data-search-result-index="1"');
   });
 
+  it("候選以獨立元素呈現主名稱與來源,並轉義兩者", () => {
+    const html = buildSearchResultsHtml("q", [
+      { name: "<strong>逢甲</strong>", source: "landmark", lon: 120.6, lat: 24.1 },
+    ]);
+    expect(html).toContain('<span class="search-result__name">&lt;strong&gt;逢甲&lt;/strong&gt;</span>');
+    expect(html).toContain('<span class="search-result__source">地標位置</span>');
+    expect(html).not.toContain("<strong>逢甲</strong>");
+  });
+
+  it("外部長地址以第一個逗號拆成主名稱與地址,仍保留完整文字與來源", () => {
+    const name = "秋紅谷景觀生態公園, 西屯區, 臺中市";
+    const html = buildSearchResultsHtml("秋紅谷", [
+      { name, source: "nominatim", lon: 120.6405, lat: 24.1651 },
+    ]);
+    expect(html).toContain('<span class="search-result__name">秋紅谷景觀生態公園</span>');
+    expect(html).toContain('<span class="search-result__meta"><span class="search-result__source">外部地點</span><span class="search-result__address">西屯區, 臺中市</span></span>');
+    expect(html).toContain(`aria-label="${name}"`);
+  });
+
   it("官方場域結果顯示市府來源標籤", () => {
     const html = buildSearchResultsHtml("中303", [
       {
@@ -411,7 +432,7 @@ describe("buildSearchResultsHtml", () => {
         lat: 24.3396,
       },
     ]);
-    expect(html).toContain("市府公告場域");
+    expect(html).toContain("官方公告");
     expect(html).toContain("中303 大甲淨水廠");
   });
 

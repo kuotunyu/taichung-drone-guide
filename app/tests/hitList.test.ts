@@ -93,11 +93,11 @@ describe("關鍵事實取值規則(只用資料裡有的東西)", () => {
     expect(zoneKeyFact(zone)).toBe("經主管機關公告之演習期間或重大事件後，禁止從事遙…");
     expect(zoneKeyFact(zone)).not.toMatch(/萬/);
   });
-  it("民航局:罰則原文第一行;限高類加「· 限高」", () => {
+  it("民航局摘要先說限制,不把罰款當關鍵事實", () => {
     expect(penaltyLines(airspace.penalty)).toEqual(["罰款30萬-150萬", "危害飛航安全沒入遙控無人機"]);
-    expect(airspaceKeyFact(airspace)).toBe("罰款30萬-150萬 · 限高");
-    expect(airspaceKeyFact({ ...airspace, severity: "prohibited" })).toBe("罰款30萬-150萬");
-    expect(airspaceKeyFact({ ...airspace, penalty: "" })).toBe(airspace.category + " · 限高");
+    expect(airspaceKeyFact(airspace)).toBe("高度限制:200 呎以上禁止");
+    expect(airspaceKeyFact({ ...airspace, severity: "prohibited" })).toBe("禁止飛航");
+    expect(airspaceKeyFact(airspace)).not.toMatch(/罰款|萬/);
   });
 });
 
@@ -160,6 +160,22 @@ describe("build*HitItem", () => {
     expect(item.bodyHtml).toContain("實際起降點");
     expect(item.bodyHtml).toContain(airspace.description);
     expect(item.bodyHtml).not.toMatch(/低於.*(可以飛|可飛|准予)|61 公尺/);
+  });
+  it("民航局限高項目:官方文字沒有 200 呎時不套用 200 呎換算", () => {
+    const item = buildAirspaceHitItem(
+      {
+        ...airspace,
+        name: "測試高度限制範圍",
+        category: "機場四周高度限制範圍",
+        description: "依公告高度限制辦理",
+      },
+      meta(3, 100),
+      "https://caa.example/",
+    );
+    expect(item.keyFact).toBe("高度限制");
+    expect(item.bodyHtml).not.toContain("200 呎約 60.96 公尺");
+    expect(item.bodyHtml).toContain("地面或水面為基準");
+    expect(item.bodyHtml).toContain("返航高度與路線");
   });
   it("時段提示只套用對應限制:conditional 保留條件提示,一般 prohibited 不出現", () => {
     const conditional = buildZoneHitItem(
@@ -257,6 +273,19 @@ describe("計畫 19:清單的密度", () => {
     expect(one.bodyHtml).not.toContain("適用範圍");
     const many = buildZoneHitItem(prohibited, m, "https://g/", "https://c/", { headDistrict: "龍井區" });
     expect(many.bodyHtml).toContain("適用範圍:龍井區、大雅區、沙鹿區");
+  });
+
+  it("長適用行政區清單收合,短清單維持直接顯示", () => {
+    const long = buildAirspaceHitItem(
+      { ...airspace, districts: ["龍井區", "大雅區", "沙鹿區", "西屯區"] },
+      m,
+      "https://c/",
+    );
+    expect(long.bodyHtml).toContain('<details class="hit__districts-details"><summary>適用行政區（4 區）</summary>');
+    expect(long.bodyHtml).toContain("龍井區、大雅區、沙鹿區、西屯區");
+    const short = buildAirspaceHitItem({ ...airspace, districts: ["龍井區", "大雅區"] }, m, "https://c/");
+    expect(short.bodyHtml).toContain('<p class="hit__districts">適用範圍:龍井區、大雅區</p>');
+    expect(short.bodyHtml).not.toContain("hit__districts-details");
   });
 
   it("連結一列是短文案", () => {

@@ -31,7 +31,7 @@ test("本地地標命中:不打 Nominatim", async ({ page }) => {
   await waitForAppReady(page);
 
   await search(page, "逢甲夜市");
-  await expect(page.locator("#mapSearchResults")).toContainText("已移到:逢甲夜市(地標)");
+  await expect(page.locator("#mapSearchResults")).toContainText("已移到:逢甲夜市(地標位置)");
   // 計畫 25 Task 2(02 文件 W05):定位 ≠ 查詢,提示要講下一步;抽屜 head 也要寫,peek 就看得到
   await expect(page.locator("#mapSearchResults")).toContainText("請點選地圖上的預計起降位置查看限制");
   await expect(page.locator(".map-sheet__title")).toHaveText("查詢位置");
@@ -48,7 +48,7 @@ test("官方場域命中:沿用場域選取流程且不是座標命中", async (
   await waitForAppReady(page);
 
   await search(page, "  大甲淨水廠  ");
-  await expect(page.locator("#mapSearchResults")).toContainText("市府公告場域");
+  await expect(page.locator("#mapSearchResults")).toContainText("官方公告");
   await expect(page.locator("#mapHitList")).toContainText("中303 大甲淨水廠");
   expect(nominatim.count()).toBe(0);
 
@@ -74,7 +74,7 @@ test("多筆本地結果:列出清單,點選後定位", async ({ page }) => {
   expect(nominatim.count()).toBe(0);
 });
 
-test("本地查無 → fallback Nominatim(mock):顯示 OpenStreetMap 來源", async ({ page }) => {
+test("本地查無 → fallback Nominatim(mock):顯示外部地點來源", async ({ page }) => {
   await installMapMocks(page);
   const nominatim = installNominatimMock(page, [
     { display_name: "秋紅谷景觀生態公園, 西屯區, 臺中市", lon: "120.6405", lat: "24.1651" },
@@ -84,7 +84,7 @@ test("本地查無 → fallback Nominatim(mock):顯示 OpenStreetMap 來源", as
 
   await search(page, "秋紅谷");
   await expect(page.locator("#mapSearchResults")).toContainText("秋紅谷景觀生態公園");
-  await expect(page.locator("#mapSearchResults")).toContainText("OpenStreetMap");
+  await expect(page.locator("#mapSearchResults")).toContainText("外部地點");
   await expect(page.locator("#mapSearchResults")).not.toContainText("已移到:");
   await page.locator("#mapSearchResults [data-search-result-index]").click();
   await expect(page.locator("#mapSearchResults")).toContainText("已移到:秋紅谷景觀生態公園");
@@ -102,6 +102,23 @@ test("Nominatim 也查無:顯示找不到", async ({ page }) => {
 
   await search(page, "zzz不存在的地名zzz");
   await expect(page.locator("#mapSearchResults")).toContainText("找不到臺中市內的相符地點");
+});
+
+test("長外部候選將名稱與來源地址分行,仍可選取", async ({ page }) => {
+  await installMapMocks(page);
+  installNominatimMock(page, [
+    { display_name: "秋紅谷景觀生態公園, 西屯區, 臺中市", lon: "120.6405", lat: "24.1651" },
+  ]);
+  await page.goto("/");
+  await waitForAppReady(page);
+
+  await search(page, "秋紅谷長地址");
+  const option = page.locator("#mapSearchResults [data-search-result-index]");
+  await expect(option.locator(".search-result__name")).toHaveText("秋紅谷景觀生態公園");
+  await expect(option.locator(".search-result__source")).toHaveText("外部地點");
+  await expect(option.locator(".search-result__address")).toHaveText("西屯區, 臺中市");
+  await option.click();
+  await expect(page.locator("#mapSearchResults")).toContainText("已移到:秋紅谷景觀生態公園, 西屯區, 臺中市");
 });
 
 test("Escape before a delayed response keeps the dismissed search empty", async ({ page }) => {

@@ -325,6 +325,43 @@ html {
   background: transparent;
   text-align: left;
 }
+.map-toolbar__dropdown .search-result {
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 44px;
+  padding-block: 7px;
+  white-space: normal;
+}
+.search-result__name,
+.search-result__meta,
+.search-result__source,
+.search-result__address {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.search-result__name {
+  width: 100%;
+  color: var(--text);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.search-result__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  width: 100%;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+.search-result__source {
+  flex: 0 0 auto;
+  font-weight: 700;
+}
+.search-result__address {
+  flex: 1 1 18ch;
+}
 .map-toolbar__dropdown .meta-pill {
   margin-right: 6px;
   padding: 0 6px;

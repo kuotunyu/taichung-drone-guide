@@ -66,6 +66,12 @@ export const POINT_NO_HIT_SUBTITLE = "這一點未落在本工具收錄的公告
 /** 展開項的「適用範圍」:只有一個行政區而且就是 head 那個時,不必再說一次。 */
 function districtsLine(districts: string[], headDistrict?: string): string {
   if (districts.length === 1 && districts[0] === headDistrict) return "";
+  if (districts.length > 3) {
+    return (
+      `<details class="hit__districts-details"><summary>適用行政區（${districts.length} 區）</summary>` +
+      `<p class="hit__districts">${escapeHtml(districts.join("、"))}</p></details>`
+    );
+  }
   return `<p class="hit__districts">適用範圍:${escapeHtml(districts.join("、"))}</p>`;
 }
 
@@ -121,8 +127,13 @@ export function zoneKeyFact(properties: OfficialZoneFeature["properties"]): stri
 }
 
 export function airspaceKeyFact(properties: CaaAirspaceFeature["properties"]): string {
-  const line = penaltyLines(properties.penalty)[0] ?? properties.category;
-  return properties.severity === "altitude" ? `${line} · 限高` : line;
+  if (properties.severity === "prohibited") return "禁止飛航";
+  return airspaceMentions200Feet(properties) ? "高度限制:200 呎以上禁止" : "高度限制";
+}
+
+function airspaceMentions200Feet(properties: CaaAirspaceFeature["properties"]): boolean {
+  const officialText = [properties.name, properties.category, properties.description].join(" ");
+  return /(^|[^0-9])200\s*呎/.test(officialText);
 }
 
 function link(href: string, text: string): string {
@@ -199,11 +210,12 @@ export function buildAirspaceHitItem(
   const penaltyHtml = lines.length
     ? sourceDetails("罰則原文", `<ul class="reason-list">${lines.map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul>`)
     : "";
-  const altitudeNote =
-    properties.severity === "altitude"
-      ? '<p class="hit__note">原文高度以呎表示,1 呎 = 0.3048 公尺;例如 200 呎約 60.96 公尺。仍以官方原文及適用條件為準。</p>' +
-        '<p class="hit__note">公告以地面或水面為基準;山區沿途離地高度不等於相對起飛點高度。請一起確認返航高度與路線。</p>'
-      : "";
+  const altitudeNote = properties.severity === "altitude"
+    ? (airspaceMentions200Feet(properties)
+      ? '<p class="hit__note">原文高度以呎表示,1 呎 = 0.3048 公尺;200 呎約 60.96 公尺。仍以官方原文及適用條件為準。</p>'
+      : "") +
+      '<p class="hit__note">公告以地面或水面為基準;山區沿途離地高度不等於相對起飛點高度。請一起確認返航高度與路線。</p>'
+    : "";
   const bodyHtml =
     districtsLine(properties.districts, options.headDistrict) +
     `<p class="hit__meta">${escapeHtml([properties.category, ...authorities].join(" · "))}</p>` +

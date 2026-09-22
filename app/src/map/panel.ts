@@ -315,11 +315,18 @@ export function buildGpsResultHtml(inputs: GpsResultInputs): string {
 // ---- 地點搜尋(A10)----
 
 const SEARCH_SOURCE_LABELS: Record<SearchResult["source"], string> = {
-  landmark: "地標",
+  landmark: "地標位置",
   district: "行政區",
-  "official-zone": "市府公告場域",
-  nominatim: "OpenStreetMap",
+  "official-zone": "官方公告",
+  nominatim: "外部地點",
 };
+
+function searchResultText(result: SearchResult): { name: string; address: string } {
+  if (result.source !== "nominatim") return { name: result.name, address: "" };
+  const comma = result.name.indexOf(",");
+  if (comma < 0) return { name: result.name, address: "" };
+  return { name: result.name.slice(0, comma).trim(), address: result.name.slice(comma + 1).trim() };
+}
 
 // 計畫 25 Task 2(02 文件 W05):搜尋只把地圖移過去,不代替使用者決定起降點(地標中心點不是
 // 使用者要飛的那一點)。改前只寫「已定位到:X(地標)」,review 的 M17 實測到新手會把
@@ -349,12 +356,17 @@ export function buildSearchResultsHtml(query: string, results: SearchResult[]): 
     // 這其實就是一串按鈕,用原生語意最可靠。
     '<ul class="reason-list" aria-label="搜尋結果">' +
     results
-      .map(
-        (result, index) =>
-          `<li><button type="button" class="ghost-action" data-search-result-index="${index}">` +
-          `<span class="meta-pill">${escapeHtml(SEARCH_SOURCE_LABELS[result.source])}</span> ${escapeHtml(result.name)}` +
-          "</button></li>",
-      )
+      .map((result, index) => {
+        const text = searchResultText(result);
+        const source = `<span class="search-result__source">${escapeHtml(SEARCH_SOURCE_LABELS[result.source])}</span>`;
+        const address = text.address ? `<span class="search-result__address">${escapeHtml(text.address)}</span>` : "";
+        return (
+          `<li><button type="button" class="ghost-action search-result" data-search-result-index="${index}" aria-label="${escapeHtml(result.name)}">` +
+          `<span class="search-result__name">${escapeHtml(text.name)}</span>` +
+          `<span class="search-result__meta">${source}${address}</span>` +
+          "</button></li>"
+        );
+      })
       .join("") +
     "</ul>"
   );
