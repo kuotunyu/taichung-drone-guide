@@ -44,7 +44,10 @@
     "wrangler": "4.129.0"
   },
   "dependencies": {
+    "@turf/boolean-intersects": "^7.3.5",
     "@turf/boolean-point-in-polygon": "^7.3.5",
+    "@turf/circle": "^7.3.5",
+    "@turf/difference": "^7.3.5",
     "maplibre-gl": "^5.24.0",
     "zod": "^4.4.3"
   }
