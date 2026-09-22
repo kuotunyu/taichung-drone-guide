@@ -37,3 +37,6 @@ Thumbs.db
 app/.css-snapshot/
 # 計畫 23 的手機量測(scripts/mobile-measure.mjs):截圖大、數字機器相依,數字抄進 commit 與 ACCEPTANCE
 app/.mobile-measure/
+
+# 可重建的文件排版檢查輸出；保留 Markdown、Word 與原始操作證據
+docs/**/.qa/
