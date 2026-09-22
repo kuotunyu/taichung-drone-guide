@@ -2,6 +2,11 @@
 // 清單 HTML 在 hitList 測;這裡驗的是「按下去之後這個控制器做了哪些事、順序對不對」。
 import { describe, expect, it, vi } from "vitest";
 import { createGpsController } from "../src/map/controllers/gps.ts";
+import { getCurrentPosition } from "../src/map/geolocate.ts";
+vi.mock("../src/map/geolocate.ts", async (original) => ({
+  ...await original<typeof import("../src/map/geolocate.ts")>(),
+  getCurrentPosition: vi.fn(() => new Promise(() => {})),
+}));
 
 // 一個涵蓋 (120.5, 24.1)-(120.7, 24.3) 的方形場域
 const square = (props: Record<string, unknown>) => ({
@@ -77,6 +82,23 @@ function mount(caa: boolean, options: { styleLoaded?: boolean } = {}) {
 }
 
 describe("createGpsController", () => {
+  it.each(["success", "error"])("cancel rejects late GPS %s before marker, camera and DOM writes", async (outcome) => {
+    let resolve!: (value: { lon: number; lat: number; accuracy: number }) => void;
+    let reject!: (reason: unknown) => void;
+    vi.mocked(getCurrentPosition).mockReturnValueOnce(new Promise((yes, no) => { resolve = yes; reject = no; }));
+    const { controller, map, setMarker, beforeRender, result } = mount(true);
+    document.getElementById("l")!.click();
+    controller.cancel();
+    result.textContent = "later selected point";
+    if (outcome === "success") resolve({ lon: 120.6, lat: 24.2, accuracy: 10 });
+    else reject({ code: 1 });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(result.textContent).toBe("later selected point");
+    expect(setMarker).not.toHaveBeenCalled();
+    expect(map.flyTo).not.toHaveBeenCalled();
+    expect(beforeRender).not.toHaveBeenCalled();
+  });
   it("按定位鈕的當下同步呼叫 onLocateStart(定位還沒回來;beforeRender 要等結果或錯誤)", () => {
     const { onLocateStart, beforeRender } = mount(true);
     (document.getElementById("l") as HTMLButtonElement).click();

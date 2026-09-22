@@ -71,7 +71,7 @@ test.describe("375×812", () => {
     await expect(notice).not.toContainText(/可以飛|合法/);
 
     const moreMenu = page.locator(".map-toolbar__more");
-    const moreButton = moreMenu.locator("summary");
+    const moreButton = moreMenu.locator(":scope > summary");
     const gpsButton = page.locator("#gpsLocateButton");
     await expect(moreButton).toBeVisible();
     await expect(moreButton).toBeInViewport();

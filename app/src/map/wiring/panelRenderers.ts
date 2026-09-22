@@ -19,7 +19,7 @@ import {
   OUTSIDE_TITLE,
   type HitListItem,
 } from "../hitList.ts";
-import { buildDistrictPanel } from "../panel.ts";
+import { escapeHtml } from "../../core/utils.ts";
 import type { PanelContent, SelectionRenderers } from "../selectionCoordinator.ts";
 
 export interface PanelRendererDeps {
@@ -63,8 +63,10 @@ export function createPanelRenderers(deps: PanelRendererDeps): SelectionRenderer
     district: (name) => {
       const district = deps.index.district(name);
       if (!district) return null;
-      const relatedZones = deps.filterZones(deps.demoZones, { district: name, zoneType: "", riskLevel: "" });
-      return { kind: "content", title: name, body: buildDistrictPanel(name, district.group, relatedZones) };
+      return {
+        kind: "content", title: name, subtitle: "選擇實際查詢位置",
+        body: `<p>${escapeHtml(name)}：請點選地圖上的預計起降位置查看限制。</p><p class="muted">行政區僅供導航，區內各點適用範圍可能不同。</p>`,
+      };
     },
     point: (id) => {
       const point = deps.index.point(id);

@@ -61,15 +61,20 @@ for (const [width, height] of [
     await page.goto("/");
     await waitForAppReady(page);
     const sheet = page.locator("#mapDetailPanel");
-    const title = page.locator("#mapSheetTitle");
+    const coordinates = page.locator("#mapHitList .query-coordinates");
 
     await jumpAndTap(page, DISTRICT_ONLY);
     await expect(sheet).toHaveAttribute("data-sheet-state", "half");
-    const first = await title.innerText();
+    const first = await coordinates.innerText();
 
     await collapse(page);
     await jumpAndTap(page, NO_ZONE);
-    await expect(title, "新點的結果").not.toHaveText(first);
+    await expect(coordinates, "新點的座標結果").not.toHaveText(first);
+    // Pointer coordinates snap to physical pixels on a 375px viewport.
+    const coordinateText = await coordinates.innerText();
+    const [, latitude, longitude] = coordinateText.match(/查詢座標:([\d.]+), ([\d.]+)/)!;
+    expect(Number(latitude)).toBeCloseTo(NO_ZONE.lat, 4);
+    expect(Number(longitude)).toBeCloseTo(NO_ZONE.lon, 4);
     await expect(sheet, "收合後的新查詢仍然半開").toHaveAttribute("data-sheet-state", "half");
     // 真的有高度,不是只改屬性(02 文件:不以只改 aria-expanded 冒充完成)
     const box = (await sheet.boundingBox())!;
@@ -96,17 +101,18 @@ test("A02 收合後依序:命中 / 市界內零命中 / 市界外——都半開
   await collapse(page);
   await jumpAndTap(page, NO_ZONE);
   await expect(sheet, "市界內零命中").toHaveAttribute("data-sheet-state", "half");
-  await expect(page.locator("#mapSheetSubtitle")).toHaveText("這一點未落在本工具收錄的公告範圍內");
+  await expect(page.locator("#mapHitList")).toContainText("此點位未查到已收錄的禁限飛範圍");
   await expect(hits).not.toContainText("大甲淨水廠");
 
   await collapse(page);
   await jumpAndTap(page, OUTSIDE);
   await expect(sheet, "市界外").toHaveAttribute("data-sheet-state", "half");
-  await expect(page.locator("#mapSheetTitle")).toHaveText("不在臺中市範圍");
+  await expect(page.locator("#mapSheetTitle")).toHaveText("查詢位置");
+  await expect(hits).toContainText("超出本工具收錄範圍");
   await expect(hits).not.toContainText(/可以飛|合法|安全通過/);
 });
 
-test("A03 收合後搜尋地標:只提示不升起;再點起降點才半開,而且是新地點", async ({ page }) => {
+test("A03 收合後搜尋地標:以來源座標查詢並半開，再點圖查詢新的起降位置", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
@@ -119,8 +125,10 @@ test("A03 收合後搜尋地標:只提示不升起;再點起降點才半開,而�
   await page.locator("#mapSearchInput").fill("逢甲夜市");
   await page.locator("#mapSearchInput").press("Enter");
   await expect(page.locator("#mapSearchResults")).toContainText("已移到:逢甲夜市");
-  await expect(page.locator("#mapSheetTitle")).toHaveText("已移到 逢甲夜市");
-  await expect(sheet, "搜尋只是定位,不升起").toHaveAttribute("data-sheet-state", "peek");
+  await expect(page.locator("#mapSheetTitle")).toHaveText("查詢位置");
+  await expect(page.locator("#mapHitList")).toContainText("24.18040, 120.64690");
+  await expect(page.locator("#mapHitList")).toContainText("概略座標");
+  await expect(sheet, "座標查詢會升起").toHaveAttribute("data-sheet-state", "half");
 
   // 逢甲夜市在西屯區:點地圖中央(搜尋已把地圖移過去)
   await page.waitForFunction(
@@ -129,7 +137,7 @@ test("A03 收合後搜尋地標:只提示不升起;再點起降點才半開,而�
   const canvas = (await page.locator("#map canvas").boundingBox())!;
   await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height * 0.3);
   await expect(sheet, "真的點圖才半開").toHaveAttribute("data-sheet-state", "half");
-  await expect(page.locator("#mapSheetTitle")).toHaveText("西屯區");
+  await expect(page.locator("#mapSheetTitle")).toHaveText("查詢位置");
 });
 
 test("A04 面板開著點外側、再縮放:關面板與地圖操作都不是查詢,抽屜不升起", async ({ page }) => {

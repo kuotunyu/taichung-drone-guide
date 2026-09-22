@@ -49,7 +49,8 @@ test("點臺中市界外:抽屜自動半開,說明超出收錄範圍並指出下
   await jumpAndClickCenter(page, OUTSIDE, 11);
 
   await expect(sheet).toHaveAttribute("data-sheet-state", "half");
-  await expect(page.locator(".map-sheet__title")).toHaveText("不在臺中市範圍");
+  await expect(page.locator(".map-sheet__title")).toHaveText("查詢位置");
+  await expect(page.locator("#mapHitList")).toContainText("超出本工具收錄範圍");
   await expect(page.locator("#mapHitList")).toContainText("臺中市界外");
   await expect(page.locator("#mapHitList")).toContainText("請改點臺中市內");
   await expect(page.locator("#mapHitList")).not.toContainText(/可以飛|合法|安全通過/);
@@ -64,10 +65,10 @@ test("市界內、沒有公告場域:行政區標題 + 副標說明這一點沒�
 
   const sheet = page.locator("#mapDetailPanel");
   await expect(sheet).toHaveAttribute("data-sheet-state", "half");
-  await expect(page.locator(".map-sheet__title")).toHaveText("和平區");
-  // 計畫 25 Task 4:body 是行政區摘要(分區 + 相關 demo 場域),副標才是「這一點」的狀態——
-  // 沒有這句的話,清單裡的 demo 場域容易被讀成適用於剛剛點的那一點。
-  await expect(page.locator(".map-sheet__subtitle")).toHaveText("這一點未落在本工具收錄的公告範圍內");
+  await expect(page.locator(".map-sheet__title")).toHaveText("查詢位置");
+  await expect(page.locator("#mapHitList")).toContainText("和平區");
+  // 點位結果說明零命中，行政區僅作位置資訊，不混入同區教學場域。
+  await expect(page.locator("#mapHitList")).toContainText("此點位未查到已收錄的禁限飛範圍");
   await expect(page.locator("#mapSheetSubtitle")).not.toContainText(/可以飛|合法|安全通過/);
 });
 
@@ -77,9 +78,12 @@ test("市界外點完之後,再點回市內仍然查得到(市界外不會卡住
   await waitForAppReady(page);
 
   await jumpAndClickCenter(page, OUTSIDE, 11);
-  await expect(page.locator(".map-sheet__title")).toHaveText("不在臺中市範圍");
+  await expect(page.locator(".map-sheet__title")).toHaveText("查詢位置");
+  await expect(page.locator("#mapHitList")).toContainText("超出本工具收錄範圍");
 
   await jumpAndClickCenter(page, INSIDE_NO_ZONE, 13);
-  await expect(page.locator(".map-sheet__title")).toHaveText("和平區");
+  await expect(page.locator(".map-sheet__title")).toHaveText("查詢位置");
+  await expect(page.locator("#mapHitList")).toContainText("和平區");
+  await expect(page.locator("#mapHitList")).toContainText("此點位未查到已收錄的禁限飛範圍");
   await expect(page.locator("#mapDetailPanel")).toHaveAttribute("data-sheet-state", "half");
 });

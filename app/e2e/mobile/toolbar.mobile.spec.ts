@@ -41,6 +41,7 @@ test("「⋯」:下拉搬進選單裡(不是藏掉)、有「教學標記等級�
   await more.locator("> summary").tap();
   await expect(more).toHaveAttribute("open", "");
   await expect(page.locator(".map-toolbar__menu #mapZoneSelect")).toBeVisible();
+  await page.locator("#mapTeachingTools > summary").tap();
   await expect(page.locator(".map-toolbar__menu #mapLevelFilter > .map-filter-group__label")).toHaveText("教學標記等級");
   // 群組裡還有一顆「風險」子標籤(buildLevelFilterButtonsHtml),桌機藏著、手機也不該冒出來變成兩行標題
   await expect(page.locator(".map-toolbar__menu #mapLevelFilter > span:not(.map-filter-group__label)")).toBeHidden();
@@ -127,6 +128,7 @@ test("A05 「⋯」內的等級與區域篩選鈕:每顆 ≥44×44、相鄰不�
   await page.goto("/");
   await waitForAppReady(page);
   await page.locator(".map-toolbar__more > summary").tap();
+  await page.locator("#mapTeachingTools > summary").tap();
   const buttons = page.locator("#mapLevelFilter button, #mapViewFilter button");
   await expect(buttons).toHaveCount(9);
   const boxes = await buttons.evaluateAll((els) =>
@@ -161,6 +163,7 @@ test("A06 375×667:篩選鈕放大後面板變長,仍捲得到最後一顆與「
   await page.goto("/");
   await waitForAppReady(page);
   await page.locator(".map-toolbar__more > summary").tap();
+  await page.locator("#mapTeachingTools > summary").tap();
   const last = page.locator("#mapViewFilter button").last();
   await last.scrollIntoViewIfNeeded();
   await last.tap();

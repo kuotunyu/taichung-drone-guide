@@ -8,7 +8,11 @@ async function selectToolbarOption(page: Page, selector: string, option: Toolbar
   const opened = await more.evaluate((element) => (element as HTMLDetailsElement).open);
   const didOpen = !opened && !(await select.isVisible());
   if (didOpen) await page.locator(".map-toolbar__more > summary").click();
+  const teaching = page.locator("#mapTeachingTools");
+  const needsTeaching = selector === "#mapPointSelect" && !(await teaching.evaluate(element => (element as HTMLDetailsElement).open));
+  if (needsTeaching) await teaching.locator(":scope > summary").click();
   await select.selectOption(option);
+  if (needsTeaching) await teaching.locator(":scope > summary").click();
   if (didOpen) await page.locator(".map-toolbar__more > summary").click();
 }
 

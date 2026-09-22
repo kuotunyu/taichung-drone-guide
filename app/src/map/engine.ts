@@ -7,6 +7,10 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 const DEFAULT_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 
+export function createQueryMarker(map: maplibregl.Map, element: HTMLElement, point: [number, number]): maplibregl.Marker {
+  return new maplibregl.Marker({ element, anchor: "bottom" }).setLngLat(point).addTo(map);
+}
+
 /**
  * OpenFreeMap liberty 樣式的地名標籤預設是雙語(如「Zhuolan Township 卓蘭鎮」),
  * 來源是 OpenMapTiles 慣用的 text-field 表達式:

@@ -30,7 +30,7 @@ test("點在重疊處:兩項都列出、紅區(面積小)排第一且展開,點�
 
   const list = page.locator("#mapHitList");
   // 計畫 19:計數搬到 head 的副標,清單本身不再印
-  await expect(page.locator("#mapSheetSubtitle")).toHaveText("這一點適用 2 項範圍");
+  await expect(page.locator("#mapHitList")).toContainText("此點位查到 2 項");
   await expect(list).not.toContainText("這一點適用");
   const items = list.locator("details.hit");
   await expect(items).toHaveCount(2);
@@ -39,7 +39,8 @@ test("點在重疊處:兩項都列出、紅區(面積小)排第一且展開,點�
   await expect(items.nth(1)).toHaveAttribute("data-hit", "zone:臺鐵-臺中");
   await expect(items.nth(1)).not.toHaveAttribute("open", "");
   // 計畫 19:head 的標題是地點(該點的行政區),項目名稱在清單裡
-  await expect(page.locator("#mapSheetTitle")).toHaveText("清水區");
+  await expect(page.locator("#mapSheetTitle")).toHaveText("查詢位置");
+  await expect(page.locator("#mapSheetSubtitle")).toHaveText("清水區");
   await expect(list.locator("[data-apply-map-query]")).toHaveCount(1);
   await expect(list.locator("[data-apply-map-zone]")).toHaveCount(0);
   await expect(list).not.toContainText("請在地圖上點選實際起降點");
@@ -83,8 +84,9 @@ test("使用者的中科案例:市府禁止區排第一,清泉崗 200 呎黃區�
   // 第二項 中517 的第一句正好是通用文,抑制生效
   await expect(items.nth(1).locator(".hit__fact")).toHaveCount(0);
   // 行政區顯示在 head 的小字,不進清單
-  await expect(page.locator("#mapSheetTitle")).toHaveText("西屯區");
-  await expect(page.locator("#mapSheetSubtitle")).toHaveText("這一點適用 4 項範圍");
+  await expect(page.locator("#mapSheetTitle")).toHaveText("查詢位置");
+  await expect(page.locator("#mapSheetSubtitle")).toHaveText("西屯區");
+  await expect(page.locator("#mapHitList")).toContainText("此點位查到 4 項");
 });
 
 // 對照組:霧峰區境內某點,實測不落在任何場域或空域(scripts/find-overlaps.mjs 的資料)。
@@ -94,7 +96,7 @@ test("點在只有行政區的地方:head 顯示行政區,沒有清單", async (
   await page.goto("/");
   await waitForAppReady(page);
   await jumpAndClick(page, { lon: 120.72, lat: 24.05 }, 13, [{ layer: "districts-fill", min: 1 }]);
-  await expect(page.locator("#mapSheetTitle")).toContainText("霧峰區");
+  await expect(page.locator("#mapHitList")).toContainText("霧峰區");
   await expect(page.locator("#mapSheetSubtitle")).not.toContainText("這一點適用");
 });
 
@@ -142,8 +144,9 @@ for (const off of [["caa"], ["official"], ["districts"], ["caa", "official", "di
 
     await expect(page.locator("#mapHitList details.hit")).toHaveCount(4);
     expect(await page.locator("#mapHitList details.hit .hit__name").allTextContents()).toEqual(baseline);
-    await expect(page.locator("#mapSheetTitle")).toHaveText("西屯區");
-    await expect(page.locator("#mapSheetSubtitle")).toHaveText("這一點適用 4 項範圍");
+    await expect(page.locator("#mapSheetTitle")).toHaveText("查詢位置");
+    await expect(page.locator("#mapSheetSubtitle")).toHaveText("西屯區");
+    await expect(page.locator("#mapHitList")).toContainText("此點位查到 4 項");
     // 幾何命中的項目不該有「點到圖示」的提示；其他時段與高度說明也使用 .hit__note。
     await expect(page.locator("#mapHitList")).not.toContainText("點到的是場域圖示");
   });

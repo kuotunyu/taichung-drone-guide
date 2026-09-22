@@ -255,7 +255,7 @@ describe("pending search invalidation", () => {
     expect(onSearchStart).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["Escape", "outside", "blank", "edit", "destroy"])(
+  it.each(["Escape", "outside", "blank", "edit", "destroy", "cancel"])(
     "%s aborts and late responses cannot restore UI or move focus",
     async (action) => {
       let resolve!: (outcome: SearchOutcome) => void;
@@ -274,6 +274,7 @@ describe("pending search invalidation", () => {
         input.dispatchEvent(new Event("input"));
       }
       if (action === "destroy") controller.destroy();
+      if (action === "cancel") controller.cancel();
 
       expect(signal.aborted).toBe(true);
       resolve({ status: "ok", results: [one] });

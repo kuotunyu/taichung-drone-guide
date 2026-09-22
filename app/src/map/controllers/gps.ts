@@ -38,13 +38,17 @@ export interface GpsControllerDeps {
   /** 判定完成後呼叫(錯誤時不呼叫)。計畫 22(A01):GPS 結果清單也有「帶入」鈕,
    *  帶入時要知道這是哪一個座標的查詢、命中了哪些——點地圖之外的第二個點座標入口。 */
   onResult?(point: [number, number], query: PointQueryResult): void;
+  renderResult?(point: [number, number], query: PointQueryResult): string;
 }
 
-export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run(point: [number, number]): void } {
+export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run(point: [number, number]): void; cancel(): void } {
   const hasCaa = deps.caaFeatures !== null;
+  let requestId = 0;
+  const cancel = (): void => { requestId += 1; };
   deps.resultElement.innerHTML = buildGpsPromptHtml(deps.zoneCountPhrase(), hasCaa);
 
   function run(point: [number, number]): void {
+    cancel();
     deps.setMarker(point);
     // 底圖掛掉時仍要出判定結果,只是不飛過去(R2-P2-4)。
     if (map.isStyleLoaded()) map.flyTo({ center: point, zoom: Math.max(map.getZoom(), 13), duration: 600 });
@@ -57,7 +61,7 @@ export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run
       districts: deps.districtFeatures,
     });
     deps.beforeRender?.();
-    deps.resultElement.innerHTML = buildGpsResultHtml({
+    deps.resultElement.innerHTML = deps.renderResult?.(point, query) ?? buildGpsResultHtml({
       point,
       district: query.district?.properties.name ?? null,
       zoneMatches: query.zones,
@@ -73,9 +77,11 @@ export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run
 
   deps.locateButton.addEventListener("click", () => {
     deps.onLocateStart?.();
+    const request = ++requestId;
     getCurrentPosition()
-      .then((position) => run([position.lon, position.lat]))
+      .then((position) => { if (request === requestId) run([position.lon, position.lat]); })
       .catch((error: unknown) => {
+        if (request !== requestId) return;
         // 拒絕定位權限/逾時/不支援皆在此收斂,絕不讓 geolocation 的錯誤變成未處理的 rejection。
         deps.beforeRender?.();
         deps.resultElement.innerHTML = buildGpsErrorHtml(geolocationErrorMessage(error));
@@ -83,5 +89,5 @@ export function createGpsController(map: GpsMap, deps: GpsControllerDeps): { run
       });
   });
 
-  return { run };
+  return { run, cancel };
 }

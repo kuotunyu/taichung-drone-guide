@@ -36,7 +36,7 @@ test("事件場域與民航局黃區:面板直接顯示時段狀態、換算與�
   await expect(panel).not.toContainText(/低於.*(可以飛|可飛|准予)|61 公尺/);
 });
 
-test("純鍵盤路徑:Tab 從地標下拉走到場域下拉,方向鍵即可選到官方場域", async ({ page }) => {
+test("純鍵盤路徑:Tab 從次要教學入口走到場域下拉,方向鍵即可選到官方場域", async ({ page }) => {
   await installMapMocks(page);
   await page.goto("/");
   await waitForAppReady(page);
@@ -47,7 +47,7 @@ test("純鍵盤路徑:Tab 從地標下拉走到場域下拉,方向鍵即可選�
   await moreSummary.focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe("mapPointSelect");
+  await expect(page.locator("#mapTeachingTools > summary")).toBeFocused();
   await page.keyboard.press("Tab");
   expect(await page.evaluate(() => document.activeElement?.id)).toBe("mapZoneSelect");
 

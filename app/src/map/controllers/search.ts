@@ -65,7 +65,7 @@ export function installSearchStartupGuard(elements: SearchStartupGuardElements):
   };
 }
 
-export function createSearchController(deps: SearchControllerDeps): { destroy(): void } {
+export function createSearchController(deps: SearchControllerDeps): { destroy(): void; cancel(): void } {
   let lastResults: SearchResult[] = [];
   // 計畫 26(R2-P3-14):本地資料同步比對,但查無時的 Nominatim fallback 是網路請求。
   // 連打兩次不同關鍵字時,先送出的那次可能比較晚回來,把畫面蓋成舊的結果(而且 lastResults 也跟著錯,
@@ -83,8 +83,8 @@ export function createSearchController(deps: SearchControllerDeps): { destroy():
   }
 
   function choose(result: SearchResult): void {
-    deps.results.innerHTML = buildSearchConfirmationHtml(result);
     deps.onResult(result);
+    deps.results.innerHTML = buildSearchConfirmationHtml(result);
   }
 
   function submit(event?: Event): void {
@@ -144,6 +144,7 @@ export function createSearchController(deps: SearchControllerDeps): { destroy():
   document.addEventListener("click", outsideClick, true);
 
   return {
+    cancel: dismiss,
     destroy(): void {
       if (destroyed) return;
       destroyed = true;

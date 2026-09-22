@@ -25,7 +25,9 @@ import {
 } from "./data/content.ts";
 import { demoZones } from "./data/demoZones.ts";
 import { createMapDataIndex } from "./map/dataIndex.ts";
-import { queryPoint } from "./core/pointQuery.ts";
+import { queryPoint, type PointQueryResult } from "./core/pointQuery.ts";
+import { buildPointQueryPanel } from "./map/queryPanel.ts";
+import { createQueryGeometry } from "./map/layers/queryGeometry.ts";
 import { wireZoneBrowser } from "./map/wiring/zoneBrowser.ts";
 import { wireApplyToChecker, type PanelSource } from "./map/wiring/applyToChecker.ts";
 import { createLayerGate, waitForStyle } from "./map/wiring/lifecycle.ts";
@@ -64,7 +66,6 @@ import {
 // (其餘 map/* 檔案只以 `import type` 引用 maplibregl 型別,建置時會被消除),
 // 動態載入讓 maplibre-gl(~1MB)獨立成一個 chunk,不拖慢首屏其餘 10 個 section 的載入。
 import { DISTRICTS_FILL_LAYER_ID } from "./map/layers/districts.ts";
-import { setGpsMarkerPoint } from "./map/layers/gpsMarker.ts";
 import { MARKERS_LAYER_ID, applyLevelFilter } from "./map/layers/markers.ts";
 import {
   OFFICIAL_ZONE_LAYER_IDS,
@@ -95,7 +96,7 @@ import { isNarrowViewport } from "./core/breakpoints.ts";
 import { createToolbarLayout, TOOLBAR_COMPACT_QUERY } from "./map/controllers/toolbarLayout.ts";
 import { bindDetailsEscape } from "./map/controllers/moreMenu.ts";
 import { createPanelGroup, detailsPanel, type PanelGroupPanel } from "./map/controllers/panelGroup.ts";
-import { POINT_NO_HIT_SUBTITLE, SHEET_EMPTY_HTML } from "./map/hitList.ts";
+import { SHEET_EMPTY_HTML } from "./map/hitList.ts";
 import { loadMapState, saveMapState } from "./map/mapState.ts";
 
 import { buildExtraKpiCards, buildKpiCards, computeKpiCards, heroOfficialState } from "./sections/kpis.ts";
@@ -525,6 +526,7 @@ type MapEngineModule = typeof import("./map/engine.ts");
 
 interface MapData {
   createMapEngine: MapEngineModule["createMapEngine"];
+  createQueryMarker: MapEngineModule["createQueryMarker"];
   districtCollection: DistrictCollection;
   pointCollection: RiskPointCollection;
   zoneCollection: OfficialZoneCollection;
@@ -533,7 +535,7 @@ interface MapData {
 
 /** 只做網路與驗證,不碰 DOM、不碰 MapLibre。可以在首屏之前就開始。 */
 async function loadMapData(): Promise<MapData> {
-  const [{ createMapEngine }, districtCollection, pointCollection, zoneCollection] = await Promise.all([
+  const [{ createMapEngine, createQueryMarker }, districtCollection, pointCollection, zoneCollection] = await Promise.all([
     import("./map/engine.ts"),
     loadValidatedGeoJson("./data/districts.geojson", districtCollectionSchema),
     loadValidatedGeoJson("./data/risk-points.geojson", riskPointCollectionSchema),
@@ -548,12 +550,12 @@ async function loadMapData(): Promise<MapData> {
     console.warn("民航局空域圖層載入失敗,本次僅比對市府公告範圍", error);
   }
   perfMark("map:data-loaded");
-  return { createMapEngine, districtCollection, pointCollection, zoneCollection, caaCollection };
+  return { createMapEngine, createQueryMarker, districtCollection, pointCollection, zoneCollection, caaCollection };
 }
 
 /** 掛 MapLibre、加圖層、接線。這是啟動路徑最重的一段,呼叫端要把它排在第一幀之後。 */
 async function mountMap(data: MapData): Promise<void> {
-  const { createMapEngine, districtCollection, pointCollection, zoneCollection, caaCollection } = data;
+  const { createMapEngine, createQueryMarker, districtCollection, pointCollection, zoneCollection, caaCollection } = data;
 
   // 函式而非 const:manifest 可能在 mountMap 之後才到,每次取用都要看當下的值
   function zoneCountPhrase(): string {
@@ -573,6 +575,11 @@ async function mountMap(data: MapData): Promise<void> {
 
   // 計畫 23 Task 4:窄版(≤820)的署名處理在建圖時定案(engine.ts MapEngineOptions),與工具列同一個 query
   const map = createMapEngine("map", { narrow: window.matchMedia(MOBILE_QUERY).matches });
+  const queryGeometry = createQueryGeometry((element, point) => createQueryMarker(map, element, point));
+  let cancelGps = (): void => {};
+  let cancelSearch = (): void => {};
+  const cancelPendingQueries = (): void => { cancelGps(); cancelSearch(); };
+  map.on("remove", () => { cancelPendingQueries(); queryGeometry.clear(); });
   let mapPointerDown = false;
 
   // ---- 側欄(規格 §4.2)----
@@ -722,6 +729,8 @@ async function mountMap(data: MapData): Promise<void> {
       hasCaaLayer: caaCollection !== null,
     }),
     setPanel: (content) => {
+      cancelPendingQueries();
+      queryGeometry.clear();
       // 側欄每換一次內容都先回到保守的 selected;點座標查詢會在 showHits 之後自己設回 point
       panelSource = { kind: "selected" };
       if (content.kind === "empty") sheet.reset();
@@ -739,17 +748,33 @@ async function mountMap(data: MapData): Promise<void> {
     },
   });
 
-
-
-
+  const pointQueryOptions = {
+    zoneSourceUrl: zoneCollection.metadata.sourceUrl,
+    officialMapUrl: metadata.officialSnapshot.officialMapUrl,
+  };
+  const queryAt = (point: [number, number]): PointQueryResult => queryPoint(point, {
+    zones: zoneCollection.features, airspace: caaCollection?.features ?? null, districts: districtCollection.features,
+  });
+  function renderPoint(point: [number, number], query = queryAt(point), sourceNote = ""): void {
+    coordinator.clearAll();
+    const district = query.district?.properties.name ?? null;
+    queryGeometry.setPoint(point);
+    sheet.setTitle("查詢位置", district);
+    sheet.showHits(buildPointQueryPanel(point, query, pointQueryOptions) + (sourceNote ? `<p class="muted">${sourceNote}</p>` : ""));
+    sheet.reveal();
+    panelSource = pointSource(point, geometryHits(query, index), district);
+    saveMapState({ ...loadMapState(), selectedDistrict: "", selectedPointId: null, selectedZoneId: null });
+  }
   // ---- 地標下拉選單 ----
   populateLandmarkSelect(byId<HTMLSelectElement>("mapPointSelect"), pointCollection.features, (id) => {
+    supersedeViewNavigation();
     whenLayersReady(() => pointSelection.select(id));
     coordinator.selectPoint(id);
   });
 
   // ---- 官方場域下拉(514 處 + 民航局 4 處)----
   const selectOfficialZone = (id: string): void => {
+    supersedeViewNavigation();
     whenLayersReady(() => zoneSelection.select(id, { fly: true }));
     coordinator.selectZone(id);
   };
@@ -759,6 +784,7 @@ async function mountMap(data: MapData): Promise<void> {
     airspace: caaCollection?.features ?? [],
     onZone: selectOfficialZone,
     onAirspace: (feature) => {
+      supersedeViewNavigation();
       const [minLon, minLat, maxLon, maxLat] = featureBbox(feature);
       map.fitBounds(
         [
@@ -780,22 +806,24 @@ async function mountMap(data: MapData): Promise<void> {
     results: byId("mapSearchResults"),
     districtFeatures: districtCollection.features,
     officialZones: zoneCollection.features,
-    onSearchStart: supersedeViewNavigation,
+    onSearchStart: () => { cancelGps(); supersedeViewNavigation(); queryGeometry.clear(); },
     onResult: (result) => {
       if (result.source === "official-zone" && result.zoneId) {
         selectOfficialZone(result.zoneId);
         return;
       }
-      coordinator.clearAll();
-      if (result.bounds) {
-        map.fitBounds(result.bounds, { padding: 32, duration: 600 });
-      } else {
-        map.flyTo({ center: [result.lon, result.lat], zoom: Math.max(map.getZoom(), 13), duration: 600 });
-      }
       viewControls.markCustom();
+      if (result.source !== "district") {
+        renderPoint([result.lon, result.lat], undefined, "搜尋來源為概略座標，並非測量位置；請在地圖上確認實際起降點。");
+        if (map.isStyleLoaded()) map.flyTo({ center: [result.lon, result.lat], zoom: Math.max(map.getZoom(), 13), duration: 600 });
+        return;
+      }
+      coordinator.clearAll();
+      if (map.isStyleLoaded() && result.bounds) map.fitBounds(result.bounds, { padding: 32, duration: 600 });
       // 計畫 25 Task 2(02 文件 W05):搜尋只移動地圖。把「已移到哪裡 + 下一步」寫進抽屜 head,
       // peek 只露 head 一行,使用者不用展開就看得到,也不會蓋住剛移過去的地圖(所以不 reveal)。
       sheet.setTitle(buildSearchLocatedTitle(result.name), SEARCH_NEXT_STEP);
+      sheet.showHits('<p>請點選地圖上的預計起降位置查看限制。</p><p class="muted">行政區僅供導航，區內各點適用範圍可能不同。</p>');
       // 搜尋不算選取行政區/場域/標記三者之一,必須明確清掉舊的 selected*Id,
       // 否則會殘留上一次選取的紀錄,重新整理後跑出跟搜尋結果無關的舊面板。
       saveMapState({
@@ -807,6 +835,7 @@ async function mountMap(data: MapData): Promise<void> {
       });
     },
   });
+  cancelSearch = () => searchController.cancel();
   map.on("remove", () => searchController.destroy());
 
   // ---- 帶入風險檢查器(行政區 + 風險標記 + 官方場域共用面板,依 data-attribute 分流)----
@@ -834,7 +863,7 @@ async function mountMap(data: MapData): Promise<void> {
   });
 
   // ---- GPS「我能在這裡飛嗎」(A8)----
-  createGpsController(map, {
+  const gpsController = createGpsController(map, {
     locateButton: byId<HTMLButtonElement>("gpsLocateButton"),
     resultElement: byId("gpsResult"),
     zoneFeatures: zoneCollection.features,
@@ -843,9 +872,12 @@ async function mountMap(data: MapData): Promise<void> {
     zoneSourceUrl: zoneCollection.metadata.sourceUrl,
     officialMapUrl: metadata.officialSnapshot.officialMapUrl,
     zoneCountPhrase,
-    setMarker: (point) => setGpsMarkerPoint(map, point),
+    setMarker: (point) => queryGeometry.setPoint(point),
+    renderResult: (point, query) => buildPointQueryPanel(point, query, pointQueryOptions),
     // 按下去的當下就有回應:手機抽屜寫「定位中…」並半開;結果或錯誤到了會把它換掉(計畫 23)
     onLocateStart: () => {
+      cancelPendingQueries();
+      coordinator.clearAll();
       supersedeViewNavigation();
       panelSource = { kind: "selected" };
       sheet.showGps();
@@ -860,11 +892,13 @@ async function mountMap(data: MapData): Promise<void> {
     afterRender: () => sheet.updateScrollHints(),
     // GPS 結果清單也有「帶入」鈕:那是點座標查詢的第二個入口(規則 20)
     onResult: (point, query) => {
+      sheet.setTitle("查詢位置", query.district?.properties.name ?? null);
       panelSource = pointSource(point, geometryHits(query, index), query.district?.properties.name ?? null);
     },
   });
+  cancelGps = () => gpsController.cancel();
 
-  // ---- 窄螢幕把兩個下拉與等級篩選搬進「⋯」選單(規格 §8)----
+  // ---- 窄螢幕把官方瀏覽下拉搬進「⋯」；教學工具永久留在具名次要入口 ----
   // 這是只依賴 DOM 的 A 段接線:底圖永久無法載入時,場域下拉與 GPS 仍必須可觸及。
   // 不是 display: none:#mapZoneSelect 是 514 處官方場域唯一的鍵盤 / 清單入口,
   // 藏掉等於手機使用者完全沒有辦法瀏覽場域(WCAG 2.1.1,見 toolbarLayout.ts 註解)。
@@ -872,7 +906,7 @@ async function mountMap(data: MapData): Promise<void> {
     createToolbarLayout(window.matchMedia(TOOLBAR_COMPACT_QUERY), {
       anchor: document.querySelector(".map-toolbar__more")!,
       menuAnchor: byId("mapViewFilter"),
-      items: [byId("mapPointSelect"), byId("mapZoneSelect"), byId("mapLevelFilter")],
+      items: [byId("mapZoneSelect")],
     });
   }
   // 計畫 23(A11 / T29):原生 <details> 不會因 Escape 關閉;關了焦點回 summary
@@ -943,15 +977,11 @@ async function mountMap(data: MapData): Promise<void> {
         districts: districtCollection.features,
       }),
     onHits: (hits, district, lngLat) => {
-      if (hits.length === 0) {
-        // 只點到行政區:沿用點行政區的行為(高亮 + fitBounds + 面板摘要)
-        if (district) {
-          districtSelection.select(district);
-          coordinator.selectDistrict(district);
-          // 計畫 25 Task 4(02 文件 W02):零命中要說清楚。只有「點地圖」這條路要補這句——
-          // 從下拉或搜尋選行政區不是在查某一個點,副標寫「這一點…」會是錯的(規則 20)。
-          sheet.setTitle(district, POINT_NO_HIT_SUBTITLE);
-        }
+      supersedeViewNavigation();
+      const query = queryAt(lngLat);
+      // Actual coordinate hits take precedence over nearby teaching markers or zoomed-out icons.
+      if (query.zones.length || query.airspace.length || hits.length === 0) {
+        renderPoint(lngLat, query);
         return;
       }
       // 點到低 zoom 的小場域(那時它只是一個點):拉近到看得到 polygon 的層級(規格 §6)
@@ -961,15 +991,13 @@ async function mountMap(data: MapData): Promise<void> {
         if (meta) map.flyTo({ center: meta.center, zoom: ZONE_DETAIL_MINZOOM + 1, duration: 600 });
       }
       coordinator.showHits(hits, district);
-      // showHits 經過 setPanel 時會重設成 selected,所以要在它之後才設回 point
-      panelSource = pointSource(lngLat, hits, district);
     },
     // 計畫 25 Task 2(02 文件 W02):市界外不再靜靜地什麼都不做;手機會因此自動半開
-    onOutside: () => coordinator.showOutside(),
+    onOutside: (point) => { supersedeViewNavigation(); renderPoint(point); },
   });
 
   // 展開清單裡的另一項時,地圖上的高亮跟著走(規格 §5.2 最後一條)
-  wireHitAccordion(byId("mapHitList"), (kind, id) => {
+  wireHitAccordion(byId("mapDetailPanel"), (kind, id) => {
     whenLayersReady(() => {
       districtSelection.clear();
       pointSelection.clear();
@@ -979,6 +1007,28 @@ async function mountMap(data: MapData): Promise<void> {
       else if (kind === "airspace") airspaceSelection.select(id, { fly: false });
       else pointSelection.select(id, { fly: false });
     });
+  });
+
+  // Explicit geometry navigation works from either point results or selected-feature details.
+  byId("mapDetailPanel").addEventListener("click", (event) => {
+    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-view-map-zone], [data-view-map-airspace], [data-view-map-point]");
+    if (!target) return;
+    const zoneId = target.dataset.viewMapZone;
+    const airspaceName = target.dataset.viewMapAirspace;
+    const pointId = target.dataset.viewMapPoint;
+    if (zoneId) selectOfficialZone(zoneId);
+    else if (airspaceName) {
+      const feature = caaCollection?.features.find(f => f.properties.name === airspaceName);
+      if (!feature) return;
+      supersedeViewNavigation();
+      coordinator.selectAirspace(airspaceName);
+      const [minLon, minLat, maxLon, maxLat] = featureBbox(feature);
+      if (map.isStyleLoaded()) map.fitBounds([[minLon, minLat], [maxLon, maxLat]], { padding: 48, duration: 600 });
+    } else if (pointId) {
+      supersedeViewNavigation();
+      whenLayersReady(() => pointSelection.select(pointId));
+      coordinator.selectPoint(pointId);
+    }
   });
 
   if (import.meta.env.DEV) {

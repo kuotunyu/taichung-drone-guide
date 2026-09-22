@@ -14,7 +14,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       await page.locator("#mapSearchInput").fill("清泉崗");
       await page.locator("#mapSearchInput").press("Enter");
       await expect(page.locator("#mapSearchResults")).toContainText("已移到:清泉崗機場");
-      if (initialSheet !== "desktop") await page.locator("#mapSheetToggle").click();
+      // Coordinate search now reveals half immediately.
+      if (initialSheet !== "desktop") await expect(page.locator("#mapDetailPanel")).toHaveAttribute("data-sheet-state", "half");
       if (initialSheet === "full") await page.locator("#mapSheetSize").click();
       if (initialSheet !== "desktop") await expect(page.locator("#mapDetailPanel")).toHaveAttribute("data-sheet-state", initialSheet);
       await page.locator("#mapDetailPanel").evaluate(async element => { await Promise.all(element.getAnimations().map(animation => animation.finished)); });
@@ -170,7 +171,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       document.querySelector<HTMLButtonElement>('[data-map-view="mountain"]')!.click();
       document.querySelector<HTMLFormElement>("#mapSearchForm")!.requestSubmit();
     });
-    await expect(page.locator("#mapSheetTitle")).toContainText("逢甲夜市");
+    await expect(page.locator("#mapSheetTitle")).toHaveText("查詢位置");
+    await expect(page.locator("#mapHitList")).toContainText("24.18040, 120.64690");
     let settled = 0;
     await expect.poll(async () => {
       const atSearch = await page.evaluate(() => {

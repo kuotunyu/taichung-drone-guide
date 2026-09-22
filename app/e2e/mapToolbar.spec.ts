@@ -131,13 +131,8 @@ test("1367px:official dropdown stays inline without clipping, and toolbar helper
       avail: select.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
     };
   });
-  const levelLayout = await page.evaluate(() => {
-    const label = document.querySelector("#mapLevelFilter > .map-filter-group__label")!.getBoundingClientRect();
-    const firstButton = document.querySelector("#mapLevelFilter [data-map-level]")!.getBoundingClientRect();
-    return { labelBottom: label.bottom, firstButtonTop: firstButton.top };
-  });
   expect(fit.need, "official placeholder fits immediately above compact breakpoint").toBeLessThanOrEqual(fit.avail);
-  expect(levelLayout.labelBottom, "inline teaching label stays above the level buttons").toBeLessThanOrEqual(levelLayout.firstButtonTop);
+  await expect(page.locator("#mapTeachingTools #mapLevelFilter")).not.toBeVisible();
   await selectToolbarZone(page, "中1");
   await expect(page.locator(".map-toolbar__more")).not.toHaveAttribute("open", "");
 });
@@ -148,6 +143,7 @@ test("1280px:compact More menu shows the teaching-level label and all four butto
   await page.goto("/");
   await waitForAppReady(page);
   await page.locator(".map-toolbar__more > summary").click();
+  await page.locator("#mapTeachingTools > summary").click();
   const metrics = await page.evaluate(() => {
     const menu = document.querySelector(".map-toolbar__menu")!.getBoundingClientRect();
     const label = document.querySelector("#mapLevelFilter > .map-filter-group__label")!;

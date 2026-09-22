@@ -61,18 +61,21 @@
               <button type="submit" id="mapSearchSubmit" class="map-toolbar__search-submit">搜尋</button>
               <div id="mapSearchResults" class="map-toolbar__dropdown" aria-live="polite"></div>
             </form>
-            <select id="mapPointSelect" aria-label="教學風險地標">
-              <option value="">選擇教學風險地標…</option>
-            </select>
             <select id="mapZoneSelect" aria-label="官方禁限飛區與民航局空域">
               <option value="">依行政區選擇場域…</option>
             </select>
-            <!-- 計畫 23:這組只篩教學標記(預設關閉的圖層),名稱要說清楚;可見標籤由 viewControls.ts 產生 -->
-            <div class="map-filter-group map-filter-group--level" id="mapLevelFilter" role="group" aria-label="教學標記等級篩選"></div>
             <details class="map-toolbar__more">
               <!-- 名稱放 summary 內的 visually-hidden 文字:VoiceOver 對 <summary aria-label> 歷來不穩(計畫 23 規格 S2) -->
               <summary title="更多地圖工具"><span aria-hidden="true">⋯</span><span class="visually-hidden">更多地圖工具</span></summary>
               <div class="map-toolbar__menu">
+                <details class="map-teaching-tools" id="mapTeachingTools">
+                  <summary>教學地標與等級</summary>
+                  <label for="mapPointSelect">教學風險地標</label>
+                  <select id="mapPointSelect" aria-label="教學風險地標">
+                    <option value="">選擇教學風險地標…</option>
+                  </select>
+                  <div class="map-filter-group map-filter-group--level" id="mapLevelFilter" role="group" aria-label="教學標記等級篩選"></div>
+                </details>
                 <div class="map-filter-group map-view-group" id="mapViewFilter" role="group" aria-label="地圖視角"></div>
                 <button type="button" id="mapTerrainToggle">3D 地形</button>
                 <button type="button" id="mapResetView">重設視角</button>

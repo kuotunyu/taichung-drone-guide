@@ -47,9 +47,10 @@ test("只點到行政區:half,body 裡沒有第二個行政區標題(head 已經
   const sheet = page.locator("#mapDetailPanel");
   await expect(sheet).toHaveAttribute("data-sheet-state", "half");
   const title = (await page.locator("#mapSheetTitle").textContent())!.trim();
-  expect(title).toMatch(/區$/);
-  await expect(page.locator("#mapHitList .hit__district-title")).toHaveCount(1);
-  await expect(page.locator("#mapHitList .hit__district-title")).toBeHidden();
+  expect(title).toBe("查詢位置");
+  await expect(page.locator("#mapHitList .hit__district-title")).toHaveCount(0);
+  await expect(page.locator("#mapHitList")).toContainText("霧峰區");
+  await expect(page.locator("#mapHitList")).toContainText("此點位未查到已收錄的禁限飛範圍");
 });
 
 // 計畫 27(review 第二輪 N01,規格 S4 變更):原本斷言「收合過就不再自動展開」。R08 的實測感受是
@@ -66,7 +67,8 @@ test("手動收合後再點地圖:新結果仍然自動半開;兩顆鈕的來回
   await toggle.tap();
   await expect(sheet).toHaveAttribute("data-sheet-state", "peek");
   await jumpAndClick(page, DISTRICT_ONLY, 13, [{ layer: "districts-fill", min: 1 }]);
-  await expect(page.locator("#mapSheetTitle")).toHaveText(/區$/);
+  await expect(page.locator("#mapSheetTitle")).toHaveText("查詢位置");
+  await expect(page.locator("#mapHitList")).toContainText("霧峰區");
   await expect(sheet, "收合後的新查詢仍然自動半開").toHaveAttribute("data-sheet-state", "half");
 
   await toggle.tap();
@@ -119,7 +121,7 @@ test.describe("定位", () => {
     await page.evaluate(() => (window as unknown as { __releaseGeolocation: () => void }).__releaseGeolocation());
     await expect(page.locator("#gpsResult")).toContainText("臺中國家歌劇院");
     await expect(sheet).toHaveAttribute("data-sheet-state", "half");
-    await expect(page.locator("#mapSheetTitle")).toHaveText("定位查詢");
+    await expect(page.locator("#mapSheetTitle")).toHaveText("查詢位置");
   });
 });
 

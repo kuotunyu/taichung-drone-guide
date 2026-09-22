@@ -169,6 +169,7 @@ export function buildZoneHitItem(
     (timingNote ? `<p class="hit__note">${escapeHtml(timingNote)}</p>` : "") +
     sourceDetails("官方原文", `<p>${escapeHtml(properties.restrictionText)}</p>`) +
     `<p class="hit__links">${link(zoneSourceUrl, ZONE_SOURCE_LINK_TEXT)} · ${link(officialMapUrl, OFFICIAL_MAP_LINK_TEXT)}</p>` +
+    `<button type="button" class="ghost-action" data-view-map-zone="${escapeHtml(properties.id)}" aria-label="在地圖上查看 ${escapeHtml(zoneDisplayName(properties.id, properties.name))}">在地圖上查看</button>` +
     (options.pointQuery
       ? ""
       : `<button type="button" class="ghost-action" data-apply-map-zone="${escapeHtml(properties.id)}">帶入風險檢查器</button>`);
@@ -210,7 +211,8 @@ export function buildAirspaceHitItem(
     (properties.description ? sourceDetails("官方原文", `<p>${escapeHtml(properties.description)}</p>`) : "") +
     penaltyHtml +
     (options.pointQuery ? "" : '<p class="hit__note">請在地圖上點選實際起降點,比對該點全部重疊範圍。</p>') +
-    `<p class="hit__links">${link(officialMapUrl, OFFICIAL_MAP_LINK_TEXT)}</p>`;
+    `<p class="hit__links">${link(officialMapUrl, OFFICIAL_MAP_LINK_TEXT)}</p>` +
+    `<button type="button" class="ghost-action" data-view-map-airspace="${escapeHtml(properties.name)}" aria-label="在地圖上查看 ${escapeHtml(properties.name)}">在地圖上查看</button>`;
 
   return {
     kind: "airspace",
@@ -230,6 +232,7 @@ export function buildMarkerHitItem(properties: RiskPointFeature["properties"]): 
     `<p class="hit__meta">${escapeHtml(properties.district)} · ${escapeHtml(properties.category)}</p>` +
     `<p>${escapeHtml(properties.reason)}</p>` +
     `<p class="hit__meta">建議:${escapeHtml(properties.action)}</p>` +
+    `<button type="button" class="ghost-action" data-view-map-point="${escapeHtml(properties.id)}" aria-label="在地圖上查看 ${escapeHtml(properties.title)}">在地圖上查看</button>` +
     `<button type="button" class="ghost-action" data-apply-map-point="${escapeHtml(properties.id)}">帶入風險檢查器</button>`;
   return {
     kind: "marker",
