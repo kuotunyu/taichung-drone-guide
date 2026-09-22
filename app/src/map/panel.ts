@@ -318,7 +318,7 @@ const SEARCH_SOURCE_LABELS: Record<SearchResult["source"], string> = {
   landmark: "地標位置",
   district: "行政區",
   "official-zone": "官方公告",
-  nominatim: "外部地點",
+  nominatim: "外部地點 · OpenStreetMap",
 };
 
 function searchResultText(result: SearchResult): { name: string; address: string } {

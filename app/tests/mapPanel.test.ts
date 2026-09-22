@@ -418,7 +418,7 @@ describe("buildSearchResultsHtml", () => {
       { name, source: "nominatim", lon: 120.6405, lat: 24.1651 },
     ]);
     expect(html).toContain('<span class="search-result__name">秋紅谷景觀生態公園</span>');
-    expect(html).toContain('<span class="search-result__meta"><span class="search-result__source">外部地點</span><span class="search-result__address">西屯區, 臺中市</span></span>');
+    expect(html).toContain('<span class="search-result__meta"><span class="search-result__source">外部地點 · OpenStreetMap</span><span class="search-result__address">西屯區, 臺中市</span></span>');
     expect(html).toContain(`aria-label="${name}"`);
   });
 
