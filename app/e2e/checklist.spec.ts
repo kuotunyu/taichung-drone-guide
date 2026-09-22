@@ -171,3 +171,59 @@ test("只完成起飛前必要項目時不混同起飛前全項完成", async ({
   await expect(page.locator("#checklistWarning")).toContainText("起飛前必要 17/17");
   await expect(page.locator("#checklistPercentText")).toHaveText("65% 完成");
 });
+
+test("篩選保留勾選、整體進度與 CSV 全項，未完成項被勾選後移動焦點", async ({ page }) => {
+  await page.goto("/checklist");
+  const first = page.locator('[data-check-id="check-001"]');
+  await first.check();
+  await page.locator("#checklistFilter").selectOption("unfinished");
+
+  await expect(first).toBeHidden();
+  await expect(page.locator("#checklistPercentText")).toHaveText("4% 完成");
+  await expect(page.locator(".checklist-row:visible")).toHaveCount(33);
+
+  const next = page.locator('[data-check-id="check-002"]');
+  await next.focus();
+  await next.check();
+  await expect(next).toBeHidden();
+  await expect(page.locator('[data-check-id="check-003"]')).toBeFocused();
+
+  await page.locator("#checklistFilter").selectOption("required");
+  await expect(page.locator(".checklist-row:visible")).toHaveCount(22);
+  await expect(first).toBeChecked();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#exportChecklist").click();
+  const download = await downloadPromise;
+  const csv = await (await import("node:fs/promises")).readFile(await download.path()!, "utf8");
+  expect(parseCsv(csv.slice(1))).toHaveLength(35);
+});
+
+test("全部完成時未完成篩選顯示空狀態，分類跳轉可聚焦標題", async ({ page }) => {
+  await page.goto("/checklist");
+  for (const item of checklistItems) await page.locator(`[data-check-id="${item.id}"]`).check();
+  await page.locator("#checklistFilter").selectOption("unfinished");
+  await expect(page.locator("#checklistVisibleStatus")).toHaveText(/目前沒有未完成項目/);
+  await expect(page.locator("#checklistFilter")).toBeFocused();
+  await expect(page.locator('#checklistCategoryJump option[value="checklist-category-0"]')).toBeDisabled();
+
+  await page.locator("#checklistFilter").selectOption("all");
+  await expect(page.locator('#checklistCategoryJump option[value="checklist-category-0"]')).toBeEnabled();
+  await page.locator("#checklistCategoryJump").selectOption("checklist-category-1");
+  await expect(page.locator("#checklist-category-1")).toBeFocused();
+});
+
+test("官方來源連結不在核取方塊 label 內", async ({ page }) => {
+  await page.goto("/checklist");
+  const source = page.locator('.checklist-row:has([data-check-id="check-001"]) .checklist-source-link');
+  await expect(source).toHaveAttribute("href", "https://drone.caa.gov.tw/");
+  expect(await source.evaluate((link) => link.closest("label"))).toBeNull();
+});
+
+test("舊儲存中的未知項目不會減少目前清單的剩餘數", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("taichung-drone-checklist", JSON.stringify(["removed-check-id"]));
+  });
+  await page.goto("/checklist");
+  await expect(page.locator("#checklistVisibleStatus")).toHaveText("顯示 34 項，尚餘 34 項未完成。");
+});

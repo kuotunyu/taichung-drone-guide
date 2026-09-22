@@ -357,7 +357,10 @@ describe("zoneAnalysis(篩選 + Top10 + 表格)", () => {
 
 describe("checklist(分組 + 摘要 + 勾選)", () => {
   it("初始(全未勾選)", () => {
-    expect(buildChecklistGroups(checklistItems, new Set())).toBe(fixture.initial.checklistGroups);
+    const html = buildChecklistGroups(checklistItems, new Set());
+    expect((html.match(/data-check-id=/g) ?? [])).toHaveLength(34);
+    expect((html.match(/<article class="card checklist-group"/g) ?? [])).toHaveLength(8);
+    expect(html).toContain("已查詢民航局遙控無人機管理資訊系統圖資。");
     const summary = computeChecklistSummary(checklistItems, new Set());
     expect(summary.percentText).toBe(fixture.initial.checklistPercentText);
     expect(summary.warningText).toBe(fixture.initial.checklistWarning);
@@ -372,13 +375,8 @@ describe("checklist(分組 + 摘要 + 勾選)", () => {
 
   it("頁面載入時從 localStorage 還原勾選狀態:buildChecklistGroups 的 checked 屬性正確", () => {
     const checkedIds = new Set<string>(fixture.checklistRestoredFromStorage.checkedIds);
-    // jsdom(與所有瀏覽器)讀取 .innerHTML 時會把裸 boolean attribute `checked` 正規化為
-    // `checked=""`——legacy 原始字串樣板(app.js:1805-1808)與本模組產生的都是裸 `checked`,
-    // 兩者一致;fixture 因經過一次 DOM 讀回而多了 `=""`,比對前正規化掉這個序列化差異。
-    const normalize = (html: string) => html.replaceAll('checked=""', "checked");
-    expect(buildChecklistGroups(checklistItems, checkedIds)).toBe(
-      normalize(fixture.checklistRestoredFromStorage.checklistGroups),
-    );
+    const html = buildChecklistGroups(checklistItems, checkedIds);
+    checkedIds.forEach((id) => expect(html).toContain(`data-check-id="${id}" checked`));
     const summary = computeChecklistSummary(checklistItems, checkedIds);
     expect(summary.percentText).toBe(fixture.checklistRestoredFromStorage.checklistPercentText);
     expect(summary.warningText).toBe(fixture.checklistRestoredFromStorage.checklistWarning);

@@ -5,24 +5,52 @@ import type { ChecklistItem } from "../types.ts";
 import type { ChecklistSessionMeta } from "../core/checklistSession.ts";
 import { CHECKLIST_PHASE_LABELS, getChecklistPhase } from "../core/checklistPhase.ts";
 
+export type ChecklistFilter = "all" | "unfinished" | "required";
+
+export function filterChecklistItems(
+  items: ChecklistItem[],
+  checkedIds: ReadonlySet<string>,
+  filter: ChecklistFilter,
+): ChecklistItem[] {
+  if (filter === "unfinished") return items.filter((item) => !checkedIds.has(item.id));
+  if (filter === "required") return items.filter((item) => item.required);
+  return [...items];
+}
+
+const OFFICIAL_CHECKLIST_LINKS: Readonly<Record<string, { href: string; label: string }>> = {
+  "check-001": { href: "https://drone.caa.gov.tw/", label: "開啟民航局官方圖資" },
+  "check-002": {
+    href: "https://www.traffic.taichung.gov.tw/form/index.asp?Parser=2%2C7%2C523%2C52",
+    label: "開啟臺中市政府公告",
+  },
+};
+
 export function buildChecklistGroups(items: ChecklistItem[], checkedIds: Set<string>): string {
+  if (items.length === 0) {
+    return '<p class="card checklist-empty">目前沒有未完成項目；可切換為「全部」再次查看。</p>';
+  }
   const groups = groupBy(items, "category");
   return Object.keys(groups)
-    .map((category) => {
+    .map((category, groupIndex) => {
       const groupItems = groups[category] ?? [];
       const requiredCount = groupItems.filter((item) => item.required).length;
       const itemsHtml = groupItems
         .map((item) => {
           const checked = checkedIds.has(item.id) ? " checked" : "";
+          const source = OFFICIAL_CHECKLIST_LINKS[item.id];
+          const sourceLink = source
+            ? `<a class="checklist-source-link" href="${escapeHtml(source.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)}</a>`
+            : "";
           return (
+            `<div class="checklist-row" data-check-category="${escapeHtml(category)}" data-check-required="${item.required}">` +
             `<label class="checklist-item"><input type="checkbox" data-check-id="${escapeHtml(item.id)}"${checked}>` +
             `<span>${escapeHtml(item.item)}${item.required ? ' <span class="badge medium">必要</span>' : ""}` +
-            `<small>${escapeHtml(item.riskIfMissing)}</small></span></label>`
+            `<small>${escapeHtml(item.riskIfMissing)}</small></span></label>${sourceLink}</div>`
           );
         })
         .join("");
       return (
-        `<article class="card checklist-group"><h3>${escapeHtml(category)}<span class="meta-pill">必要 ${requiredCount}</span></h3>` +
+        `<article class="card checklist-group" data-check-category="${escapeHtml(category)}"><h3 id="checklist-category-${groupIndex}" tabindex="-1">${escapeHtml(category)}<span class="meta-pill">必要 ${requiredCount}</span></h3>` +
         `<div class="checklist-items">${itemsHtml}</div></article>`
       );
     })

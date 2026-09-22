@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-test("整頁高度與項目密度:新增階段進度後頁高 ≤6,050、每項仍 ≥44、整塊 label 都是命中範圍", async ({ page }) => {
+test("整頁高度與項目密度:篩選與官方連結加入後頁高 ≤6,450、每項仍 ≥44、整塊 label 都是命中範圍", async ({ page }) => {
   await page.goto("/checklist");
   await page.locator(".checklist-item").first().waitFor();
 
@@ -25,8 +25,8 @@ test("整頁高度與項目密度:新增階段進度後頁高 ≤6,050、每項�
     };
   });
   expect(metrics.count, "項目數不該因為樣式改動而變").toBe(34);
-  // W10 新增一行可見的飛行中/飛行後/總任務進度;390px 實測從舊門檻增加 31px。
-  expect(metrics.pageHeight, `頁高 ${metrics.pageHeight}`).toBeLessThanOrEqual(6050);
+  // Task 3 新增兩組具標籤的原生 select、狀態提示與兩個官方來源連結；仍守住 6,450px。
+  expect(metrics.pageHeight, `頁高 ${metrics.pageHeight}`).toBeLessThanOrEqual(6450);
   expect(metrics.min, "最矮的項目仍要 ≥44").toBeGreaterThanOrEqual(44);
   expect(metrics.max, `最高的項目 ${metrics.max}`).toBeLessThanOrEqual(120);
 
@@ -106,4 +106,17 @@ test("新檢查確認區在手機可取消並保留勾選", async ({ page }) => 
   await expect(page.locator("#resetChecklistConfirm")).toBeVisible();
   await page.locator("#cancelResetChecklist").tap();
   await expect(first.locator("input")).toBeChecked();
+});
+
+test("手機可切換未完成與必要項目且保留勾選", async ({ page }) => {
+  await page.goto("/checklist");
+  const first = page.locator('[data-check-id="check-001"]');
+  await first.check();
+  await page.locator("#checklistFilter").selectOption("unfinished");
+  await expect(first).toBeHidden();
+  await expect(page.locator(".checklist-row:visible")).toHaveCount(33);
+
+  await page.locator("#checklistFilter").selectOption("required");
+  await expect(first).toBeChecked();
+  await expect(page.locator(".checklist-row:visible")).toHaveCount(22);
 });

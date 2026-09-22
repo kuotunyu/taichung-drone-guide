@@ -11,6 +11,8 @@ import {
   buildChecklistExportRows,
   buildChecklistGroups,
   computeChecklistSummary,
+  filterChecklistItems,
+  type ChecklistFilter,
 } from "../sections/checklist.ts";
 import { renderGauge } from "../charts/renderers.ts";
 import { itemsForPhase } from "../core/checklistPhase.ts";
@@ -23,6 +25,49 @@ loadFooterSources();
 
 function renderChecklist(): void {
   setHtml("checklistGroups", buildChecklistGroups(checklistItems, state.checkedItems));
+}
+
+const filterControl = byId("checklistFilter") as HTMLSelectElement;
+const categoryJump = byId("checklistCategoryJump") as HTMLSelectElement;
+
+function populateCategoryJump(): void {
+  const categories = [...new Set(checklistItems.map((item) => item.category))];
+  categories.forEach((category, index) => categoryJump.add(new Option(category, `checklist-category-${index}`)));
+}
+
+function applyChecklistFilter(moveFocus = false): void {
+  const filter = filterControl.value as ChecklistFilter;
+  const active = document.activeElement;
+  const rows = [...document.querySelectorAll<HTMLElement>(".checklist-row")];
+  const visibleIds = new Set(filterChecklistItems(checklistItems, state.checkedItems, filter).map((item) => item.id));
+  rows.forEach((row) => {
+    const checkbox = row.querySelector<HTMLInputElement>("input[data-check-id]");
+    row.hidden = !checkbox?.dataset.checkId || !visibleIds.has(checkbox.dataset.checkId);
+  });
+  const groups = [...document.querySelectorAll<HTMLElement>(".checklist-group")];
+  groups.forEach((group) => {
+    group.hidden = !group.querySelector(".checklist-row:not([hidden])");
+  });
+  groups.forEach((group, index) => {
+    const option = categoryJump.querySelector<HTMLOptionElement>(`option[value="checklist-category-${index}"]`);
+    if (option) option.disabled = Boolean(group.hidden);
+  });
+  if (categoryJump.selectedOptions[0]?.disabled) categoryJump.value = "";
+  const visibleRows = rows.filter((row) => !row.hidden);
+  const validCheckedCount = checklistItems.filter((item) => state.checkedItems.has(item.id)).length;
+  setText(
+    "checklistVisibleStatus",
+    visibleRows.length
+      ? `顯示 ${visibleRows.length} 項，尚餘 ${checklistItems.length - validCheckedCount} 項未完成。`
+      : "目前沒有未完成項目；可切換為「全部」再次查看。",
+  );
+  const activeRow = active instanceof HTMLElement ? active.closest<HTMLElement>(".checklist-row") : null;
+  if (moveFocus && activeRow?.hidden) {
+    const activeIndex = rows.indexOf(activeRow);
+    const nextRow = rows.slice(activeIndex + 1).find((row) => !row.hidden) ?? visibleRows[0];
+    nextRow?.querySelector<HTMLInputElement>("input[data-check-id]")?.focus();
+    if (!visibleRows.length) filterControl.focus();
+  }
 }
 
 function renderSummary(): void {
@@ -71,6 +116,16 @@ byId("checklistGroups").addEventListener("change", (event) => {
   else state.checkedItems.delete(id);
   saveChecklist(state);
   renderSummary();
+  applyChecklistFilter(true);
+});
+
+filterControl.addEventListener("change", () => applyChecklistFilter(true));
+
+categoryJump.addEventListener("change", () => {
+  if (!categoryJump.value) return;
+  const heading = document.getElementById(categoryJump.value);
+  heading?.scrollIntoView({ block: "start" });
+  heading?.focus({ preventScroll: true });
 });
 
 byId("resetChecklist").addEventListener("click", () => {
@@ -88,6 +143,7 @@ byId("confirmResetChecklist").addEventListener("click", () => {
   (byId("resetChecklistConfirm") as HTMLElement).hidden = true;
   renderChecklist();
   renderSummary();
+  applyChecklistFilter();
   byId("resetChecklist").focus();
 });
 
@@ -100,4 +156,6 @@ byId("exportChecklist").addEventListener("click", () => {
 });
 
 renderChecklist();
+populateCategoryJump();
 renderSummary();
+applyChecklistFilter();

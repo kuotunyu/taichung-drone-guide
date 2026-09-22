@@ -500,6 +500,43 @@ tbody tr:hover {
   gap: 12px;
 }
 
+.checklist-row {
+  display: grid;
+  gap: 6px;
+}
+
+.checklist-row[hidden],
+.checklist-group[hidden] {
+  display: none;
+}
+
+.checklist-source-link {
+  justify-self: start;
+  margin-inline-start: 41px;
+}
+
+.checklist-controls {
+  display: grid;
+  grid-template-columns: max-content minmax(160px, 1fr) max-content minmax(160px, 1fr);
+  gap: 10px 14px;
+  align-items: center;
+}
+
+.checklist-controls p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+@media (max-width: 820px) {
+  .checklist-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .checklist-source-link {
+    margin-inline-start: 34px;
+  }
+}
+
 .checklist-item {
   display: grid;
   grid-template-columns: 28px 1fr;

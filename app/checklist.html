@@ -68,7 +68,20 @@
           </div>
           <div class="card">
             <p id="checklistSessionTime">尚未開始檢查</p>
-            <p>勾選只代表自我檢查紀錄,換地點或換日期應重新確認.</p>
+            <p>此清單未綁定地點，換地點請開始新的檢查。換日期也應重新確認。</p>
+          </div>
+          <div class="card checklist-controls">
+            <label for="checklistFilter">顯示項目</label>
+            <select id="checklistFilter">
+              <option value="all">全部</option>
+              <option value="unfinished">只看未完成</option>
+              <option value="required">只看必要項目</option>
+            </select>
+            <label for="checklistCategoryJump">跳到分類</label>
+            <select id="checklistCategoryJump">
+              <option value="">選擇分類</option>
+            </select>
+            <p id="checklistVisibleStatus" role="status" aria-live="polite">顯示全部項目</p>
           </div>
           <div class="checklist-groups" id="checklistGroups"></div>
         </div>
