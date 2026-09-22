@@ -20,11 +20,11 @@
 |---|---|
 | 正式網址 | https://taichung-drone-guide.pages.dev |
 | 託管 | Cloudflare Pages 專案 `taichung-drone-guide`(Direct Upload),production branch `master` |
-| 目前正式部署 | `683ad8be-b713-4884-b47f-91f5fa157677`,2026-09-22,來源 commit `71b33d5` |
+| 目前正式部署 | `683ad8be-b713-4884-b47f-91f5fa157677`,2026-09-22,來源 commit `3bff556`(Cloudflare 後台顯示改寫歷史前的代號 `71b33d5`) |
 | 固定版本網址 | https://683ad8be.taichung-drone-guide.pages.dev/ |
-| 可回復的前一版 | `1338c036-184d-4a86-926a-aad37d013b98`(來源 `8d312c5`,同日首批部署,缺舊 PWA 自動更新修補);再前一版 `8ab268a3-7d4b-405f-bb55-ca26161ba721`(來源 `6ca17a7`) |
+| 可回復的前一版 | `1338c036-184d-4a86-926a-aad37d013b98`(來源 `89cc59f`,後台為 `8d312c5`,同日首批部署,缺舊 PWA 自動更新修補);再前一版 `8ab268a3-7d4b-405f-bb55-ca26161ba721`(來源 `85513ef`,後台為 `6ca17a7`) |
 
-`71b33d5` 之後的 commit 只有文件整理,`app/`、`pipeline/`、`legacy/` 的程式與資料與線上版相同。
+`3bff556` 之後只改了文件、程式註解與測試,並把一個未使用的範本圖示移出 PWA 預快取(下次部署才生效);功能與資料與線上版相同。
 出現重大回歸時,在 Cloudflare Pages 後台該專案的 Deployments 找到要回復的部署,選 Rollback。
 
 發布當時(2026-09-22)的驗證:`npm run verify` 7 道關卡全過、E2E 282/282;PWA 3/3;
