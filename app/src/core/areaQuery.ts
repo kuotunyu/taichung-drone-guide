@@ -29,12 +29,13 @@ type Bounds = [number, number, number, number];
 function assertCircle(circleSelection: CircleSelection): void {
   const [lon, lat] = circleSelection.center;
   if (!Number.isFinite(lon) || !Number.isFinite(lat)) throw new RangeError("Circle center must be finite");
-  if (lon < 120.4 || lon > 121.5 || lat < 23.9 || lat > 24.5) {
-    throw new RangeError("Circle center must be within the supported Taichung service extent");
-  }
+  if (lon < -180 || lon > 180 || lat < -90 || lat > 90) throw new RangeError("Circle center is outside valid longitude/latitude bounds");
   if (!Number.isFinite(circleSelection.radiusM) || circleSelection.radiusM < 1 || circleSelection.radiusM > 10_000) {
     throw new RangeError("Circle radius must be between 1 and 10000 meters");
   }
+  const angularRadiusDegrees = circleSelection.radiusM / 111_195;
+  if (180 - Math.abs(lon) <= angularRadiusDegrees) throw new RangeError("Circle cannot cross the GeoJSON antimeridian");
+  if (90 - Math.abs(lat) <= angularRadiusDegrees) throw new RangeError("Circle cannot cross a geographic pole");
 }
 
 function ringsOf(feature: PolygonalFeature): Position[][] {
@@ -101,9 +102,9 @@ function intersecting<T extends PolygonalFeature>(
 }
 
 /**
- * This local service accepts centers in the Taichung delivery extent only, so
- * polar and antimeridian GeoJSON ambiguities are rejected. Turf constructs the
- * polygon on a spherical Earth model. The 720-step chord
+ * Circles that cross a pole or the antimeridian are rejected because ordinary
+ * Polygon coordinates are ambiguous there. Turf constructs the polygon on a
+ * spherical Earth model. The 720-step chord
  * approximation deviates radially by at most r*(1-cos(pi/720)), under 0.10 m
  * at the accepted 10 km maximum. Source geometry accuracy is separate from
  * that approximation; near-boundary decisions must be checked on official maps.
