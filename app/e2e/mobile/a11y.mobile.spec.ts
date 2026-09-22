@@ -29,6 +29,9 @@ test("「⋯」開著(下拉與等級群組搬進來):無 critical/serious 違�
   await waitForAppReady(page);
   await page.locator(".map-toolbar__more > summary").tap();
   await expect(page.locator(".map-toolbar__menu #mapZoneSelect")).toBeVisible();
+  const modes = await page.locator(".map-query-modes").boundingBox();
+  const menu = await page.locator(".map-toolbar__menu").boundingBox();
+  expect(menu!.y, "更多選單不能遮住查詢模式的觸控範圍").toBeGreaterThanOrEqual(modes!.y + modes!.height);
   expect(await seriousViolations(page, { tags: TAGS }), "淺色").toEqual([]);
   // 計畫 25 Task 1 起,點面板外(主題鈕在頁首)會把面板關掉——要掃「深色 + 面板開著」就得重新打開
   await page.locator("#themeToggle").tap();

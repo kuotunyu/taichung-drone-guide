@@ -1158,7 +1158,9 @@ html {
   }
   /* 812×375 橫向:選單約 300px 高會被舞台的 overflow: hidden 裁掉,「重設視角」點不到 */
   .map-toolbar__menu {
-    max-height: calc(100svh - var(--header-h) - 76px);
+    /* Keep the menu below the query modes, with scrolling room in landscape. */
+    top: calc(100% + 64px);
+    max-height: calc(100svh - var(--header-h) - 132px);
     overflow: auto;
   }
   .map-toolbar__menu button,

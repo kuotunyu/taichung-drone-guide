@@ -67,13 +67,20 @@ test("manual drag during sheet collapse cancels pending navigation", async ({ pa
   await page.locator("#mapDetailPanel").evaluate(async element => { await Promise.all(element.getAnimations().map(animation => animation.finished)); });
   const before = await page.evaluate(() => (window as unknown as { __taichungMap: LibreMap }).__taichungMap.getCenter().lng);
   const canvas = await page.locator(".maplibregl-canvas").boundingBox();
+  const modes = await page.locator(".map-query-modes").boundingBox();
   const x = canvas!.x + 100;
-  const y = canvas!.y + 100;
+  const y = modes!.y + modes!.height + 32;
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.classList.contains("maplibregl-canvas"), { x, y })).toBe(true);
+  await page.evaluate(() => {
+    const map = (window as unknown as { __taichungMap: LibreMap }).__taichungMap;
+    map.once("dragstart", () => document.querySelector("#map")!.setAttribute("data-test-drag-started", "true"));
+  });
   await page.mouse.move(x, y);
   await page.evaluate(() => document.querySelector<HTMLButtonElement>('[data-map-view="mountain"]')!.click());
   await page.mouse.down();
   await page.mouse.move(x + 80, y + 40, { steps: 8 });
   await page.mouse.up();
+  await expect(page.locator("#map")).toHaveAttribute("data-test-drag-started", "true");
   await page.waitForFunction(() => {
     const map = (window as unknown as { __taichungMap: LibreMap }).__taichungMap;
     const sheet = document.querySelector("#mapDetailPanel")!;
