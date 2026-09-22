@@ -4,6 +4,64 @@
 // 刻意不斷言底圖磚:OpenFreeMap 走 runtime cache(瀏覽過才有),離線是否有圖取決於
 // 首次載入時看過哪些範圍,不是穩定可斷言的行為(見 vite.config.ts runtimeCaching 註解)。
 import { expect, test } from "@playwright/test";
+import { createServer } from "node:http";
+
+test("新版 worker 接管已開啟的舊版頁面，不必關閉全部分頁", async ({ page, request }) => {
+  let release = false;
+  const legacyWorker = `
+    self.addEventListener('install', () => self.skipWaiting());
+    self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+    self.addEventListener('fetch', e => {
+      if (e.request.mode === 'navigate') e.respondWith(new Response('<h1>legacy shell</h1>', {headers: {'content-type': 'text/html'}}));
+    });
+  `;
+  // 同一個獨立origin先安裝舊worker，再提供真正dist worker；不依賴線上部署。
+  const server = createServer(async (req, res) => {
+    try {
+      if (!release && req.url === "/sw.js") {
+        res.writeHead(200, { "content-type": "application/javascript", "cache-control": "no-store" });
+        res.end(legacyWorker);
+        return;
+      }
+      const response = await request.get(`http://localhost:4190${req.url ?? "/"}`);
+      res.writeHead(response.status(), {
+        "content-type": response.headers()["content-type"] ?? "application/octet-stream",
+        "cache-control": "no-store",
+      });
+      res.end(await response.body());
+    } catch {
+      res.writeHead(502);
+      res.end();
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Missing test server address");
+  try {
+    await page.goto(`http://127.0.0.1:${address.port}/`);
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "legacy shell" })).toBeVisible();
+    release = true;
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (!registration) throw new Error("Missing legacy registration");
+      const previous = navigator.serviceWorker.controller;
+      (window as Window & { releaseActivated?: boolean }).releaseActivated = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        (window as Window & { releaseActivated?: boolean }).releaseActivated = navigator.serviceWorker.controller !== previous;
+      });
+      await registration.update();
+    });
+    await expect.poll(() => page.evaluate(() => (window as Window & { releaseActivated?: boolean }).releaseActivated)).toBe(true);
+    await page.reload();
+    await expect(page.locator("#areaMode")).toBeVisible();
+    await expect(page.locator("#mapDataStatus")).toContainText("正式官方資料");
+  } finally {
+    await page.close();
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
 
 test("斷網 reload 後 app shell 與官方資料仍可用", async ({ page, context }) => {
   await page.goto("/");

@@ -51,6 +51,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // injectRegister:false 時插件不會替 autoUpdate 設這兩項。
+        // 明確接管，避免新 worker 永遠 waiting、既有使用者持續看到舊版。
+        skipWaiting: true,
+        clientsClaim: true,
         // app shell + 自有的 GeoJSON/JSON 資料檔全部預快取(build 時就下載好,保證離線可用,
         // 對應 PROJECT_RECOVERY_PLAN A12「斷網情況下地圖與資料仍可載入」,
         // 已歸檔為 docs/history/2026-07-03-PROJECT_RECOVERY_PLAN.md)。
