@@ -132,6 +132,40 @@ function withRowCellMarkup(legacyHtml: string, columns: CsvColumn[]): string {
     .join("</tr>");
 }
 
+interface ChecklistRenderedItem {
+  id: string;
+  category: string;
+  item: string;
+  riskIfMissing: string;
+  required: boolean;
+  checked: boolean;
+}
+
+/**
+ * 比較使用者實際讀到與操作到的清單語意，而非 Task 3 新增的 wrapper/class。
+ * legacy fixture 是獨立保存的完整期望值，可保護 34 項文字、分類、必要狀態、順序與勾選狀態。
+ */
+function checklistRenderedItems(html: string): ChecklistRenderedItem[] {
+  const root = document.createElement("div");
+  root.innerHTML = html;
+  return [...root.querySelectorAll<HTMLInputElement>('input[type="checkbox"][data-check-id]')].map((input) => {
+    const label = input.closest("label");
+    const group = input.closest(".checklist-group");
+    const content = label?.querySelector<HTMLElement>(":scope > span");
+    const itemOnly = content?.cloneNode(true) as HTMLElement | undefined;
+    itemOnly?.querySelector(".badge")?.remove();
+    itemOnly?.querySelector("small")?.remove();
+    return {
+      id: input.dataset.checkId ?? "",
+      category: group?.querySelector("h3")?.childNodes[0]?.textContent?.trim() ?? "",
+      item: itemOnly?.textContent?.trim() ?? "",
+      riskIfMissing: content?.querySelector("small")?.textContent?.trim() ?? "",
+      required: Boolean(content?.querySelector(".badge.medium")),
+      checked: input.checked,
+    };
+  });
+}
+
 /**
  * KPI 六張卡中,第 2 張(官方禁限區)的標籤與數值已改為 manifest 驅動,
  * 不可能再與 legacy fixture 逐字相同;其餘 5 張仍是保真移植,必須完全一致。
@@ -356,11 +390,9 @@ describe("zoneAnalysis(篩選 + Top10 + 表格)", () => {
 });
 
 describe("checklist(分組 + 摘要 + 勾選)", () => {
-  it("初始(全未勾選)", () => {
+  it("初始完整保留 34 項文字、分類、必要狀態、順序且全未勾選", () => {
     const html = buildChecklistGroups(checklistItems, new Set());
-    expect((html.match(/data-check-id=/g) ?? [])).toHaveLength(34);
-    expect((html.match(/<article class="card checklist-group"/g) ?? [])).toHaveLength(8);
-    expect(html).toContain("已查詢民航局遙控無人機管理資訊系統圖資。");
+    expect(checklistRenderedItems(html)).toEqual(checklistRenderedItems(fixture.initial.checklistGroups));
     const summary = computeChecklistSummary(checklistItems, new Set());
     expect(summary.percentText).toBe(fixture.initial.checklistPercentText);
     expect(summary.warningText).toBe(fixture.initial.checklistWarning);
@@ -376,7 +408,9 @@ describe("checklist(分組 + 摘要 + 勾選)", () => {
   it("頁面載入時從 localStorage 還原勾選狀態:buildChecklistGroups 的 checked 屬性正確", () => {
     const checkedIds = new Set<string>(fixture.checklistRestoredFromStorage.checkedIds);
     const html = buildChecklistGroups(checklistItems, checkedIds);
-    checkedIds.forEach((id) => expect(html).toContain(`data-check-id="${id}" checked`));
+    expect(checklistRenderedItems(html)).toEqual(
+      checklistRenderedItems(fixture.checklistRestoredFromStorage.checklistGroups),
+    );
     const summary = computeChecklistSummary(checklistItems, checkedIds);
     expect(summary.percentText).toBe(fixture.checklistRestoredFromStorage.checklistPercentText);
     expect(summary.warningText).toBe(fixture.checklistRestoredFromStorage.checklistWarning);
