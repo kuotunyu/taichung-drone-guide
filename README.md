@@ -46,7 +46,7 @@
 - 要接手開發 → [專案總覽](docs/ROADMAP.md)，再看 [維護手冊](docs/MAINTENANCE.md)(環境、規則、驗證、備份)
 - 官方換公告要更新資料 → `docs/RUNBOOK-資料換期.md`
 - 想知道現況 → [專案總覽](docs/ROADMAP.md)；想查驗收證據 → [驗收索引](docs/ACCEPTANCE.md)(歷史全文另行封存)
-- 自選點位與畫圈功能 → [本輪施工與實測紀錄](docs/point-circle-query-2026-09-22/README.md)（已於 2026-09-22 上線）
+- 自選點位與畫圈功能 → [本輪施工與實測紀錄（已封存）](docs/workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/point-circle-query-2026-09-22/README.md`）（已於 2026-09-22 上線）
 - 前端的技術細節 → `app/README.md`
 
 ## `legacy/` 是什麼,為什麼不刪

@@ -17,7 +17,7 @@
 
 **目前開發入口：本主資料夾 master。** 2026-09-23已快轉合併完整整合歷史，保留桌面原有文件整理，補回 Word／操作證據與唯一審查資料。各歷史文件中的「尚未部署」「隔離分支」描述當時狀態；不代表目前仍未合併。最新本機驗證見 [整合紀錄](workspace-consolidation-2026-09-23/README.md)。
 
-功能細節：[點位與圈選](point-circle-query-2026-09-22/README.md)、[首次造訪改善](usability-review-2026-09-22/first-visit-implementation.md)、[第三輪整合](usability-implementation-2026-09-22/README.md)。
+功能細節：[點位與圈選（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/point-circle-query-2026-09-22/README.md`）、[首次造訪改善（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/usability-review-2026-09-22/first-visit-implementation.md`）、[第三輪整合（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/usability-implementation-2026-09-22/README.md`）。
 
 目前新增待修：手機面板收合時，搜尋取代預設視角的 E2E 有間歇性失敗（完整 280/282、視角組重跑 12/13）；根因尚未確認，詳見上述整合紀錄。PWA 3/3 通過。本輪未部署。
 
@@ -76,10 +76,10 @@ CAA 依本地抓取日判為 16 天，屬腳本可接受鮮度，沒有逐圖徵
 
 | 項目 | 狀態 / 下一步 |
 |---|---|
-| iPhone Safari 真機 | A11 / A12 待驗：鍵盤、網址列伸縮、旋轉、字體放大、雙指操作、VoiceOver；見 [第二輪驗收](mobile-usability-review-2026-09-12/05_第二輪_A01-A12_驗收結果.md) |
+| iPhone Safari 真機 | A11 / A12 待驗：鍵盤、網址列伸縮、旋轉、字體放大、雙指操作、VoiceOver；見 [第二輪驗收（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/mobile-usability-review-2026-09-12/05_第二輪_A01-A12_驗收結果.md`） |
 | 本機開發環境與測試基線 | 已回歸主資料夾；最新整套驗證見 [整合紀錄](workspace-consolidation-2026-09-23/README.md) |
 | 官方資料時效 | 2026-09-21 腳本檢查通過，CAA 限於抓取日鮮度；飛行前仍需核對有效公告 |
-| 來源待核對卡片 | 隱私、天氣、緊急處置、飛行紀錄；見 [逐卡來源研究](usability-review-2026-09-21-v2/04_法規來源核對紀錄.md) |
+| 來源待核對卡片 | 隱私、天氣、緊急處置、飛行紀錄；見 [逐卡來源研究（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/usability-review-2026-09-21-v2/04_法規來源核對紀錄.md`） |
 | 行動版效能 | 歷史評估主要瓶頸為 MapLibre；已有停止追加優化的決定，需新量測才重啟 |
 | 深色底圖 | 控制項 / 圖層有深色樣式，底圖仍為亮色；既有取捨 |
 | 依賴稽核 | MapLibre已升6.4.1，2026-09-22正式依賴稽核0項；2026-09-23 npm ci仍回報開發依賴12項（4 moderate、8 high），另案處理，不在本次檔案整合強制升級 |
@@ -88,9 +88,9 @@ CAA 依本地抓取日判為 16 天，屬腳本可接受鮮度，沒有逐圖徵
 ## 5. 歷史與計畫索引
 
 - [驗收索引](ACCEPTANCE.md)：最近已記錄的驗收與原始證據入口。
-- [2026-09 路線圖封存](history/ROADMAP-2026-09.md)：原第 4 節問題證據、第 5 節逐計畫成果、備份紀錄與事故詳情。
-- [計畫目錄](superpowers/plans/) / [設計規格](superpowers/specs/)：歷史計畫不是新的施工授權；讀完完成紀錄再判斷。
-- [2026-09-08 review](usability-review-2026-09-08/) / [2026-09-10 review](usability-review-2026-09-10/) / [手機 review](mobile-usability-review-2026-09-12/)：保留操作證據及當時版本判定。
+- [2026-09 路線圖封存（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/history/ROADMAP-2026-09.md`）：原第 4 節問題證據、第 5 節逐計畫成果、備份紀錄與事故詳情。
+- [計畫目錄（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/superpowers/plans`） / [設計規格（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/superpowers/specs`）：歷史計畫不是新的施工授權；讀完完成紀錄再判斷。
+- [2026-09-08 review（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/usability-review-2026-09-08`） / [2026-09-10 review（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/usability-review-2026-09-10`） / [手機 review（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/mobile-usability-review-2026-09-12`）：保留操作證據及當時版本判定。
 
 ## 6. 全域規則
 
@@ -113,4 +113,4 @@ CAA 依本地抓取日判為 16 天，屬腳本可接受鮮度，沒有逐圖徵
 
 README 是入口；ROADMAP 是現況；MAINTENANCE 是操作與規則；ACCEPTANCE 是證據索引；
 app/README 是架構；資料換期 RUNBOOK 是更新流程；history 與日期目錄保存當時紀錄。
-本次整理明細見 [檔案整理紀錄](history/2026-09-20-file-cleanup.md)。
+本次整理明細見 [檔案整理紀錄（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/history/2026-09-20-file-cleanup.md`）。

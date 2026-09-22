@@ -195,7 +195,7 @@ MVP(A0–A9)完成後追加的三項效果升級,設計上與核心功能解耦,
   app shell 與**我們自己的官方 GeoJSON 資料全部預先快取**,斷網也能查資料、算風險分數。
   底圖圖磚（OpenFreeMap/Terrarium 屬第三方資源）改用「瀏覽過的範圍離線可用」的機會性快取,
   沒有做成完整的離線地圖包(原計畫的 PMTiles 方案)——理由與細節見
-  [2026-07 驗收紀錄](../docs/history/ACCEPTANCE-2026-07.md) A12 節。
+  [2026-07 驗收紀錄（已封存）](../docs/workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/history/ACCEPTANCE-2026-07.md`） A12 節。
 
 ## 技術決策摘要
 

@@ -1,7 +1,7 @@
 # 維護手冊
 
 2026-09-23 更新：主資料夾 master 已整合最新發布版；本手冊最初於 2026-09-20 整合自原 ROADMAP。
-現況看 [ROADMAP](ROADMAP.md)，歷史事故全文看 [原路線圖第 6 節](history/ROADMAP-2026-09.md)。
+現況看 [ROADMAP](ROADMAP.md)，歷史事故全文看 [原路線圖第 6 節（已封存）](workspace-consolidation-2026-09-23/README.md#歷史封存查閱)（封存內 `docs/history/ROADMAP-2026-09.md`）。
 
 ## 環境
 
