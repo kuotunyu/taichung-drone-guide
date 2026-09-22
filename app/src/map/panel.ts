@@ -358,10 +358,11 @@ export function buildSearchResultsHtml(query: string, results: SearchResult[]): 
     results
       .map((result, index) => {
         const text = searchResultText(result);
-        const source = `<span class="search-result__source">${escapeHtml(SEARCH_SOURCE_LABELS[result.source])}</span>`;
+        const sourceLabel = SEARCH_SOURCE_LABELS[result.source];
+        const source = `<span class="search-result__source">${escapeHtml(sourceLabel)}</span>`;
         const address = text.address ? `<span class="search-result__address">${escapeHtml(text.address)}</span>` : "";
         return (
-          `<li><button type="button" class="ghost-action search-result" data-search-result-index="${index}" aria-label="${escapeHtml(result.name)}">` +
+          `<li><button type="button" class="ghost-action search-result" data-search-result-index="${index}" aria-label="${escapeHtml(`${result.name} · ${sourceLabel}`)}">` +
           `<span class="search-result__name">${escapeHtml(text.name)}</span>` +
           `<span class="search-result__meta">${source}${address}</span>` +
           "</button></li>"

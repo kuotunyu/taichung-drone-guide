@@ -419,7 +419,7 @@ describe("buildSearchResultsHtml", () => {
     ]);
     expect(html).toContain('<span class="search-result__name">秋紅谷景觀生態公園</span>');
     expect(html).toContain('<span class="search-result__meta"><span class="search-result__source">外部地點 · OpenStreetMap</span><span class="search-result__address">西屯區, 臺中市</span></span>');
-    expect(html).toContain(`aria-label="${name}"`);
+    expect(html).toContain(`aria-label="${name} · 外部地點 · OpenStreetMap"`);
   });
 
   it("官方場域結果顯示市府來源標籤", () => {
@@ -434,6 +434,7 @@ describe("buildSearchResultsHtml", () => {
     ]);
     expect(html).toContain("官方公告");
     expect(html).toContain("中303 大甲淨水廠");
+    expect(html).toContain('aria-label="中303 大甲淨水廠 · 官方公告"');
   });
 
   it("HTML escape 查詢字串與結果名稱防 XSS", () => {

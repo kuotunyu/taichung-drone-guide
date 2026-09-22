@@ -128,7 +128,10 @@ export function zoneKeyFact(properties: OfficialZoneFeature["properties"]): stri
 
 export function airspaceKeyFact(properties: CaaAirspaceFeature["properties"]): string {
   if (properties.severity === "prohibited") return "禁止飛航";
-  return airspaceMentions200Feet(properties) ? "高度限制:200 呎以上禁止" : "高度限制";
+  if (properties.severity === "altitude") {
+    return airspaceMentions200Feet(properties) ? "高度限制:200 呎以上禁止" : "高度限制";
+  }
+  return properties.category.trim() || "請查閱官方條件";
 }
 
 function airspaceMentions200Feet(properties: CaaAirspaceFeature["properties"]): boolean {

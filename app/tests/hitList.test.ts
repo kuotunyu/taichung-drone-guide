@@ -99,6 +99,17 @@ describe("關鍵事實取值規則(只用資料裡有的東西)", () => {
     expect(airspaceKeyFact({ ...airspace, severity: "prohibited" })).toBe("禁止飛航");
     expect(airspaceKeyFact(airspace)).not.toMatch(/罰款|萬/);
   });
+  it("民航局 other 類別保留中性分類,即使原文提到 200 呎也不推論成高度限制", () => {
+    const other = {
+      ...airspace,
+      name: "測試公告範圍",
+      category: "其他公告範圍",
+      description: "請查閱官方條件；附件提到 200 呎參考線",
+      severity: "other",
+    } as CaaAirspaceFeature["properties"];
+    expect(airspaceKeyFact(other)).toBe("其他公告範圍");
+    expect(airspaceKeyFact(other)).not.toMatch(/高度限制|200 呎以上禁止/);
+  });
 });
 
 describe("build*HitItem", () => {

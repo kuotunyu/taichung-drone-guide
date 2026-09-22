@@ -75,7 +75,7 @@ describe("point query panel", () => {
     expect(document.querySelectorAll("[data-apply-map-zone]")).toHaveLength(0);
     expect(document.body.textContent).toContain(conditional.properties.restrictionText);
     expect(document.body.textContent).toContain("黃區");
-    expect(document.body.textContent).toContain("限高");
+    expect(document.body.textContent).toContain("高度限制:200 呎以上禁止");
     expect(html).toContain("在地圖上查看");
     expect(html).not.toMatch(/可以飛|合法|全面禁飛/);
   });
