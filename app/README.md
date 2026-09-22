@@ -35,9 +35,7 @@
 
 執行版本依 `app/.nvmrc` 與 `pipeline/.python-version`；換機與安裝步驟集中於 [維護手冊](../docs/MAINTENANCE.md)。
 
-> 只是想看網站的話,線上版在 https://taichung-drone-guide.pages.dev;
-> 要在本機跑開發伺服器(改程式時才需要),雙擊專案根目錄的 `啟動本機開發伺服器.bat`
-> 即可,詳見根目錄的 [README](../README.md#在自己電腦上開發)。以下是給會用終端機的人看的指令版本。
+> 只是想看網站的話,線上版在 https://taichung-drone-guide.pages.dev。
 
 ```bash
 cd app
@@ -209,7 +207,7 @@ MVP(A0–A9)完成後追加的三項效果升級,設計上與核心功能解耦,
   正確性是成熟函式庫的強項,值得用一個小型、單一用途的套件換取正確性保證。
 - **zod 做 runtime schema 驗證**:GeoJSON 資料檔是前端與 Python pipeline 之間唯一的介面契約,
   用 zod 在載入時驗證形狀,任何一邊的資料格式跑掉都會立刻報錯,而不是讓錯誤資料悄悄流入 UI。
-- **使用本機 Git**:分支為 `master`，尚未設定 remote；關卡在本機執行，異地備份用 git bundle。操作見 [維護手冊](../docs/MAINTENANCE.md)。
+- **沒有 CI**:只用 `master` 一條分支；關卡在本機執行（見下方〈關卡與部署〉）。
 - **Workbox runtime caching 而非 PMTiles 離線包**:第三方底圖圖磚用機會性快取換取「不用自建
   區域圖磚封裝 pipeline」的簡單性,細節見〈v1.1 效果升級〉。
 

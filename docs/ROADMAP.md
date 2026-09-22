@@ -12,7 +12,7 @@
 - 圈選:設定圓心與半徑 → 分析整個圓 → 查看相交公告;不把圓心當成整片範圍的結果。
 - 官方限制與教學分數分開;未命中與低分不代表飛行許可。
 
-開發一律在本資料夾的 `master` 分支進行,尚未設定 Git remote。
+原始碼在 GitHub [kuotunyu/taichung-drone-guide](https://github.com/kuotunyu/taichung-drone-guide),只用 `master` 一條分支。
 
 ## 1. 正式版
 
@@ -79,7 +79,7 @@ Workbox `skipWaiting` / `clientsClaim` 設定。
 | 日期 | 範圍 | 結果 |
 |---|---|---|
 | 2026-09-23 | 整合回 master 後完整 `npm run verify`(Node 22.23.2) | 型別、lint、Vitest、pytest、build 通過;E2E 280/282,失敗的 2 項即上表的視角問題;PWA 3/3 |
-| 2026-09-23 | 文件整頓後完整 `npm run verify`(Node 24.20.0) | 型別、lint、Vitest、pytest、build 通過;E2E 281/282,失敗的 1 項是上表的視角問題(no-preference);PWA 未跑。失敗證據:備份資料夾內 `E2E視角失敗證據-20260923.zip` |
+| 2026-09-23 | 文件整頓後完整 `npm run verify`(Node 24.20.0) | 型別、lint、Vitest、pytest、build 通過;E2E 281/282,失敗的 1 項是上表的視角問題(no-preference);PWA 未跑。失敗證據另存於維護者本機 |
 
 每次驗證後更新這張表,只留最近幾筆,並寫明日期、Node 版本與沒有跑的項目。
 

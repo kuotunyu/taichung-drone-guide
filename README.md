@@ -1,74 +1,59 @@
 # 臺中無人機飛行指南與風險檢查工具
 
-把臺中市政府公告的無人機禁限飛區 PDF 解析成地圖,查詢自選點位或圈選飛行範圍涉及哪些公告。
-另含交通部民航局的機場周邊與限航空域。
+將臺中市政府公告的無人機禁限飛區 PDF 解析為 GeoJSON，在地圖上查詢點位或圈選範圍涉及哪些公告，並納入交通部民航局的機場周邊與限航空域。
 
-**網站(直接打開就好,手機也可以)**:https://taichung-drone-guide.pages.dev
-(部署在 Cloudflare Pages)
+**網站**：https://taichung-drone-guide.pages.dev
 
-網站有五頁,從頁首的導覽列切換(手機按頁首「選單」):
+> 本工具只比對座標與官方公告範圍，**不判定能否飛行或是否合法**。臨時管制、演習與活動管制、土地所有權人規定，以及高度、距離、操作證等規定不在比對範圍內。飛行前請以民航局與臺中市政府最新公告為準。
 
-| 網址 | 內容 |
+## 功能
+
+- **地圖查詢**：搜尋、GPS 定位或點選地圖，列出該點所有相交的市府公告與民航局空域
+- **圈選範圍**：設定圓心與半徑，分析整個範圍涉及的公告
+- **飛行前工具**：風險檢查器、法規懶人包、checklist、安全知識測驗、可匯出 CSV 的資料表
+- **PWA**：可安裝、離線可查
+
+## 技術
+
+| | |
 |---|---|
-| `/` | 地圖查詢(主角)、飛行風險檢查器、臺中風險場域分析、情境範例、自動洞察、專題結論 |
-| `/rules` | 法規懶人包與無人機重量級距比較圖 |
-| `/checklist` | 飛行前 checklist(勾選狀態存在瀏覽器,可匯出 CSV) |
-| `/quiz` | 安全知識測驗 |
-| `/tables` | 法規提醒 / 風險場域 / 情境範例三份資料表,可搜尋排序與匯出 |
+| 前端 | Vite、TypeScript（strict）、MapLibre GL JS、Turf.js、Zod、vite-plugin-pwa |
+| 底圖 | OpenFreeMap／OpenStreetMap |
+| 資料處理 | Python 3.9：官方 PDF → 解析 → 驗證 → 簡化 → GeoJSON 與 manifest |
+| 測試 | Vitest、Playwright（桌機與手機、axe a11y）、pytest |
+| 部署 | Cloudflare Pages（Wrangler Direct Upload） |
 
-> 這個工具**不會**告訴你「可以飛」或「合法」,只比對你選的座標或圓形範圍與官方公告範圍,
-> 並附上官方查詢連結。臨時管制、演習期間公告、活動性管制、土地所有權人另訂的規定,
-> 以及各項飛行高度、距離與操作證規定,都不在比對範圍內。
+靜態網站，沒有後端、資料庫或帳號系統。
 
-## 開網站與分享
+## 資料來源
 
-- **傳給別人看,傳 https://taichung-drone-guide.pages.dev**。對方不用登入或安裝任何東西。
-- **不要傳 `http://localhost:…`**,那是本機開發版,只有你的電腦打得開。
-- **不要傳 `a1b2c3d4.taichung-drone-guide.pages.dev` 這種前面多一串英數字的網址**。它固定停在某一次部署,
-  之後的更新不會出現。每次部署(包含正式部署)都會印出這種網址,那是正常的,不代表部署失敗;
-  正式站有沒有更新,要看沒有前綴的那個網址。
-- **更新後還看到舊版面**:按一次 `Ctrl+Shift+R` 強制重新整理。網站會離線快取自己。
-- 忘記網址:Cloudflare 後台 → Workers & Pages → `taichung-drone-guide`,或在 `app/` 執行 `npx wrangler pages project list`。
+- 臺中市政府交通局：遙控無人機禁止或限制飛航區域公告
+- 交通部民用航空局：無人機空域圖資（dronegis）
+- 內政部國土測繪中心：鄉鎮市區界線（政府資料開放授權條款第 1 版）
 
-## 在自己電腦上開發
+版次與處數以 [`zones-manifest.json`](app/public/data/zones-manifest.json) 為準；各期解析驗證與對帳紀錄見 [`pipeline/data/processed/`](pipeline/data/processed/)。
 
-只有要**改程式**或**看還沒部署的修改**時才需要。先安裝 Node.js 22(版本見 `app/.nvmrc`)。
+## 本機開發
 
-**最簡單:雙擊 `啟動本機開發伺服器.bat`。** 會跳出黑色視窗,幾秒後瀏覽器自動開啟開發版;
-沒有自動開啟就複製視窗裡 `Local: http://localhost:5173/` 那行網址。要關閉時把黑色視窗關掉。
-第一次執行會下載依賴,需要連網、可能要幾分鐘。
-
-雙擊沒反應時:在 `.bat` 上按右鍵 → 內容 → 若有「解除封鎖」就勾選 → 確定,再試一次。
-還是不行就手動執行:
+需要 Node.js 22；Python 3.9 只有資料處理需要。
 
 ```bash
 cd app
 npm ci
-npm run dev -- --open
+npm run dev
 ```
 
-完整的環境建立(含 Python pipeline)、驗證與部署步驟見 [維護手冊](docs/MAINTENANCE.md)。
+完整驗證用 `npm run verify`（型別、lint、單元測試、pytest、build、E2E）。
 
-## 資料夾裡有什麼
+## 專案結構
 
-| | 是什麼 |
+| 路徑 | 內容 |
 |---|---|
-| `app/` | **實際上線的網站**(Vite + TypeScript + MapLibre)。架構、資料溯源、測試見 [app/README.md](app/README.md) |
-| `pipeline/` | Python 資料處理:官方 PDF → GeoJSON,含兩期官方原始快照與驗證紀錄 |
-| `docs/` | 三份文件,見下表 |
-| `legacy/` | 接手前的舊版站,凍結不動,測試靠它(見下方說明) |
-| `scripts/git-hooks/` | commit 前自動跑型別與 lint 的 hook |
-| `啟動本機開發伺服器.bat` | 雙擊開啟本機開發版 |
+| `app/` | 網站原始碼與測試，架構見 [app/README.md](app/README.md) |
+| `pipeline/` | 資料處理腳本、官方原始快照與驗證紀錄 |
+| `legacy/` | 重建前的舊版網站，作為保真測試基準，不再更新 |
+| `docs/` | [現況與已知問題](docs/ROADMAP.md)、[環境／驗證／部署](docs/MAINTENANCE.md)、[資料換期流程](docs/RUNBOOK-資料換期.md) |
 
-| 你要做什麼 | 看這份 |
-|---|---|
-| 目前完成到哪、還有什麼問題、最近一次發布 | [專案現況與待辦](docs/ROADMAP.md) |
-| 安裝環境、驗證、部署、備份、搬家、維護規則 | [維護手冊](docs/MAINTENANCE.md) |
-| 官方換公告,要更新資料 | [資料換期手冊](docs/RUNBOOK-資料換期.md) |
+## 授權
 
-## `legacy/` 是什麼,為什麼不刪
-
-`legacy/` 是接手前的舊版站(手繪 SVG 地圖、沒有官方公告資料),**不是要給人打開的網站**。
-`app/tests/fixtures/generate-legacy-*.mjs` 會直接執行 `legacy/js/` 裡的程式產生保真 fixture,
-用來證明新版的風險分數引擎、圖表、內容與舊版逐位元一致;`app/tests/teachingCopy.test.ts`
-也直接讀它。刪掉就失去這個證據。
+程式碼以 [MIT](LICENSE) 授權。官方資料依各來源機關的授權條款使用。

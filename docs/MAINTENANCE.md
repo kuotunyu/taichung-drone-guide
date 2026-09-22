@@ -1,9 +1,8 @@
 # 維護手冊
 
 環境、驗證、部署、備份與維護規則。現況與待辦看 [ROADMAP](ROADMAP.md)。
-規則背後的歷史事故全文已封存於專案外(見下方〈備份〉),封存內路徑 `docs/history/ROADMAP-2026-09.md` 第 6 節。
-程式註解裡的「計畫 26」「R2-P1-7」「第 4 節」等編號也是那份舊路線圖的計畫與問題編號,對照表在同一份封存文件;
-註解本身已寫明理由,日常維護不需要查。
+程式註解裡的「計畫 26」「R2-P1-7」「第 4 節」等是舊路線圖的計畫與問題編號;舊路線圖、施工計畫與驗收全文
+不在 repo 內,由維護者另行封存(見〈備份〉)。註解本身已寫明理由,日常維護不需要查。
 
 ## 環境
 
@@ -86,11 +85,12 @@ Wrangler 印出的雜湊前綴網址是每次部署的固定別名，正式部�
 Wrangler 以目前的 Git 分支名稱決定部署到 production 或 preview；在 `master` 以外的分支執行 `npm run deploy` 會變成預覽部署，正式站不會更新。
 
 這個 Pages 專案是 Direct Upload 建立的。依 Cloudflare 規定，Direct Upload 專案之後不能改成連接 Git 自動部署；
-將來放上 GitHub 也不影響部署方式，仍然在本機執行 `npm run deploy`。
+原始碼放在 GitHub，但部署仍在本機執行 `npm run deploy`，push 不會觸發部署。
 
 ## 備份
 
-Git remote 尚未設定，備份使用 git bundle。於專案根目錄執行：
+GitHub repo [kuotunyu/taichung-drone-guide](https://github.com/kuotunyu/taichung-drone-guide) 是主要的遠端備份，
+commit 後記得 `git push`。需要完整的離線備份時另做 git bundle，於專案根目錄執行：
 
 ```powershell
 $backupDate = Get-Date -Format 'yyyy-MM-dd-HHmmss'
@@ -107,32 +107,14 @@ git bundle verify "$backupPath"
 還原可用 `git clone <備份檔案> <新目錄>`，再依本手冊安裝依賴。
 舊機器 CSS 快照不能與新機器比較，但它仍可能是歷史證據，清除前需判斷用途。
 
-### 現有備份與歷史封存
+舊施工計畫、設計規格、審查與驗收全文不在 repo 內，由維護者另行封存；封存位置記在維護者本機，不進版控。
 
-都放在專案外的 `<本機路徑>`。搬家或換電腦時要另外帶走。
+## 換機
 
-| 檔案(於 `台中無人機整合備份-20260923-005022\` 內) | 內容 |
-|---|---|
-| `整頓前完整備份-20260923.bundle` | 2026-09-23 文件整頓前的**全部** Git 紀錄:master、三條舊 `codex/*` 分支與 stash(本機 repo 已不需要它們,要看舊分支從這裡還原)。整頓時移除的發布紀錄、整合紀錄、驗收索引與 `.superpowers` 報告都在它的 master(`860fc7d`)裡 |
-| `外部工作目錄獨有檔案-20260923.zip` | 舊 `.codex/worktrees/drone-*` 四個工作目錄中 Git 裡沒有的 299 份檔案(審查筆記、測試報告、草稿),依目錄名分資料夾 |
-| `E2E視角失敗證據-20260923.zip` | 整頓後完整 verify 的 log,以及視角 E2E 失敗的截圖、trace 與錯誤內容 |
-| `歷史文件封存-2026-09-23.zip` | 2026-09-23 移出專案的 12 個歷史文件夾、366 份檔案(舊施工計畫、設計規格、審查、驗收全文)。ZIP 內保留原本 `docs/` 路徑 |
-| `history.bundle`、`desktop-files.zip` | 2026-09-23 整合回 master 之前的 Git 紀錄與原桌面檔案(含 CSS/手機量測證據) |
-
-上一層另有 `台中無人機禁飛區域-備份-2026-09-09.bundle`(2026-09-09 的較早備份)。
-
-查歷史文件時,把 ZIP 解壓到**獨立資料夾**,不要解壓回專案;查舊 commit 可 `git clone <bundle> <新資料夾>` 再切換。
-這些是回復用途,不要整包套回目前版本。
-
-## 搬移主專案
-
-開發入口就是包含本文件的資料夾,`.git` 是完整目錄。`.codex/worktrees` 裡的舊工作副本不是開發入口,不要從那裡開始。
-
-1. 先停止本專案開發／預覽伺服器及正在修改檔案的任務，執行 `git status --short`，備份尚未提交內容。
-2. 複製整個主專案到新位置，包含隱藏的 `.git/`、`docs/`、`legacy/`、`pipeline/data/`。先驗證新位置再移除舊副本。
-3. `app/node_modules/`、`app/dist/`、測試產物可以重新產生，不必搬；`pipeline/.venv/` 內含絕對路徑，應在新位置按上面的 Python 3.9 步驟重建。
-4. 在新位置執行 `npm ci`、建立 Python 環境後跑 `npm run verify`；在 Codex 或 Claude 重新選取新資料夾。
-5. Cloudflare 登入憑證屬本機使用者環境，換電腦時另行登入；搬檔案不影響已部署網站。
+1. `git clone https://github.com/kuotunyu/taichung-drone-guide.git`
+2. 依〈環境〉安裝 Node 與 Python 依賴。`pipeline/.venv/` 內含絕對路徑，不要從舊機器複製，在新機器重建。
+3. 跑 `npm run verify`（於 `app/`）確認環境正確。
+4. 部署前執行 `npx wrangler login`；Cloudflare 登入憑證屬本機使用者環境，不在 repo 內。
 
 ## 維護規則
 
