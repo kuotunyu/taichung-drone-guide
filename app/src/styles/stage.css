@@ -753,6 +753,20 @@ html {
   font-size: 13px;
   line-height: 1.45;
 }
+.map-sheet .query-coordinates,
+.map-sheet .query-hit-count {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.map-sheet .query-status.notice {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+}
 /* 「帶入風險檢查器」改成文字連結(計畫 19):它是清單裡唯一的按鈕外框,而它做的事
    (把這個場域填進下面的風險檢查表單)是次要動作,不需要按鈕的視覺重量。
    class 與 data-apply-map-* 屬性不變,wiring/applyToChecker.ts 與 zoneBrowser.spec 不受影響。 */

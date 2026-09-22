@@ -13,6 +13,41 @@ const point: [number, number] = [120.71234, 24.18765];
 const empty: PointQueryResult = { zones: [], airspace: [], district: districts.features.find(f => f.properties.name === "北屯區")!, caaAvailable: true };
 
 describe("point query panel", () => {
+  const prohibited = zones.features.find(f => f.properties.restriction === "prohibited")!;
+  const conditional = zones.features.find(f => f.properties.restriction === "conditional")!;
+  const red = caa.features.find(f => f.properties.severity === "prohibited")!;
+  const yellow = caa.features.find(f => f.properties.severity === "altitude")!;
+  const primaryStatus = (query: PointQueryResult): string => {
+    document.body.innerHTML = buildPointQueryPanel(point, query, options);
+    return document.querySelector('[role="status"]')!.textContent!;
+  };
+  it.each([
+    { name: "municipal prohibition", zones: [prohibited], airspace: [] },
+    { name: "CAA prohibition", zones: [], airspace: [red] },
+  ])("$name has the prohibited primary summary", ({ zones, airspace }) => {
+    expect(primaryStatus({ ...empty, zones, airspace })).toBe("此點位落在公告禁止範圍");
+    expect(document.querySelector(".query-hit-count")?.textContent).toContain("1 項");
+  });
+  it.each([
+    { name: "conditional-only municipal zone", zones: [conditional], airspace: [] },
+    { name: "height-only CAA zone", zones: [], airspace: [yellow] },
+  ])("$name has the conditions primary summary", ({ zones, airspace }) => {
+    expect(primaryStatus({ ...empty, zones, airspace })).toBe("此點位有飛行限制，請查看適用條件");
+    expect(document.querySelector(".query-hit-count")?.textContent).toContain("1 項");
+  });
+  it("mixed restrictions use prohibition as the primary summary and retain all conditions separately", () => {
+    expect(primaryStatus({ ...empty, zones: [prohibited, conditional], airspace: [yellow] })).toBe("此點位落在公告禁止範圍");
+    expect(document.querySelector(".query-hit-count")?.textContent).toContain("3 項");
+    expect(document.querySelectorAll("details.hit")).toHaveLength(3);
+    expect(document.body.textContent).toContain(conditional.properties.restrictionText);
+    expect(document.body.textContent).toContain(yellow.properties.description);
+  });
+  it("incomplete and outside statuses retain precedence even when prohibited hits are known", () => {
+    expect(primaryStatus({ ...empty, zones: [prohibited], caaAvailable: false })).toContain("資料不完整");
+    expect(document.querySelectorAll("details.hit")).toHaveLength(1);
+    expect(primaryStatus({ ...empty, zones: [prohibited], district: null })).toContain("超出本工具收錄範圍");
+    expect(document.querySelectorAll("details.hit")).toHaveLength(1);
+  });
   it("shows the coordinate and no-hit result without district teaching cards", () => {
     const html = buildPointQueryPanel(point, empty, options);
     expect(html).toContain("此點位未查到已收錄的禁限飛範圍");
