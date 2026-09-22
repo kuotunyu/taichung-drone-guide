@@ -27,6 +27,7 @@ import { demoZones } from "./data/demoZones.ts";
 import { createMapDataIndex } from "./map/dataIndex.ts";
 import { queryPoint, type PointQueryResult } from "./core/pointQuery.ts";
 import { buildPointQueryPanel } from "./map/queryPanel.ts";
+import { wireFlightArea } from "./map/controllers/flightAreaView.ts";
 import { createQueryGeometry } from "./map/layers/queryGeometry.ts";
 import { wireZoneBrowser } from "./map/wiring/zoneBrowser.ts";
 import { wireApplyToChecker, type PanelSource } from "./map/wiring/applyToChecker.ts";
@@ -576,6 +577,7 @@ async function mountMap(data: MapData): Promise<void> {
   // 計畫 23 Task 4:窄版(≤820)的署名處理在建圖時定案(engine.ts MapEngineOptions),與工具列同一個 query
   const map = createMapEngine("map", { narrow: window.matchMedia(MOBILE_QUERY).matches });
   const queryGeometry = createQueryGeometry((element, point) => createQueryMarker(map, element, point));
+  let cancelArea = (): void => {};
   let cancelGps = (): void => {};
   let cancelSearch = (): void => {};
   const cancelPendingQueries = (): void => { cancelGps(); cancelSearch(); };
@@ -729,6 +731,7 @@ async function mountMap(data: MapData): Promise<void> {
       hasCaaLayer: caaCollection !== null,
     }),
     setPanel: (content) => {
+      cancelArea();
       cancelPendingQueries();
       queryGeometry.clear();
       // 側欄每換一次內容都先回到保守的 selected;點座標查詢會在 showHits 之後自己設回 point
@@ -765,6 +768,35 @@ async function mountMap(data: MapData): Promise<void> {
     panelSource = pointSource(point, geometryHits(query, index), district);
     saveMapState({ ...loadMapState(), selectedDistrict: "", selectedPointId: null, selectedZoneId: null });
   }
+  const flightArea = wireFlightArea({
+    map, data: { zones: zoneCollection.features, airspace: caaCollection?.features ?? null, districts: districtCollection.features },
+    options: pointQueryOptions,
+    createMarker: (element, point) => createQueryMarker(map, element, point),
+    start: () => { cancelPendingQueries(); supersedeViewNavigation(); coordinator.clearAll(); panelSource = { kind: "selected" }; },
+    resetPoint: () => { cancelPendingQueries(); supersedeViewNavigation(); coordinator.clearAll(); },
+    fit: feature => {
+      supersedeViewNavigation();
+      if (sheet.getState() === "full") sheet.setState("half");
+      const request = new AbortController();
+      viewNavigation = request;
+      void sheet.whenLayoutSettled(request.signal).then(ready => {
+        if (!ready || viewNavigation !== request) return;
+        viewNavigation = null;
+        applySheetPadding();
+        const padding = sheet.measurePadding();
+        const canvasTop = map.getCanvas().getBoundingClientRect().top;
+        const toolsBottom = byId("areaMode").parentElement!.getBoundingClientRect().bottom;
+        const [w, s, e, n] = featureBbox(feature);
+        map.fitBounds([[w, s], [e, n]], {
+          // MapLibre adds fit padding to the persistent sheet padding already applied above.
+          padding: { top: Math.max(0, toolsBottom - canvasTop - padding.top) + 24, right: 24, bottom: 24, left: 24 },
+          duration: 450, maxZoom: 17,
+        });
+      });
+    },
+    show: (html, status) => { supersedeViewNavigation(); panelSource = { kind: "selected" }; sheet.setTitle("預計飛行範圍", status); sheet.showHits(html); sheet.reveal(); },
+  });
+  cancelArea = () => { if (flightArea.isActive()) flightArea.leave(); };
   // ---- 地標下拉選單 ----
   populateLandmarkSelect(byId<HTMLSelectElement>("mapPointSelect"), pointCollection.features, (id) => {
     supersedeViewNavigation();
@@ -806,7 +838,7 @@ async function mountMap(data: MapData): Promise<void> {
     results: byId("mapSearchResults"),
     districtFeatures: districtCollection.features,
     officialZones: zoneCollection.features,
-    onSearchStart: () => { cancelGps(); supersedeViewNavigation(); queryGeometry.clear(); },
+    onSearchStart: () => { if (flightArea.isActive()) coordinator.clearAll(); cancelGps(); supersedeViewNavigation(); queryGeometry.clear(); },
     onResult: (result) => {
       if (result.source === "official-zone" && result.zoneId) {
         selectOfficialZone(result.zoneId);
@@ -969,6 +1001,7 @@ async function mountMap(data: MapData): Promise<void> {
     map,
     layerIds: clickLayerIds,
     meta: index,
+    consumeClick: point => flightArea.consumeClick(point),
     // 計畫 21:法律範圍的命中由幾何決定,與 GPS 同一個入口;圖層開關只影響繪製
     queryPoint: (lngLat) =>
       queryPoint(lngLat, {
@@ -1013,6 +1046,7 @@ async function mountMap(data: MapData): Promise<void> {
   byId("mapDetailPanel").addEventListener("click", (event) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>("[data-view-map-zone], [data-view-map-airspace], [data-view-map-point]");
     if (!target) return;
+    if (flightArea.viewAnnouncement(target)) return;
     const zoneId = target.dataset.viewMapZone;
     const airspaceName = target.dataset.viewMapAirspace;
     const pointId = target.dataset.viewMapPoint;

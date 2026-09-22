@@ -27,3 +27,27 @@ export function buildPointQueryPanel(point: LonLat, query: PointQueryResult, opt
     '<p class="muted">比對臺中市政府公告範圍與交通部民航局空域；仍須確認最新公告、臨時管制與現場條件。</p>' +
     buildHitListHtml(items, { caaUnavailable: !query.caaAvailable, emptyHtml: "", applyPointQuery: Boolean(district && items.length) });
 }
+
+
+export function buildAreaQueryPanel(query: import("../core/areaQuery.ts").AreaQueryResult, queriedAt: string, options: QueryPanelOptions): string {
+  const items = [
+    ...query.zones.map(f => buildZoneHitItem(f.properties, zoneHitMeta(f), options.zoneSourceUrl, options.officialMapUrl, { pointQuery: true })),
+    ...query.airspace.map(f => buildAirspaceHitItem(f.properties, airspaceHitMeta(f), options.officialMapUrl, { pointQuery: true })),
+  ];
+  const coverage = query.errors.some(e => e.startsWith("districts")) ? "" : query.coverage === "partial" ? "範圍有部分超出本工具查詢範圍" : query.coverage === "outside" ? "整個範圍超出本工具查詢範圍" : "";
+  const status = !query.complete ? "資料不完整，暫時無法完成範圍查詢" : coverage || (items.length ? `圈選範圍與 ${items.length} 項官方管制範圍重疊` : "圈選範圍未查到已收錄的禁限飛範圍");
+  const missing = [
+    !query.caaAvailable || query.errors.some(e => e.startsWith("airspace")) ? "民航局空域" : "",
+    query.errors.some(e => e.startsWith("zones")) ? "市府公告幾何" : "",
+    query.errors.some(e => e.startsWith("districts")) ? "市界覆蓋資料" : "",
+  ].filter(Boolean);
+  const time = new Date(queriedAt);
+  const timeLabel = Number.isFinite(time.getTime()) ? time.toLocaleString("zh-TW") : queriedAt;
+  return `<p class="query-coordinates">圓心：${query.circle.center[1].toFixed(5)}, ${query.circle.center[0].toFixed(5)} · 半徑：${query.circle.radiusM} 公尺</p>` +
+    `<p class="query-coordinates">查詢時間：${escapeHtml(timeLabel)}</p><p class="notice query-status" role="status">${status}</p>` +
+    (!query.complete ? `<p class="muted">未完成比對：${escapeHtml(missing.join("、") || "幾何運算")}。已知命中仍列於下方，請至官方地圖確認。</p>` : "") +
+    (!query.complete && coverage ? `<p class="notice">${coverage}</p>` : "") +
+    (items.length ? `<p class="query-hit-count">已知相交公告：${items.length} 項。地圖外框表示「公告範圍」，並非交集面積。</p>` : "") +
+    '<p class="query-coordinates">圓形為球面多邊形近似，邊界接觸亦列入；近似誤差小於 0.10 公尺，不包含官方資料的位置誤差。仍需確認最新公告與現場規定。</p>' +
+    buildHitListHtml(items, { caaUnavailable: !query.caaAvailable, emptyHtml: "", applyPointQuery: false });
+}

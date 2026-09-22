@@ -80,3 +80,31 @@ describe("point query panel", () => {
     expect(html).not.toMatch(/可以飛|合法|全面禁飛/);
   });
 });
+
+import { buildAreaQueryPanel } from "../src/map/queryPanel.ts";
+import { createCircleGeometry, type AreaQueryResult } from "../src/core/areaQuery.ts";
+const circle = { center: point, radiusM: 500 };
+const area: AreaQueryResult = { circle, geometry: createCircleGeometry(circle), zones: [], airspace: [], coverage: "inside", complete: true, caaAvailable: true, errors: [] };
+describe("area panel", () => {
+  it("keeps all known announcements and conditions without any point CTA", () => {
+    const html = buildAreaQueryPanel({ ...area, zones: zones.features.slice(0, 2), airspace: caa.features.slice(0, 1) }, "2026-09-22T00:00:00Z", options);
+    document.body.innerHTML = html;
+    expect(document.querySelectorAll("details.hit")).toHaveLength(3);
+    expect(html).toContain("半徑：500 公尺"); expect(html).toContain("公告範圍"); expect(html).not.toContain("data-apply-map");
+    expect(document.body.textContent).toContain(zones.features[0]!.properties.restrictionText);
+  });
+  it.each(["partial", "outside"] as const)("does not claim no-hit for %s coverage", coverage => {
+    const html = buildAreaQueryPanel({ ...area, coverage }, "now", options);
+    expect(html).toContain("超出本工具查詢範圍"); expect(html).not.toContain("未查到已收錄");
+  });
+  it("incomplete retains known hits and identifies sources, never claiming no-hit", () => {
+    const html = buildAreaQueryPanel({ ...area, zones: [zones.features[0]!], complete: false, caaAvailable: false, errors: ["zones[1]: bad ring", "districts: no coverage data"] }, "now", options);
+    expect(html).toContain("資料不完整"); expect(html).toContain("市府公告"); expect(html).toContain("市界"); expect(html).toContain("民航局"); expect(html).not.toContain("未查到已收錄");
+    document.body.innerHTML = html; expect(document.querySelectorAll("details.hit")).toHaveLength(1);
+  });
+});
+
+it("does not call the circle outside when coverage data failed", () => {
+  const html = buildAreaQueryPanel({ ...area, complete: false, coverage: "outside", errors: ["districts: no coverage data"] }, "now", options);
+  expect(html).toContain("資料不完整"); expect(html).not.toContain("整個範圍超出");
+});

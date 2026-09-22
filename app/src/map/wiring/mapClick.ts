@@ -28,6 +28,7 @@ export interface MapClickDeps {
   meta: HitMetaLookup;
   /** 幾何查詢(注入,不在這裡讀資料);圖層開關對它沒有影響。 */
   queryPoint(lngLat: [number, number]): PointQueryResult;
+  consumeClick?(lngLat: [number, number]): boolean;
   /**
    * hits 已排序且不含行政區;district 是命中的行政區名(永遠會命中,除非點在市界外)。
    * lngLat 是點擊的座標——計畫 22(A01):帶入風險檢查器時要知道這一次是哪一個點的查詢。
@@ -43,6 +44,7 @@ export interface MapClickDeps {
 export function wireMapClick(deps: MapClickDeps): void {
   const { map, layerIds } = deps;
   map.on("click", (event) => {
+    if (deps.consumeClick?.([event.lngLat.lng, event.lngLat.lat])) return;
     // 只查真的存在的圖層:民航局圖層可能沒載入,B 段也可能還沒把圖層加上去。
     const layers = [layerIds.markers, layerIds.airspace, ...layerIds.zones, layerIds.districts].filter(
       (id): id is string => id !== null && map.getLayer(id) !== undefined,

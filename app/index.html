@@ -54,6 +54,10 @@
         <h2 id="mapStageTitle" class="visually-hidden">地圖查詢</h2>
         <div class="map-stage__canvas">
           <div id="map" class="maplibre-container"></div>
+          <div class="map-query-modes" role="group" aria-label="查詢模式">
+            <button type="button" id="pointMode" aria-pressed="true">查一個位置</button>
+            <button type="button" id="areaMode" aria-pressed="false">圈選飛行範圍</button>
+          </div>
           <div class="map-toolbar" role="toolbar" aria-label="地圖工具">
             <form class="map-toolbar__search" id="mapSearchForm" role="search" aria-label="搜尋地標或行政區">
               <label for="mapSearchInput" class="visually-hidden">搜尋</label>
@@ -116,6 +120,25 @@
           <div class="map-sheet__body" id="mapSheetBody" tabindex="0">
             <!-- 底圖載不到之類的通知放這裡:抽屜收成一行時 foot 看不到,body 頂端看得到(計畫 23) -->
             <p class="notice map-sheet__notice" id="mapSheetNotice" hidden></p>
+            <section id="flightAreaControls" class="flight-area-controls" aria-label="圈選範圍操作" hidden>
+              <div id="areaEditFields">
+                <p class="query-coordinates">先點圓心，再點圓邊；也可輸入半徑或拖曳「圓邊」。滑動地圖只會平移。鍵盤可用方向鍵移動地圖後設定圓心。</p>
+                <button type="button" id="areaCenter" class="ghost-action">以地圖中心設為圓心</button>
+                <label for="areaRadius">半徑（公尺）</label>
+                <input type="number" id="areaRadius" min="1" max="10000" step="any" inputmode="decimal" aria-describedby="areaRadiusHelp areaError" />
+                <p id="areaRadiusHelp" class="query-coordinates">範圍：1–10000 公尺</p>
+              </div>
+              <p id="areaError" class="notice" role="alert" hidden></p>
+              <div class="flight-area-actions">
+                <button type="button" id="areaAnalyze" class="primary-action">分析範圍</button>
+                <button type="button" id="areaEdit" class="ghost-action" hidden>調整範圍</button>
+                <button type="button" id="areaRedraw" class="ghost-action">重新圈選</button>
+                <button type="button" id="areaCancel" class="ghost-action" hidden>取消編輯</button>
+                <button type="button" id="areaClear" class="ghost-action">清除範圍</button>
+                <button type="button" id="areaBack" class="ghost-action" hidden>回到我的範圍</button>
+              </div>
+              <p id="areaViewing" class="query-coordinates" role="status"></p>
+            </section>
             <div id="mapHitList" aria-live="polite"></div>
             <section id="gpsResult" aria-label="定位查詢結果" aria-live="polite"></section>
           </div>
