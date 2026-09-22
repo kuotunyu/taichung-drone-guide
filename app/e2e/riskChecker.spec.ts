@@ -9,6 +9,7 @@ test("填寫任務條件送出後產生風險結果,hero 分數同步", async ({
   await installMapMocks(page);
   await page.goto("/");
 
+  await expect(page.locator("#risk-checker .section-heading p")).toContainText("不代表位置查核");
   await expect(page.locator("#riskResult")).toContainText("尚未產生結果");
 
   await page.locator("#districtInput").selectOption("西屯區");
@@ -19,7 +20,9 @@ test("填寫任務條件送出後產生風險結果,hero 分數同步", async ({
 
   const scoreText = await page.locator("#riskResult .score-ring strong").innerText();
   expect(Number(scoreText)).toBeGreaterThan(0);
-  await expect(page.locator("#riskResult .badge").first()).toContainText("輸入條件提示等級:");
+  await expect(page.locator("#riskResult .badge").first()).toContainText("輸入條件提示程度:");
+  await expect(page.locator("#riskResult")).toContainText("尚未帶入位置查核結果");
+  await expect(page.locator('#riskResult a[href="#taichung-map"]')).toHaveText("返回地圖查核實際起降點");
   await expect(page.locator("#riskResult")).toContainText("謹慎建議");
   await expect(page.locator("#riskResult")).toContainText("風險來源");
 

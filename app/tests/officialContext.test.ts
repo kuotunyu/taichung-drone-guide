@@ -206,9 +206,9 @@ describe("buildRiskResult:有 context 時官方限制排在分數之前", () => 
     expect(html.indexOf("official-context")).toBeLessThan(html.indexOf("score-ring"));
     expect(html).toMatch(/^<section class="official-context"/);
     expect(html).toContain("輸入條件提示分數");
-    expect(html).toContain("輸入條件提示等級:低");
+    expect(html).toContain("輸入條件提示程度:少量提醒");
     expect(html).not.toContain("低風險");
-    expect(html).toContain('<span class="badge">輸入條件提示等級:低</span>');
+    expect(html).toContain('<span class="badge">輸入條件提示程度:少量提醒</span>');
     expect(html).toContain("請先處理上方公告及適用條件");
     expect(html.indexOf("官方限制")).toBeLessThan(html.indexOf("輸入條件提示分數"));
   });
@@ -216,6 +216,21 @@ describe("buildRiskResult:有 context 時官方限制排在分數之前", () => 
   it("點座標的多項命中同樣排在分數之前", () => {
     const html = buildRiskResult(zeroRisk, DAJIA_POINT);
     expect(html.indexOf("此查詢點命中")).toBeLessThan(html.indexOf("score-ring"));
+    expect(html).toContain("中303 大甲淨水廠");
+    expect(html).toContain("臺中清泉崗機場200呎以上禁止施放範圍");
+  });
+
+  it.each([
+    ["event", "演習期間限制", "時段狀態待確認"],
+    ["conditional", "有條件許可", "有條件限制,請確認公告適用條件"],
+  ] as const)("%s 公告仍是結果的主訊息", (timing, restriction, timingNote) => {
+    const context: OfficialContext = {
+      ...GAOMEI,
+      entries: [{ ...GAOMEI_ENTRY, timing, restriction }],
+    };
+    const html = buildRiskResult(zeroRisk, context);
+    expect(html.indexOf(restriction)).toBeLessThan(html.indexOf("輸入條件提示分數"));
+    expect(html).toContain(timingNote);
   });
 
   it("還沒算分數時也顯示(帶入之後、送出之前)", () => {
@@ -234,9 +249,29 @@ describe("buildRiskResult:有 context 時官方限制排在分數之前", () => 
 });
 
 describe("buildConditionLevelText", () => {
-  it("明確標示為輸入條件提示等級", () => {
-    expect(buildConditionLevelText("低")).toBe("輸入條件提示等級:低");
-    expect(buildConditionLevelText("中")).toBe("輸入條件提示等級:中");
+  it.each([
+    ["低", "少量提醒"],
+    ["中", "部分提醒"],
+    ["高", "多項提醒"],
+    ["極高", "大量提醒"],
+  ])("將 legacy %s 等級改成中性條件提示 %s", (legacyLabel, expected) => {
+    expect(buildConditionLevelText(legacyLabel)).toBe(`輸入條件提示程度:${expected}`);
+  });
+});
+
+describe("buildRiskResult:尚未帶入位置查核", () => {
+  it("分數前明示位置仍未查核，並提供返回地圖入口", () => {
+    const html = buildRiskResult(zeroRisk);
+    expect(html).toContain("尚未帶入位置查核結果");
+    expect(html).toContain('<a href="#taichung-map">返回地圖查核實際起降點</a>');
+    expect(html.indexOf("尚未帶入位置查核結果")).toBeLessThan(html.indexOf("輸入條件提示分數"));
+  });
+
+  it("低分建議不把整次任務說成較低風險", () => {
+    const html = buildRiskResult(zeroRisk);
+    expect(html).toContain("目前填寫條件未觸發主要加分項，仍需完成位置與現場查核");
+    expect(html).not.toContain("風險較低");
+    expect(html).not.toContain("低風險");
   });
 });
 

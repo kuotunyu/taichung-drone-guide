@@ -296,7 +296,7 @@ describe("kpis(初始 + 風險送出後)", () => {
     expect(heroOfficialState(risk)).toBe(fixture.afterRiskSubmit.heroOfficialState);
     const renderedRisk = buildRiskResult(risk);
     expect(renderedRisk).toContain("輸入條件提示分數");
-    expect(renderedRisk).toContain("輸入條件提示等級:");
+    expect(renderedRisk).toContain("輸入條件提示程度:");
     expect(renderedRisk).not.toContain(`${risk.level.label}風險`);
     expect(renderedRisk).toContain(`<strong>${risk.score}</strong>`);
     expect(renderedRisk).toContain("風險來源");

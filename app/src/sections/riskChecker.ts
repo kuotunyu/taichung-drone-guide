@@ -260,8 +260,21 @@ export function buildInvalidRiskResult(context?: OfficialContext | null): string
 }
 
 export function buildConditionLevelText(label: string): string {
-  return `輸入條件提示等級:${label}`;
+  const reminderLevel: Record<string, string> = {
+    低: "少量提醒",
+    中: "部分提醒",
+    高: "多項提醒",
+    極高: "大量提醒",
+  };
+  return `輸入條件提示程度:${reminderLevel[label] ?? "未分類"}`;
 }
+
+const LOCATION_NOT_CHECKED_HTML =
+  '<section class="location-check-status" aria-labelledby="locationCheckStatusTitle">' +
+  '<h3 id="locationCheckStatusTitle">位置查核</h3>' +
+  '<p class="notice">尚未帶入位置查核結果。</p>' +
+  '<a href="#taichung-map">返回地圖查核實際起降點</a>' +
+  "</section>";
 
 /** 第二個參數是後加的:不傳 / 傳 null / 傳 undefined 必須保持同一種無官方 context 呈現。 */
 function buildOperationRemindersHtml(reminders: OperationReminder[]): string {
@@ -291,6 +304,7 @@ export function buildRiskResult(
 ): string {
   const official = buildOfficialContextHtml(officialContext);
   if (!risk) return official + EMPTY_RESULT_HTML;
+  const locationStatus = official ? "" : LOCATION_NOT_CHECKED_HTML;
   const reminders = buildOperationRemindersHtml(operationReminders);
 
   const flags = [
@@ -315,7 +329,7 @@ export function buildRiskResult(
       ? '<details class="demo-zones"><summary>同區教學案例(不描述目前選定的場域)</summary>' +
         `<ul class="reason-list">${matchedItems}</ul></details>`
       : "<h3>相關 demo 場域提示</h3><ul class=\"reason-list\">" + matchedItems + "</ul>";
-  const conditionLevelClass = officialContext ? "badge" : badgeClass(risk.level.label);
+  const conditionLevelClass = "badge";
   const officialFirstNotice = officialContext
     ? '<p class="notice">請先處理上方公告及適用條件</p>'
     : "";
@@ -324,16 +338,24 @@ export function buildRiskResult(
     : officialContext
       ? "請先核對上方官方限制與適用條件；此分數僅整理輸入條件。"
       : null;
-  const recommendations = contextualAdvice
+  let recommendations = contextualAdvice
     ? Array.from(new Set([contextualAdvice, ...risk.recommendations.slice(1)]))
     : risk.recommendations;
+  if (risk.level.label === "低") {
+    recommendations = [
+      "目前填寫條件未觸發主要加分項，仍需完成位置與現場查核。",
+      ...(contextualAdvice ? recommendations : recommendations.slice(1)),
+    ];
+  }
 
   return (
     official +
+    locationStatus +
     reminders +
     "<h3>輸入條件提示分數</h3>" +
     `<div class="score-ring" style="--score-deg:${risk.score * 3.6}deg"><strong>${risk.score}</strong></div>` +
     `<p><span class="${conditionLevelClass}">${escapeHtml(buildConditionLevelText(risk.level.label))}</span></p>` +
+    '<p class="muted">此數值是輸入條件的教學指標，不代表位置查核結果。</p>' +
     officialFirstNotice +
     '<h3>謹慎建議</h3><ul class="reason-list">' +
     recommendations.map((item) => `<li>${escapeHtml(item)}</li>`).join("") +
