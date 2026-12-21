@@ -73,11 +73,7 @@ if (needsPython && !existsSync(pythonPath)) {
   process.exit(2);
 }
 
-// venv 存在不代表版本對,而版本錯了不會有任何錯誤訊息:`python -m venv` 用的是當下
-// 手邊那支 python,新機器上那支未必是 3.9(2026-09-06 換機器時實際遇到 Anaconda 3.11),
-// pip install 也會照樣成功。但 pipeline 是照 3.9 的限制寫的(第 6 節規則 9:不用 match、
-// 不用執行期 X | Y),requirements 釘死的 PyMuPDF / shapely 也是 3.9 年代的輪子。
-// 少了這道,七道關卡會在版本錯的 venv 上全綠,問題拖到執行期才爆。
+// 建立 venv 時可能沿用其他 Python 版本。依 pipeline/.python-version 核對實際直譯器。
 if (needsPython) {
   const pinned = readFileSync(resolve(repoRoot, "pipeline", ".python-version"), "utf-8").trim();
   const probe = spawnSync(pythonPath, ["--version"], { encoding: "utf8" });

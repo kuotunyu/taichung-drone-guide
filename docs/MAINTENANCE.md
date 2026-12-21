@@ -6,7 +6,7 @@
 
 ## 環境
 
-版本以 [app/.nvmrc](../app/.nvmrc) 的 Node 22、[pipeline/.python-version](../pipeline/.python-version) 的 Python 3.9 為準。
+版本以 [app/.nvmrc](../app/.nvmrc) 的 Node 22、[pipeline/.python-version](../pipeline/.python-version) 的 Python 3.11 為準。
 不要直接用其他版本的系統 Python 建立虛擬環境。`verify-all.mjs` 已會檢查 Python 版本，不符即停止。
 
 以下在 **PowerShell、專案根目錄** 執行，每一步成功後才繼續。安裝 Node 22 後重新開終端機。
@@ -20,11 +20,11 @@ npm run hooks:install
 Set-Location ..
 ```
 
-如果已安裝 Python 3.9，可用其明確路徑建立環境；有 Windows Python Launcher 時：
+如果已安裝 Python 3.11，可用其明確路徑建立環境；有 Windows Python Launcher 時：
 
 ```powershell
-py -3.9 --version
-py -3.9 -m venv pipeline/.venv
+py -3.11 --version
+py -3.11 -m venv pipeline/.venv
 .\pipeline\.venv\Scripts\python.exe --version
 .\pipeline\.venv\Scripts\python.exe -m pip install -r pipeline/requirements.txt -r pipeline/requirements-dev.txt
 ```
@@ -32,8 +32,8 @@ py -3.9 -m venv pipeline/.venv
 若已安裝 `uv`，也可用它取得指定版本，不改動系統 Python：
 
 ```powershell
-uv python install 3.9
-uv venv --python 3.9 --seed pipeline/.venv
+uv python install 3.11
+uv venv --python 3.11 --seed pipeline/.venv
 .\pipeline\.venv\Scripts\python.exe --version
 .\pipeline\.venv\Scripts\python.exe -m pip install -r pipeline/requirements.txt -r pipeline/requirements-dev.txt
 ```
@@ -128,7 +128,7 @@ git bundle verify "$backupPath"
 6. **UI 標點沿用專案慣例。** 手寫字串用半形標點；legacy 抽取內容維持原文。
 7. **依改動範圍驗證後再交付。** 引用實際結果；提交訊息以繁體中文描述原因，作者資訊如實填寫，不冒用前任模型署名。
 8. **不重跑已封存的 CSS 轉換。** `consolidate-legacy-css.mjs` 已移除；歷史可由 Git 查閱。內容抽取腳本的確認旗標仍保留。
-9. **pipeline 維持 Python 3.9 相容。** 不使用 `match` 或執行期 `X | Y`；延後求值的註解依既有慣例。
+9. **pipeline 維持 Python 3.11 相容。** 不使用 `match` 或執行期 `X | Y`；延後求值的註解依既有慣例。
 10. **確認 shell 與編碼。** 本手冊為 PowerShell，換期 RUNBOOK 為 Git Bash；不要混貼。中文路徑加引號，Python 使用 UTF-8 輸出。
 11. **改 CSS 前後比較 computed-style 快照。** 同一台機器、相同條件量測，順序本身會影響 cascade。
 12. **不要擅改 production branch `master`。** Git 分支與 Cloudflare 部署環境必須對齊；雜湊網址不代表部署失敗。
