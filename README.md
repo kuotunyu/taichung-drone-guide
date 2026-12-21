@@ -19,7 +19,7 @@
 |---|---|
 | 前端 | Vite、TypeScript（strict）、MapLibre GL JS、Turf.js、Zod、vite-plugin-pwa |
 | 底圖 | OpenFreeMap／OpenStreetMap |
-| 資料處理 | Python 3.9：官方 PDF → 解析 → 驗證 → 簡化 → GeoJSON 與 manifest |
+| 資料處理 | Python 3.11：官方 PDF → 解析 → 驗證 → 簡化 → GeoJSON 與 manifest |
 | 測試 | Vitest、Playwright（桌機與手機、axe a11y）、pytest |
 | 部署 | Cloudflare Pages（Wrangler Direct Upload） |
 
@@ -35,7 +35,7 @@
 
 ## 本機開發
 
-需要 Node.js 22；Python 3.9 只有資料處理需要。
+需要 Node.js 22；Python 3.11 只有資料處理需要。
 
 ```bash
 cd app

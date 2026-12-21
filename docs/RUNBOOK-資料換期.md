@@ -5,7 +5,7 @@
 
 所有指令在 **Git Bash** 執行(不是 PowerShell——PowerShell 5.1 不支援 `&&`)。
 `<專案根目錄>` 請換成這份專案在你電腦上的實際完整路徑，不要照抄舊機器路徑。
-先依 [維護手冊](MAINTENANCE.md) 建立 Python 3.9 虛擬環境；此手冊保留 Git Bash 語法，勿直接貼入 PowerShell。
+先依 [維護手冊](MAINTENANCE.md) 建立 Python 3.11 虛擬環境；此手冊保留 Git Bash 語法，勿直接貼入 PowerShell。
 
 ---
 
